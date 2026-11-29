@@ -115,6 +115,27 @@ local other = addon:GetQuestTarget(999)
 check(other and other.questID == 999 and math.abs(other.x - 0.15) < 1e-9,
     "any quest by its id, not just the one followed (the tracker's route arrow)")
 check(addon:GetQuestTarget(0) == nil, "quest 0 is none")
+-- A pin given on Dun Morogh's map over Ironforge goes on Ironforge's map: on Dun Morogh's it is outside the walls,
+-- and the route went out by the gate and back in to it (seen in game, Sully Balloo's Letter, 2026-11-29).
+local realAt, realToWorld, realFromWorld = C_Map.GetMapInfoAtPosition, C_Map.GetWorldPosFromMapPos, C_Map.GetMapPosFromWorldPos
+C_Map.GetMapInfoAtPosition = function(mapID, x, y)
+    if mapID == 1426 and x > 0.5 and x < 0.6 and y > 0.3 and y < 0.4 then return { mapID = 1455 } end
+end
+C_Map.GetWorldPosFromMapPos = function(mapID, v) return 0, { mapID = mapID, x = v.x, y = v.y } end
+C_Map.GetMapPosFromWorldPos = function(continent, world, mapID)
+    if world.mapID == 1426 and mapID == 1455 then
+        return 0, { GetXY = function() return (world.x - 0.5) * 10, (world.y - 0.3) * 10 end }
+    end
+end
+pins[1426] = { { questID = 777, x = 0.57, y = 0.35 }, { questID = 778, x = 0.47, y = 0.52 } }
+GetQuestUiMapID = function() return 1426 end
+local inCity = addon:GetQuestTarget(777)
+check(inCity and inCity.mapID == 1455 and math.abs(inCity.x - 0.7) < 1e-9 and math.abs(inCity.y - 0.5) < 1e-9,
+    "a pin on the zone's map inside a walled city is placed on the city's map: " .. tostring(inCity and inCity.id))
+local outside = addon:GetQuestTarget(778)
+check(outside and outside.mapID == 1426, "one outside the city stays on the zone's map")
+C_Map.GetMapInfoAtPosition, C_Map.GetWorldPosFromMapPos, C_Map.GetMapPosFromWorldPos = realAt, realToWorld, realFromWorld
+GetQuestUiMapID = function() return 1453 end
 q = addon:GetQuestTarget()
 local withQuest = addon.Sections:Build(entries, ctx, dest, nil, q)
 check(withQuest.top[1].key == "waypoint" and withQuest.top[2].key == "quest" and withQuest.top[2].dest == q

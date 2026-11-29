@@ -7,7 +7,20 @@ local addonName, addon = ...
 -- with no nodes is carried up to the nearest parent map that has some.
 local function knownMap(mapID, x, y)
     local World = addon.World
-    if World:GetContainerForMap(mapID) then return mapID, x, y end
+    if World:GetContainerForMap(mapID) then
+        -- A spot on a zone's map can lie in a city with a map of its own (a quest pin in Ironforge given on Dun
+        -- Morogh's map): it goes on the city's map, or it counts as outside the walls and the route goes by the gate.
+        local child = C_Map.GetMapInfoAtPosition and C_Map.GetMapInfoAtPosition(mapID, x, y)
+        if child and child.mapID and child.mapID ~= mapID and World:GetContainerForMap(child.mapID) then
+            local continent, world = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(x, y))
+            local pos = continent and select(2, C_Map.GetMapPosFromWorldPos(continent, world, child.mapID))
+            if pos then
+                local cx, cy = pos:GetXY()
+                if cx >= 0 and cx <= 1 and cy >= 0 and cy <= 1 then return child.mapID, cx, cy end
+            end
+        end
+        return mapID, x, y
+    end
 
     local continent, world = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(x, y))
     local info = C_Map.GetMapInfo(mapID)
