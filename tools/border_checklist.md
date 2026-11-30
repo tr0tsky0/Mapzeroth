@@ -6,23 +6,23 @@ Each row is one guessed crossing point, seen from both sides.
 | Zone A | A x, y | Zone B | B x, y |
 |---|---|---|---|
 | Durotar | 34.9, 43.4 | The Barrens | 62.3, 18.7 |
-| Mulgore | 67.2, 62.1 | The Barrens | 41.8, 58.9 |
+| Mulgore | 65.23, 63.63 | The Barrens | 41.03, 58.55 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 67.2, 62.1 / 41.8, 58.9, the Mulgore side on Barrens ground
 | Mulgore | 41.3, 12.8 | Stonetalon Mountains | 67.9, 97.5 |
 | Mulgore | 31.1, 23.2 | Desolace | 81.5, 37.9 |
-| The Barrens | 36.2, 27.8 | Stonetalon Mountains | 87.6, 96.1 |
+| The Barrens | 34.11, 27.47 | Stonetalon Mountains | 83.53, 97.05 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 36.2, 27.8 / 87.6, 96.1, the Stonetalon side on Barrens ground
 | The Barrens | 48.2, 10.3 | Ashenvale | 68.0, 88.5 | sides 357 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
-| The Barrens | 42.0, 94.5 | Thousand Needles | 31.9, 22.3 | sides 254 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
+| The Barrens | 43.95, 92.44 | Thousand Needles | 31.76, 22.72 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 42.0, 94.5 / 31.9, 22.3, the Barrens side on Needles ground
 | The Barrens | 50.2, 78.4 | Dustwallow Marsh | 28.5, 47.2 | captured in game (2026-11-29)
 | Ashenvale | 42.4, 72.5 | Stonetalon Mountains | 77.9, 41.5 | via Talondeep Path tunnel (not zero travel)
 | Ashenvale | 28.0, 12.8 | Darkshore | 43.6, 95.1 | east road; was paired with the west crossing's Darkshore end (2026-11-18)
 | Ashenvale | 20.6, 18.4 | Darkshore | 37.1, 100.0 | west, by the Zoram Strand
-| Ashenvale | 55.9, 26.8 | Felwood | 57.0, 98.5 | sides 307 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
+| Ashenvale | 55.73, 28.76 | Felwood | 54.87, 93.02 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 55.9, 26.8 / 57.0, 98.5, each on the other zone's ground
 | Ashenvale | 94.5, 47.4 | Azshara | 10.4, 74.5 |
 | Felwood | 65.4, 6.9 | Winterspring | 30.5, 35.4 | via Timbermaw Hold tunnel (not zero travel)
 | Felwood | 65.4, 6.9 | Moonglade | 35.4, 73.6 | via Timbermaw Hold tunnel (not zero travel)
 | Winterspring | 30.5, 35.4 | Moonglade | 35.4, 73.6 | via Timbermaw Hold tunnel (not zero travel)
 | Winterspring | 51.0, 91.3 | Mount Hyjal | 87.9, 37.0 | sides 1237 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
-| Stonetalon Mountains | 29.0, 80.9 | Desolace | 53.4, 5.7 |
+| Stonetalon Mountains | 29.55, 78.31 | Desolace | 54.06, 2.85 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 29.0, 80.9 / 53.4, 5.7, the Stonetalon side on Desolace ground
 | Desolace | 42.8, 97.9 | Feralas | 46.1, 4.0 |
 | Desolace | 68.0, 88.1 | Shen'dralas | 33.9, 7.6 | sides 241 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
 | Desolace | 58.6, 90.1 | Shen'dralas | 22.4, 24.1 |
@@ -38,7 +38,7 @@ Each row is one guessed crossing point, seen from both sides.
 | Duskwood | 44.5, 87.9 | Stranglethorn Vale | 40.6, 3.4 |
 | Duskwood | 89.8, 40.0 | Deadwind Pass | 31.9, 34.8 |
 | Deadwind Pass | 59.1, 41.6 | Swamp of Sorrows | 2.9, 60.7 |
-| Swamp of Sorrows | 33.3, 74.1 | Blasted Lands | 52.7, 8.5 |
+| Swamp of Sorrows | 33.03, 68.37 | Blasted Lands | 51.90, 4.46 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 33.3, 74.1 / 52.7, 8.5, the Swamp side on Blasted Lands ground
 | Redridge Mountains | 41.34, 6.46 | Burning Steppes | 78.92, 83.61 | captured on both sides
 | Burning Steppes | 29.4, 38.5 | Searing Gorge | 34.9, 87.0 | via Blackrock Mountain (not zero travel) [areaA=254]
 | Searing Gorge | 77.6, 60.1 | Badlands | 8.7, 68.0 | sides 242 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
@@ -56,10 +56,10 @@ Each row is one guessed crossing point, seen from both sides.
 | Wetlands | 51.12, 8.04 | Arathi Highlands | 45.47, 92.91 | Thandol Span; captured on both sides [areaB=880]
 | Arathi Highlands | 19.90, 29.23 | Hillsbrad Foothills | 82.60, 57.63 | captured on both sides [areaA=334]
 | Hillsbrad Foothills | 86.8, 28.7 | The Hinterlands | 5.7, 60.5 | sides 151 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
-| Hillsbrad Foothills | 4.5, 42.0 | Silverpine Forest | 67.6, 80.7 | sides 327 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
+| Hillsbrad Foothills | 13.56, 46.13 | Silverpine Forest | 67.08, 80.38 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 4.5, 42.0 / 67.6, 80.7, the Hillsbrad side on Silverpine ground
 | Hillsbrad Foothills | 55.2, 14.1 | Alterac Mountains | 53.2, 76.6 | user, in game, 2026-11-19 (was 53.7, 8.1 / 53.6, 93.3, 473 yd apart)
 | Hinterlands | 23.6, 26.2 | Western Plaguelands | 67.6, 87.4 | 
 | Alterac Mountains | 80.4, 37.2 | Western Plaguelands | 43.6, 90.6 | user, in game, 2026-11-19 (was 80.2, 30.9 / 43.2, 93.8, 246 yd apart)
 | Silverpine Forest | 67.8, 4.9 | Tirisfal Glades | 53.9, 76.4 |
-| Tirisfal Glades | 85.1, 69.8 | Western Plaguelands | 20.4, 57.2 | sides 352 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
+| Tirisfal Glades | 84.83, 70.27 | Western Plaguelands | 28.29, 57.42 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 85.1, 69.8 / 20.4, 57.2, the Plaguelands side on Tirisfal ground
 | Western Plaguelands | 70.9, 50.5 | Eastern Plaguelands | 8.8, 61.4 | the bridge (user, in game, 2026-11-19; was 75.5, 49.9 / 9.4, 72.5, 365 yd apart)

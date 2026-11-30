@@ -7,7 +7,7 @@
 
 ### Fixed
 - **Forever: walking routes cross bridges.** Walks along a road that crosses a bridge now stay on the road over it instead of cutting across.
-- **Forever: Thousand Needles to Feralas.** Walking from Thousand Needles to Thalanaar no longer goes to the zone border and back before heading to the flight master.
+- **Forever: walks between zones.** Walking from Thousand Needles to Thalanaar no longer goes to the zone border and back before heading to the flight master. Nine zone crossings now sit where the road really crosses the zone line, so routes no longer double back at the border: Thousand Needles/Feralas, Barrens/Thousand Needles, Barrens/Stonetalon, Mulgore/Barrens, Stonetalon/Desolace, Ashenvale/Felwood, Tirisfal/Western Plaguelands, Hillsbrad/Silverpine and Swamp of Sorrows/Blasted Lands.
 - **Quests and waypoints inside a city.** A quest in Ironforge (or another walled city) whose spot the game gives on the zone's map no longer sends you out of the gates and back in to reach it.
 
 ## 1.7.0 (Forever) and 2.4.0 (Retail)

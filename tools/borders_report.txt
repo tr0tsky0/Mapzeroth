@@ -44,7 +44,7 @@ Every node and crossing written:
   crossing BORDER_DUROTAR_TO_THE_BARRENS -> BORDER_THE_BARRENS_TO_DUROTAR: Durotar <-> The Barrens
   BORDER_MULGORE_TO_THE_BARRENS: Mulgore side of the Mulgore/The Barrens crossing
   BORDER_THE_BARRENS_TO_MULGORE: The Barrens side of the The Barrens/Mulgore crossing
-  crossing BORDER_MULGORE_TO_THE_BARRENS -> BORDER_THE_BARRENS_TO_MULGORE: Mulgore <-> The Barrens
+  crossing BORDER_MULGORE_TO_THE_BARRENS -> BORDER_THE_BARRENS_TO_MULGORE: Mulgore <-> The Barrens (on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 67.2, 62.1 / 41.8, 58.9, the Mulgore side on Barrens ground)
   BORDER_MULGORE_TO_STONETALON_MOUNTAINS: Mulgore side of the Mulgore/Stonetalon Mountains crossing
   BORDER_STONETALON_MOUNTAINS_TO_MULGORE: Stonetalon Mountains side of the Stonetalon Mountains/Mulgore crossing
   crossing BORDER_MULGORE_TO_STONETALON_MOUNTAINS -> BORDER_STONETALON_MOUNTAINS_TO_MULGORE: Mulgore <-> Stonetalon Mountains
@@ -53,13 +53,13 @@ Every node and crossing written:
   crossing BORDER_MULGORE_TO_DESOLACE -> BORDER_DESOLACE_TO_MULGORE: Mulgore <-> Desolace
   BORDER_THE_BARRENS_TO_STONETALON_MOUNTAINS: The Barrens side of the The Barrens/Stonetalon Mountains crossing
   BORDER_STONETALON_MOUNTAINS_TO_THE_BARRENS: Stonetalon Mountains side of the Stonetalon Mountains/The Barrens crossing
-  crossing BORDER_THE_BARRENS_TO_STONETALON_MOUNTAINS -> BORDER_STONETALON_MOUNTAINS_TO_THE_BARRENS: The Barrens <-> Stonetalon Mountains
+  crossing BORDER_THE_BARRENS_TO_STONETALON_MOUNTAINS -> BORDER_STONETALON_MOUNTAINS_TO_THE_BARRENS: The Barrens <-> Stonetalon Mountains (on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 36.2, 27.8 / 87.6, 96.1, the Stonetalon side on Barrens ground)
   BORDER_THE_BARRENS_TO_ASHENVALE: The Barrens side of the The Barrens/Ashenvale crossing
   BORDER_ASHENVALE_TO_THE_BARRENS: Ashenvale side of the Ashenvale/The Barrens crossing
   crossing BORDER_THE_BARRENS_TO_ASHENVALE -> BORDER_ASHENVALE_TO_THE_BARRENS: The Barrens <-> Ashenvale (sides 357 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
   BORDER_THE_BARRENS_TO_THOUSAND_NEEDLES: The Barrens side of the The Barrens/Thousand Needles crossing
   BORDER_THOUSAND_NEEDLES_TO_THE_BARRENS: Thousand Needles side of the Thousand Needles/The Barrens crossing
-  crossing BORDER_THE_BARRENS_TO_THOUSAND_NEEDLES -> BORDER_THOUSAND_NEEDLES_TO_THE_BARRENS: The Barrens <-> Thousand Needles (sides 254 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
+  crossing BORDER_THE_BARRENS_TO_THOUSAND_NEEDLES -> BORDER_THOUSAND_NEEDLES_TO_THE_BARRENS: The Barrens <-> Thousand Needles (on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 42.0, 94.5 / 31.9, 22.3, the Barrens side on Needles ground)
   BORDER_THE_BARRENS_TO_DUSTWALLOW_MARSH: The Barrens side of the The Barrens/Dustwallow Marsh crossing
   BORDER_DUSTWALLOW_MARSH_TO_THE_BARRENS: Dustwallow Marsh side of the Dustwallow Marsh/The Barrens crossing
   crossing BORDER_THE_BARRENS_TO_DUSTWALLOW_MARSH -> BORDER_DUSTWALLOW_MARSH_TO_THE_BARRENS: The Barrens <-> Dustwallow Marsh (captured in game (2026-11-29))
@@ -74,7 +74,7 @@ Every node and crossing written:
   crossing BORDER_ASHENVALE_TO_DARKSHORE_2 -> BORDER_DARKSHORE_TO_ASHENVALE_2: Ashenvale <-> Darkshore (west, by the Zoram Strand)
   BORDER_ASHENVALE_TO_FELWOOD: Ashenvale side of the Ashenvale/Felwood crossing
   BORDER_FELWOOD_TO_ASHENVALE: Felwood side of the Felwood/Ashenvale crossing
-  crossing BORDER_ASHENVALE_TO_FELWOOD -> BORDER_FELWOOD_TO_ASHENVALE: Ashenvale <-> Felwood (sides 307 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
+  crossing BORDER_ASHENVALE_TO_FELWOOD -> BORDER_FELWOOD_TO_ASHENVALE: Ashenvale <-> Felwood (on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 55.9, 26.8 / 57.0, 98.5, each on the other zone's ground)
   BORDER_ASHENVALE_TO_AZSHARA: Ashenvale side of the Ashenvale/Azshara crossing
   BORDER_AZSHARA_TO_ASHENVALE: Azshara side of the Azshara/Ashenvale crossing
   crossing BORDER_ASHENVALE_TO_AZSHARA -> BORDER_AZSHARA_TO_ASHENVALE: Ashenvale <-> Azshara
@@ -92,7 +92,7 @@ Every node and crossing written:
   crossing BORDER_WINTERSPRING_TO_MOUNT_HYJAL -> BORDER_MOUNT_HYJAL_TO_WINTERSPRING: Winterspring <-> Mount Hyjal (sides 1237 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
   BORDER_STONETALON_MOUNTAINS_TO_DESOLACE: Stonetalon Mountains side of the Stonetalon Mountains/Desolace crossing
   BORDER_DESOLACE_TO_STONETALON_MOUNTAINS: Desolace side of the Desolace/Stonetalon Mountains crossing
-  crossing BORDER_STONETALON_MOUNTAINS_TO_DESOLACE -> BORDER_DESOLACE_TO_STONETALON_MOUNTAINS: Stonetalon Mountains <-> Desolace
+  crossing BORDER_STONETALON_MOUNTAINS_TO_DESOLACE -> BORDER_DESOLACE_TO_STONETALON_MOUNTAINS: Stonetalon Mountains <-> Desolace (on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 29.0, 80.9 / 53.4, 5.7, the Stonetalon side on Desolace ground)
   BORDER_DESOLACE_TO_FERALAS: Desolace side of the Desolace/Feralas crossing
   BORDER_FERALAS_TO_DESOLACE: Feralas side of the Feralas/Desolace crossing
   crossing BORDER_DESOLACE_TO_FERALAS -> BORDER_FERALAS_TO_DESOLACE: Desolace <-> Feralas
@@ -137,7 +137,7 @@ Every node and crossing written:
   crossing BORDER_DEADWIND_PASS_TO_SWAMP_OF_SORROWS -> BORDER_SWAMP_OF_SORROWS_TO_DEADWIND_PASS: Deadwind Pass <-> Swamp of Sorrows
   BORDER_SWAMP_OF_SORROWS_TO_BLASTED_LANDS: Swamp of Sorrows side of the Swamp of Sorrows/Blasted Lands crossing
   BORDER_BLASTED_LANDS_TO_SWAMP_OF_SORROWS: Blasted Lands side of the Blasted Lands/Swamp of Sorrows crossing
-  crossing BORDER_SWAMP_OF_SORROWS_TO_BLASTED_LANDS -> BORDER_BLASTED_LANDS_TO_SWAMP_OF_SORROWS: Swamp of Sorrows <-> Blasted Lands
+  crossing BORDER_SWAMP_OF_SORROWS_TO_BLASTED_LANDS -> BORDER_BLASTED_LANDS_TO_SWAMP_OF_SORROWS: Swamp of Sorrows <-> Blasted Lands (on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 33.3, 74.1 / 52.7, 8.5, the Swamp side on Blasted Lands ground)
   BORDER_REDRIDGE_MOUNTAINS_TO_BURNING_STEPPES: Redridge Mountains side of the Redridge Mountains/Burning Steppes crossing
   BORDER_BURNING_STEPPES_TO_REDRIDGE_MOUNTAINS: Burning Steppes side of the Burning Steppes/Redridge Mountains crossing
   crossing BORDER_REDRIDGE_MOUNTAINS_TO_BURNING_STEPPES -> BORDER_BURNING_STEPPES_TO_REDRIDGE_MOUNTAINS: Redridge Mountains <-> Burning Steppes (captured on both sides)
@@ -188,7 +188,7 @@ Every node and crossing written:
   crossing BORDER_HILLSBRAD_FOOTHILLS_TO_HINTERLANDS -> BORDER_HINTERLANDS_TO_HILLSBRAD_FOOTHILLS: Hillsbrad Foothills <-> The Hinterlands (sides 151 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
   BORDER_HILLSBRAD_FOOTHILLS_TO_SILVERPINE_FOREST: Hillsbrad Foothills side of the Hillsbrad Foothills/Silverpine Forest crossing
   BORDER_SILVERPINE_FOREST_TO_HILLSBRAD_FOOTHILLS: Silverpine Forest side of the Silverpine Forest/Hillsbrad Foothills crossing
-  crossing BORDER_HILLSBRAD_FOOTHILLS_TO_SILVERPINE_FOREST -> BORDER_SILVERPINE_FOREST_TO_HILLSBRAD_FOOTHILLS: Hillsbrad Foothills <-> Silverpine Forest (sides 327 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
+  crossing BORDER_HILLSBRAD_FOOTHILLS_TO_SILVERPINE_FOREST -> BORDER_SILVERPINE_FOREST_TO_HILLSBRAD_FOOTHILLS: Hillsbrad Foothills <-> Silverpine Forest (on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 4.5, 42.0 / 67.6, 80.7, the Hillsbrad side on Silverpine ground)
   BORDER_HILLSBRAD_FOOTHILLS_TO_ALTERAC_MOUNTAINS: Hillsbrad Foothills side of the Hillsbrad Foothills/Alterac Mountains crossing
   BORDER_ALTERAC_MOUNTAINS_TO_HILLSBRAD_FOOTHILLS: Alterac Mountains side of the Alterac Mountains/Hillsbrad Foothills crossing
   crossing BORDER_HILLSBRAD_FOOTHILLS_TO_ALTERAC_MOUNTAINS -> BORDER_ALTERAC_MOUNTAINS_TO_HILLSBRAD_FOOTHILLS: Hillsbrad Foothills <-> Alterac Mountains (user, in game, 2026-11-19 (was 53.7, 8.1 / 53.6, 93.3, 473 yd apart))
@@ -203,7 +203,7 @@ Every node and crossing written:
   crossing BORDER_SILVERPINE_FOREST_TO_TIRISFAL_GLADES -> BORDER_TIRISFAL_GLADES_TO_SILVERPINE_FOREST: Silverpine Forest <-> Tirisfal Glades
   BORDER_TIRISFAL_GLADES_TO_WESTERN_PLAGUELANDS: Tirisfal Glades side of the Tirisfal Glades/Western Plaguelands crossing
   BORDER_WESTERN_PLAGUELANDS_TO_TIRISFAL_GLADES: Western Plaguelands side of the Western Plaguelands/Tirisfal Glades crossing
-  crossing BORDER_TIRISFAL_GLADES_TO_WESTERN_PLAGUELANDS -> BORDER_WESTERN_PLAGUELANDS_TO_TIRISFAL_GLADES: Tirisfal Glades <-> Western Plaguelands (sides 352 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
+  crossing BORDER_TIRISFAL_GLADES_TO_WESTERN_PLAGUELANDS -> BORDER_WESTERN_PLAGUELANDS_TO_TIRISFAL_GLADES: Tirisfal Glades <-> Western Plaguelands (on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 85.1, 69.8 / 20.4, 57.2, the Plaguelands side on Tirisfal ground)
   BORDER_WESTERN_PLAGUELANDS_TO_EASTERN_PLAGUELANDS: Western Plaguelands side of the Western Plaguelands/Eastern Plaguelands crossing
   BORDER_EASTERN_PLAGUELANDS_TO_WESTERN_PLAGUELANDS: Eastern Plaguelands side of the Eastern Plaguelands/Western Plaguelands crossing
   crossing BORDER_WESTERN_PLAGUELANDS_TO_EASTERN_PLAGUELANDS -> BORDER_EASTERN_PLAGUELANDS_TO_WESTERN_PLAGUELANDS: Western Plaguelands <-> Eastern Plaguelands (the bridge (user, in game, 2026-11-19; was 75.5, 49.9 / 9.4, 72.5, 365 yd apart))
