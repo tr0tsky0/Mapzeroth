@@ -107,7 +107,7 @@ Every node and crossing written:
   crossing BORDER_THOUSAND_NEEDLES_TO_TANARIS -> BORDER_TANARIS_TO_THOUSAND_NEEDLES: Thousand Needles <-> Tanaris
   BORDER_THOUSAND_NEEDLES_TO_FERALAS: Thousand Needles side of the Thousand Needles/Feralas crossing
   BORDER_FERALAS_TO_THOUSAND_NEEDLES: Feralas side of the Feralas/Thousand Needles crossing
-  crossing BORDER_THOUSAND_NEEDLES_TO_FERALAS -> BORDER_FERALAS_TO_THOUSAND_NEEDLES: Thousand Needles <-> Feralas (sides 606 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
+  crossing BORDER_THOUSAND_NEEDLES_TO_FERALAS -> BORDER_FERALAS_TO_THOUSAND_NEEDLES: Thousand Needles <-> Feralas (where the way from the Needles road to Thalanaar crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 6.6, 13.5 / 96.7, 48.3, each on the other zone's ground, so routes to Thalanaar went to the border and back into Needles)
   BORDER_TANARIS_TO_UNGORO_CRATER: Tanaris side of the Tanaris/Un'Goro Crater crossing
   BORDER_UNGORO_CRATER_TO_TANARIS: Un'Goro Crater side of the Un'Goro Crater/Tanaris crossing
   crossing BORDER_TANARIS_TO_UNGORO_CRATER -> BORDER_UNGORO_CRATER_TO_TANARIS: Tanaris <-> Un'Goro Crater (sides 356 yd apart in the game's map data, walked (not zero travel; 2026-11-19))

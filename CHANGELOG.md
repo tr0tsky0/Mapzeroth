@@ -6,6 +6,8 @@
 - **Nearest Flight Master is the nearest one on foot or mount.** It no longer picks one past a hearthstone or teleport. If none can be reached without one, it still finds the quickest.
 
 ### Fixed
+- **Forever: walking routes cross bridges.** Walks along a road that crosses a bridge now stay on the road over it instead of cutting across.
+- **Forever: Thousand Needles to Feralas.** Walking from Thousand Needles to Thalanaar no longer goes to the zone border and back before heading to the flight master.
 - **Quests and waypoints inside a city.** A quest in Ironforge (or another walled city) whose spot the game gives on the zone's map no longer sends you out of the gates and back in to reach it.
 
 ## 1.7.0 (Forever) and 2.4.0 (Retail)

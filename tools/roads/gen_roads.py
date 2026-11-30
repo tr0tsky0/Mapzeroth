@@ -10,7 +10,8 @@ closing -> Zhang-Suen thinning, in 8x8-tile blocks with a 1-tile margin -> one s
 graph: trace, contract junction clusters, drop tiny loops, prune spurs, join facing dead ends (bridges are
 models, not painted road), join remaining dead ends to nearby road, drop small pieces -> Douglas-Peucker.
 Then any hand-drawn links for the continent (tools/roads/links/<zone>.json, see links/zones.py) are added, each
-end snapped onto the nearest road.
+end snapped onto the nearest road, and the bridges the road stops at both ends of (bridges.py: the bridge
+models placed in the map files), each its centre-line joined to the road at both ends.
 
 Output coordinates are world yards as C_Map.GetWorldPosFromMapPos gives them: x = world X (north),
 y = world Y (west), keyed by the continent's instance map id (0 Eastern Kingdoms, 1 Kalimdor).
@@ -31,6 +32,7 @@ from adt import Wdt, Tex0, TILE  # noqa: E402
 from raster import dilate, erode, thin  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "links"))
 import zones as link_zones       # noqa: E402
+import bridges                   # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(REPO, "Data", "Forever", "Roads.lua")
@@ -434,28 +436,75 @@ def add_links(polys, instance, log):
         snapped = 0
         for link in links:
             for end in (0, -1):
-                p = np.array(link[end], float)
-                best = None
-                for pi, poly in enumerate(polys):
-                    for k in range(len(poly) - 1):
-                        a, b = np.array(poly[k], float), np.array(poly[k + 1], float)
-                        ab = b - a
-                        t = min(1.0, max(0.0, float((p - a) @ ab) / (float(ab @ ab) or 1.0)))
-                        q = a + ab * t
-                        d = float(np.hypot(*(p - q)))
-                        if d <= link_zones.SNAP_YD and (best is None or d < best[0]):
-                            best = (d, pi, k, t, (round(q[0]), round(q[1])))
-                if best is None:
-                    continue
-                _, pi, k, t, q = best
-                poly = polys[pi]
-                if q not in (poly[k], poly[k + 1]):
-                    poly.insert(k + 1, q)
-                link[end] = q
-                snapped += 1
+                q = snap(polys, link[end], link_zones.SNAP_YD)
+                if q is not None:
+                    link[end] = q
+                    snapped += 1
         links = [[v for i, v in enumerate(l) if i == 0 or v != l[i - 1]] for l in links]
         polys.extend(l for l in links if len(l) >= 2)
         log("  %s: %d hand-drawn links, %d ends joined to road" % (name, len(links), snapped))
+
+
+def nearest(polys, p, reach):
+    """The road point nearest p within reach: (yards, poly index, segment index, (x, y)), or None."""
+    p = np.array(p, float)
+    best = None
+    for pi, poly in enumerate(polys):
+        for k in range(len(poly) - 1):
+            a, b = np.array(poly[k], float), np.array(poly[k + 1], float)
+            if min(a[0], b[0]) - reach > p[0] or max(a[0], b[0]) + reach < p[0]:
+                continue
+            ab = b - a
+            t = min(1.0, max(0.0, float((p - a) @ ab) / (float(ab @ ab) or 1.0)))
+            q = a + ab * t
+            d = float(np.hypot(*(p - q)))
+            if d <= reach and (best is None or d < best[0]):
+                best = (d, pi, k, (round(q[0]), round(q[1])))
+    return best
+
+
+def snap(polys, p, reach):
+    """p moved onto the nearest road within reach, the point put into that road's line (RoadNet joins lines where
+    they share a point); None when no road is that near."""
+    best = nearest(polys, p, reach)
+    if best is None:
+        return None
+    _, pi, k, q = best
+    poly = polys[pi]
+    if q not in (poly[k], poly[k + 1]):
+        poly.insert(k + 1, q)
+    return q
+
+
+BRIDGE_MIN = 15         # yd: shorter "bridge" models are scenery (Redridge's bricks, 2-8 yd)
+BRIDGE_SNAP = 30        # yd: each end of a bridge this near a road joins it
+BRIDGE_ON_ROAD = 8      # yd: a bridge whose middle is this near a road already has the road over it
+
+
+def add_bridges(polys, c, wdt_id, log, report):
+    """Bridges (bridges.py: the models placed in the map files) where the road stops at both ends: each one's
+    centre-line, its ends joined to the road. A bridge the road (or a hand-drawn link) already runs over, or with
+    road at one end only or none, is left alone (listed in the report)."""
+    added, skipped = 0, []
+    for b in bridges.find(c, wdt_id):
+        if b["length"] < BRIDGE_MIN:
+            continue
+        mid = ((b["x1"] + b["x2"]) / 2, (b["y1"] + b["y2"]) / 2)
+        if nearest(polys, mid, BRIDGE_ON_ROAD):
+            continue
+        ends = [(b["x1"], b["y1"]), (b["x2"], b["y2"])]
+        near = [nearest(polys, e, BRIDGE_SNAP) for e in ends]
+        where = "%s at %.0f, %.0f (%.0f yd)" % (b["name"], mid[0], mid[1], b["length"])
+        if not all(near):
+            skipped.append("%s: road at %s" % (where, "one end" if any(near) else "neither end"))
+            continue
+        line = [snap(polys, ends[0], BRIDGE_SNAP), (round(ends[0][0]), round(ends[0][1])),
+                (round(ends[1][0]), round(ends[1][1])), snap(polys, ends[1], BRIDGE_SNAP)]
+        polys.append([v for i, v in enumerate(line) if i == 0 or v != line[i - 1]])
+        report.append("  bridge added: " + where)
+        added += 1
+    report.extend("  bridge left out: " + s for s in skipped)
+    log("  %d bridges joined into the roads, %d left out (no road at both ends)" % (added, len(skipped)))
 
 
 def water_shapes(log):
@@ -509,6 +558,9 @@ def main():
         polys = build(pixels, log, **opts)
         polys = drop_roads(polys, instance, log)
         add_links(polys, instance, log)
+        detail = []
+        add_bridges(polys, c, wdt_id, log, detail)
+        lines.extend(detail)
         verts = sum(len(p) for p in polys)
         length = sum(Graph.length(p) for p in polys)
         log("  %d polylines, %d points, %.0f yd of road" % (len(polys), verts, length))

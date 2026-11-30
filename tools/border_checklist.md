@@ -27,7 +27,7 @@ Each row is one guessed crossing point, seen from both sides.
 | Desolace | 68.0, 88.1 | Shen'dralas | 33.9, 7.6 | sides 241 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
 | Desolace | 58.6, 90.1 | Shen'dralas | 22.4, 24.1 |
 | Thousand Needles | 75.0, 95.8 | Tanaris | 50.7, 22.5 |
-| Thousand Needles | 6.6, 13.5 | Feralas | 96.7, 48.3 | sides 606 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
+| Thousand Needles | 8.33, 15.88 | Feralas | 89.81, 44.59 | where the way from the Needles road to Thalanaar crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 6.6, 13.5 / 96.7, 48.3, each on the other zone's ground, so routes to Thalanaar went to the border and back into Needles
 | Tanaris | 26.8, 53.1 | Un'Goro Crater | 67.5, 81.5 | sides 356 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
 | Un'Goro Crater | 34.7, 16.9 | Silithus | 81.3, 16.5 | sides 458 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
 | Elwynn Forest | 20.29, 80.44 | Westfall | 62.34, 17.34 | captured on both sides [areaA=60]

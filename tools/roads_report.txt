@@ -1,6 +1,6 @@
 Eastern Kingdoms (WDT 775971, instance 0)
-  736 tiles, 252 with road (54s)
-  skeleton 80622 px (248s)
+  736 tiles, 252 with road (58s)
+  skeleton 80622 px (279s)
   traced 1780 edges
   joined 104 facing ends, 153 ends to nearby road
   6 shapes of road to remove: 113 segments dropped
@@ -8,22 +8,79 @@ Eastern Kingdoms (WDT 775971, instance 0)
   hinterlands: 14 hand-drawn links, 15 ends joined to road
   arathi: 13 hand-drawn links, 3 ends joined to road
   epl: 5 hand-drawn links, 6 ends joined to road
-  1173 polylines, 6190 points, 175302 yd of road
+  redridge: 9 hand-drawn links, 9 ends joined to road
+  6 bridges joined into the roads, 23 left out (no road at both ends)
+  bridge added: Worgen_Footbridgebridge_02 at -778, 2257 (26 yd)
+  bridge added: DeadwindRockBridge at -10441, -1898 (60 yd)
+  bridge added: DeadwindRockBridge at -10904, -2007 (67 yd)
+  bridge added: Bridge_01 at -7268, -4391 (290 yd)
+  bridge added: RVGBridgeDamaged at -8150, -4290 (128 yd)
+  bridge added: RVGBridgeDamaged at -9022, -4822 (128 yd)
+  bridge left out: Bridge at -2039, 2287 (28 yd): road at neither end
+  bridge left out: bridge at -2074, 2262 (28 yd): road at neither end
+  bridge left out: bridge at -2155, 2225 (38 yd): road at neither end
+  bridge left out: Bridge at -2269, 2318 (28 yd): road at neither end
+  bridge left out: Bridge at -2212, 2293 (28 yd): road at neither end
+  bridge left out: swampbridge at -11758, 1287 (30 yd): road at neither end
+  bridge left out: swampbridge at -11832, 1308 (30 yd): road at neither end
+  bridge left out: bridge01 at -2021, 817 (97 yd): road at one end
+  bridge left out: DeadwindRockBridge at -12262, 616 (66 yd): road at neither end
+  bridge left out: DeadwindRockBridge at -12232, 498 (59 yd): road at neither end
+  bridge left out: StrangleChasmBridge at -13668, 472 (35 yd): road at neither end
+  bridge left out: StrangleChasmBridge at -13648, 400 (35 yd): road at neither end
+  bridge left out: StrangleChasmBridge at -14072, 479 (49 yd): road at neither end
+  bridge left out: ElwynnWideBridge at -8985, -302 (26 yd): road at neither end
+  bridge left out: DuskwoodChasmBridge at -11325, -376 (38 yd): road at one end
+  bridge left out: BurningRopeBridge at -6945, -1483 (55 yd): road at neither end
+  bridge left out: LavaBridge at -6935, -1261 (32 yd): road at neither end
+  bridge left out: LavaBridge at -7199, -1175 (32 yd): road at neither end
+  bridge left out: DuskwoodChasmBridge at -3494, -1942 (38 yd): road at neither end
+  bridge left out: LavaBridge at -7750, -2638 (52 yd): road at neither end
+  bridge left out: LavaBridge at -7531, -2181 (52 yd): road at neither end
+  bridge left out: BurningRopeBridge at -7776, -2514 (52 yd): road at neither end
+  bridge left out: LavaBridge at -8501, -2557 (32 yd): road at neither end
+  1188 polylines, 6262 points, 179075 yd of road
 Kalimdor (WDT 782779, instance 1)
-  988 tiles, 242 with road (75s)
-  skeleton 64900 px (188s)
+  988 tiles, 242 with road (83s)
+  skeleton 64900 px (216s)
   traced 1523 edges
   joined 156 facing ends, 248 ends to nearby road
   stonetalon: 9 hand-drawn links, 3 ends joined to road
   needles: 17 hand-drawn links, 3 ends joined to road
   silithus: 5 hand-drawn links, 0 ends joined to road
-  895 polylines, 5352 points, 168710 yd of road
+  8 bridges joined into the roads, 15 left out (no road at both ends)
+  bridge added: TaurenBridge at -1179, 1812 (115 yd)
+  bridge added: bridge at 6483, 422 (29 yd)
+  bridge added: Bridge at 7367, -1560 (55 yd)
+  bridge added: bridge at -5769, -1601 (65 yd)
+  bridge added: moonbridge at 7909, -2540 (29 yd)
+  bridge added: needlesBridge at -5652, -2422 (115 yd)
+  bridge added: swampbridge at -3319, -3037 (30 yd)
+  bridge added: FrozenBridge at 5260, -4722 (159 yd)
+  bridge left out: DeadwindRockBridge at 104, 2683 (66 yd): road at neither end
+  bridge left out: Bridge at -1104, 2913 (85 yd): road at neither end
+  bridge left out: bridge at -2917, 2688 (29 yd): road at neither end
+  bridge left out: DeadwindRockBridge at 135, 2565 (59 yd): road at neither end
+  bridge left out: bridge at 925, 1008 (29 yd): road at neither end
+  bridge left out: Bridge at -1666, 966 (55 yd): road at neither end
+  bridge left out: Bridge at -1786, 987 (55 yd): road at neither end
+  bridge left out: bridge at 5105, 62 (29 yd): road at neither end
+  bridge left out: LavaBridge at -7050, -1423 (50 yd): road at neither end
+  bridge left out: moonbridge at 7975, -2535 (29 yd): road at one end
+  bridge left out: needlesBridge at -5469, -2339 (115 yd): road at neither end
+  bridge left out: swampbridge at -803, -3993 (30 yd): road at neither end
+  bridge left out: feralasbridge at 2373, -6602 (72 yd): road at neither end
+  bridge left out: feralasbridge at 2552, -6609 (72 yd): road at neither end
+  bridge left out: feralasbridge at 2576, -6465 (72 yd): road at neither end
+  903 polylines, 5392 points, 169451 yd of road
 Zephras Isle (WDT 7198644, instance 2991)
   72 tiles, 16 with road (2s)
-  skeleton 4338 px (9s)
+  skeleton 4338 px (12s)
   traced 132 edges
   joined 7 facing ends, 25 ends to nearby road
   zephras: 5 hand-drawn links, 3 ends joined to road
+  0 bridges joined into the roads, 0 left out (no road at both ends)
   89 polylines, 388 points, 11076 yd of road
 zephras water: 1 shapes
-wrote Data\Forever\Roads.lua (157 KB) in 454s
+redridge water: 2 shapes
+wrote Data\Forever\Roads.lua (160 KB) in 518s

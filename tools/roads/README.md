@@ -16,8 +16,11 @@ a road use the factors already in the file, so after a big change run it twice; 
 
 ## Adding a missing road link in a zone
 
-Some ways aren't painted on the terrain: bridges and paths that are models. Draw them by hand and `gen_roads.py`
-adds them to that continent's roads. Zones with an editor are listed in `links/zones.py` (Zephras Isle so far).
+Some ways aren't painted on the terrain: bridges and paths that are models. Most bridges are found by themselves:
+`bridges.py` reads the bridge models placed in the map files, and `gen_roads.py` joins each one whose two ends are
+within 30 yd of a road into the roads (`python tools/roads/bridges.py [instance]` lists them; `roads_report.txt`
+says which were added and which were left out). Anything else, draw by hand and `gen_roads.py` adds it to that
+continent's roads. Zones with an editor are listed in `links/zones.py` (Zephras Isle so far).
 
 1. Build the editor: `python tools/roads/links/make_editor.py zephras`. The picture is the zone's minimap, with
    today's roads in cyan; they're only shown, not edited.
