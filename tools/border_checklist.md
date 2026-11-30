@@ -12,7 +12,7 @@ Each row is one guessed crossing point, seen from both sides.
 | The Barrens | 36.2, 27.8 | Stonetalon Mountains | 87.6, 96.1 |
 | The Barrens | 48.2, 10.3 | Ashenvale | 68.0, 88.5 | sides 357 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
 | The Barrens | 42.0, 94.5 | Thousand Needles | 31.9, 22.3 | sides 254 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
-| The Barrens | 51.5, 79.3 | Dustwallow Marsh | 32.0, 46.3 |
+| The Barrens | 50.2, 78.4 | Dustwallow Marsh | 28.5, 47.2 | captured in game (2026-11-29)
 | Ashenvale | 42.4, 72.5 | Stonetalon Mountains | 77.9, 41.5 | via Talondeep Path tunnel (not zero travel)
 | Ashenvale | 28.0, 12.8 | Darkshore | 43.6, 95.1 | east road; was paired with the west crossing's Darkshore end (2026-11-18)
 | Ashenvale | 20.6, 18.4 | Darkshore | 37.1, 100.0 | west, by the Zoram Strand

@@ -62,7 +62,7 @@ Every node and crossing written:
   crossing BORDER_THE_BARRENS_TO_THOUSAND_NEEDLES -> BORDER_THOUSAND_NEEDLES_TO_THE_BARRENS: The Barrens <-> Thousand Needles (sides 254 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
   BORDER_THE_BARRENS_TO_DUSTWALLOW_MARSH: The Barrens side of the The Barrens/Dustwallow Marsh crossing
   BORDER_DUSTWALLOW_MARSH_TO_THE_BARRENS: Dustwallow Marsh side of the Dustwallow Marsh/The Barrens crossing
-  crossing BORDER_THE_BARRENS_TO_DUSTWALLOW_MARSH -> BORDER_DUSTWALLOW_MARSH_TO_THE_BARRENS: The Barrens <-> Dustwallow Marsh
+  crossing BORDER_THE_BARRENS_TO_DUSTWALLOW_MARSH -> BORDER_DUSTWALLOW_MARSH_TO_THE_BARRENS: The Barrens <-> Dustwallow Marsh (captured in game (2026-11-29))
   BORDER_ASHENVALE_TO_STONETALON_MOUNTAINS: Ashenvale side of the Ashenvale/Stonetalon Mountains crossing
   BORDER_STONETALON_MOUNTAINS_TO_ASHENVALE: Stonetalon Mountains side of the Stonetalon Mountains/Ashenvale crossing
   crossing BORDER_ASHENVALE_TO_STONETALON_MOUNTAINS -> BORDER_STONETALON_MOUNTAINS_TO_ASHENVALE: Ashenvale <-> Stonetalon Mountains (via Talondeep Path tunnel (not zero travel))
