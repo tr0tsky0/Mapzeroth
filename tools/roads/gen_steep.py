@@ -3,6 +3,8 @@
     python tools/roads/gen_steep.py                # all continents (run after gen_roads.py: roads are kept clear)
     python tools/roads/gen_steep.py --view 31 37 40 45 0   # also render tiles x 31-36, y 40-44 of instance 0
                                                            # to tools/roads/steep_view.png (gitignored)
+    --models                                               # experiment, not shipped: doodads count as steep too
+                                                           # (doodads.py; see MODELS below for why it's off)
 
 How: each root ADT's MCNK/MCVT outer heights (9x9 per chunk, ~4.17 yd apart) -> each quad's slope, the steepest of
 its edges and diagonals -> steep where over LIMIT degrees -> 2x2 quads to one cell (~8.33 yd, 64 per tile) ->
@@ -26,9 +28,11 @@ from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))     # tools/, for dump_geometry (node spots)
 from casc import Casc                 # noqa: E402
 from adt import Wdt, chunks, TILE     # noqa: E402
 from raster import dilate, erode      # noqa: E402
+import doodads                        # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(REPO, "Data", "Forever", "Steep.lua")
@@ -44,6 +48,14 @@ CLOSE = 0               # cells
 FILL = 60               # cells (~4,200 sq yd): enclosed pockets up to this are filled (200 also sealed small valleys)
 MIN_CELLS = 10          # steep pieces smaller than this go (4-20 made little difference to size or routes)
 ROAD_CLEAR = 6.0        # yd either side of a road's centre-line
+MODELS = "--models" in sys.argv   # EXPERIMENT, off: doodads that block walking (doodads.py) count as steep. Tried
+                        # 2026-11-30: ~220 node-pair walking times moved over 10%, many worse (cave and instance
+                        # mouths sealed by rocks, reefs under water blocking swims, in-town props); not shipped
+NODE_CLEAR = 30.0       # yd round every node where doodads and filled pockets don't count (flight masters on roost
+                        # models, trainers among a town's props, tunnel and cave mouths)
+MODEL_QUADS = 2         # of a cell's 4 terrain quads that doodads must block: one alone sealed gaps between rocks
+MODEL_MIN = 12          # cells: a patch of doodads alone (touching no steep ground) needs this many (~30x30 yd), so
+                        # a lone big tree or boulder in a meadow doesn't count; outcrops and rock fields do
 
 CONTINENTS = [          # (WDT file id, instance map id, name)
     (775971, 0, "Eastern Kingdoms"),
@@ -55,7 +67,7 @@ DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
 
 
 def tile_steep(d):
-    """64x64 bool cells for one root ADT."""
+    """64x64 bool cells for one root ADT, and its 128x128 quads' terrain heights (mean of the corners; nan: none)."""
     h = np.full((Q + 1, Q + 1), np.nan, np.float32)
     for cid, p, s in chunks(d):
         if cid != "MCNK":
@@ -73,7 +85,7 @@ def tile_steep(d):
         g = np.nanmax(np.stack([np.abs(b - a), np.abs(e - c), np.abs(c - a), np.abs(e - b),
                                 np.abs(e - a) / 2 ** 0.5, np.abs(c - b) / 2 ** 0.5]), axis=0) / SP
     steep = np.nan_to_num(g, nan=0.0) > np.tan(np.radians(LIMIT))
-    return steep.reshape(CPT, 2, CPT, 2).any(axis=(1, 3))
+    return steep.reshape(CPT, 2, CPT, 2).any(axis=(1, 3)), (a + b + c + e) / 4
 
 
 def label(mask):
@@ -127,19 +139,46 @@ def road_polys(instance):
     return out
 
 
-def continent(c, wdt_id, instance, log):
-    t0 = time.time()
+def terrain(c, wdt_id):
+    """A continent's steep cells and its quads' terrain heights, with its first tile (ty0, tx0) and tile count."""
     w = Wdt(c.read_fdid(wdt_id))
     tiles = [k for k, e in w.maid.items() if e[0]]
     xs, ys = [k[0] for k in tiles], [k[1] for k in tiles]
     tx0, ty0 = min(xs), min(ys)
     W, H = (max(xs) - tx0 + 1) * CPT, (max(ys) - ty0 + 1) * CPT
     steep = np.zeros((H, W), bool)
+    ground = np.full((2 * H, 2 * W), np.nan, np.float32)
     for (x, y) in tiles:
         d = c.read_fdid(w.maid[(x, y)][0])
         if d:
-            steep[(y - ty0) * CPT:(y - ty0 + 1) * CPT, (x - tx0) * CPT:(x - tx0 + 1) * CPT] = tile_steep(d)
-    log("  %d tiles, %.1f%% steep (%.0fs)" % (len(tiles), 100 * steep.mean(), time.time() - t0))
+            r, k = (y - ty0) * CPT, (x - tx0) * CPT
+            steep[r:r + CPT, k:k + CPT], ground[2 * r:2 * r + Q, 2 * k:2 * k + Q] = tile_steep(d)
+    return steep, ground, ty0, tx0, len(tiles)
+
+
+def ground_heights(c, wdt_id):
+    """The quads' terrain heights, with the quad row and column at [0, 0] (for doodads.py)."""
+    _, ground, ty0, tx0, _ = terrain(c, wdt_id)
+    return ground, ty0 * Q, tx0 * Q
+
+
+def continent(c, wdt_id, instance, log, nodes=()):
+    """The cleaned steep cells; `nodes` are the world spots of this continent's nodes (dump_geometry.node_points)."""
+    t0 = time.time()
+    steep, ground, ty0, tx0, n = terrain(c, wdt_id)
+    ground_steep = steep.copy()
+    log("  %d tiles, %.1f%% steep (%.0fs)" % (n, 100 * steep.mean(), time.time() - t0))
+    if MODELS:
+        b, models, used = doodads.blocked(c, wdt_id, ground, ty0 * Q, tx0 * Q)
+        b = b.reshape(steep.shape[0], 2, steep.shape[1], 2).sum(axis=(1, 3)) >= MODEL_QUADS
+        lab = label(steep)
+        big = steep & (np.bincount(lab.ravel())[lab] >= MIN_CELLS)    # steep ground that outlasts the speck removal
+        lab = label(b)
+        near = np.unique(lab[b & dilate(big, 1)])
+        b &= np.isin(lab, near) | (np.bincount(lab.ravel())[lab] >= MODEL_MIN)
+        log("  doodads: %d models, %d placements, %d cells blocked, %d of them new (%.0fs)" % (
+            models, used, b.sum(), (b & ~steep).sum(), time.time() - t0))
+        steep |= b
     if CLOSE:
         steep = erode(dilate(steep, CLOSE), CLOSE)
     bg = label(~steep)
@@ -149,12 +188,20 @@ def continent(c, wdt_id, instance, log):
     lab = label(steep)
     steep &= np.bincount(lab.ravel())[lab] >= MIN_CELLS
     r0, c0 = ty0 * CPT, tx0 * CPT
-    img = Image.new("L", (W, H), 0)
+    img = Image.new("L", (steep.shape[1], steep.shape[0]), 0)
     draw = ImageDraw.Draw(img)
     width = max(1, round(2 * ROAD_CLEAR / CELL)) + 1
     for p in road_polys(instance):
         draw.line([((ORIGIN - wy) / CELL - c0, (ORIGIN - wx) / CELL - r0) for wx, wy in p], fill=255, width=width)
     steep &= np.asarray(img) == 0
+    if MODELS and nodes:   # a node is a spot people walk to: doodads and filled pockets round it are cleared (steep ground isn't)
+        img = Image.new("L", (steep.shape[1], steep.shape[0]), 0)
+        draw = ImageDraw.Draw(img)
+        rad = NODE_CLEAR / CELL
+        for wx, wy in nodes:
+            cx, cy = (ORIGIN - wy) / CELL - c0, (ORIGIN - wx) / CELL - r0
+            draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=255)
+        steep &= ~((np.asarray(img) > 0) & ~ground_steep)
     log("  cleaned: %.1f%% steep (%.0fs)" % (100 * steep.mean(), time.time() - t0))
     return steep, r0, c0
 
@@ -190,7 +237,8 @@ def view(args):
     wdt_id = next(w for w, i, _ in CONTINENTS if i == instance)
     c = Casc()
     w = Wdt(c.read_fdid(wdt_id))
-    steep, r0, c0 = continent(c, wdt_id, instance, print)
+    import dump_geometry
+    steep, r0, c0 = continent(c, wdt_id, instance, print, dump_geometry.node_points().get(instance, ()))
     import io
     P = 2 * CPT
     mos = Image.new("RGB", ((x1 - x0) * P, (y1 - y0) * P), "black")
@@ -230,9 +278,11 @@ def main():
         "addon.RoadSteep = {",
         "    cell = %.6f, origin = %.6f," % (CELL, ORIGIN),
     ]
+    import dump_geometry
+    nodes = dump_geometry.node_points()
     for wdt_id, instance, name in CONTINENTS:
         print("%s (WDT %d, instance %d)" % (name, wdt_id, instance), flush=True)
-        steep, r0, c0 = continent(c, wdt_id, instance, lambda s: print(s, flush=True))
+        steep, r0, c0 = continent(c, wdt_id, instance, lambda s: print(s, flush=True), nodes.get(instance, ()))
         first, rows = encode(steep, r0, c0)
         L.append("    [%d] = { r0 = %d,   -- %s" % (instance, first, name))
         for k in range(0, len(rows), 8):

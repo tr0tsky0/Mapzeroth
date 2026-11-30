@@ -133,6 +133,32 @@ def write(node_count, edges, ratios):
     return len(ids), pairs, len(factors)
 
 
+NODE_POINTS = """
+local bounds = ...
+addon.World:Build()
+local out = {}
+addon.World:ForEachNode(function(n)
+  local b = n.mapID and bounds[n.mapID]
+  if b and n.x and n.y then
+    out[#out + 1] = b[5]; out[#out + 1] = b[3] - n.y * (b[3] - b[1]); out[#out + 1] = b[4] - n.x * (b[4] - b[2])
+  end
+end)
+return out
+"""
+
+
+def node_points():
+    """{instance: [(world x, world y), ...]}: every Forever node's spot, placed with the game's own map table."""
+    lua = harness.new_runtime()
+    lua.execute(harness.PRELUDE)
+    bounds = lua.table_from({m: lua.table_from(list(b)) for m, b in map_bounds().items()})
+    flat = list(lua.execute(NODE_POINTS, bounds).values())
+    out = {}
+    for k in range(0, len(flat), 3):
+        out.setdefault(int(flat[k]), []).append((flat[k + 1], flat[k + 2]))
+    return out
+
+
 def main():
     t0 = time.time()
     lua = harness.new_runtime()
