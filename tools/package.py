@@ -6,7 +6,7 @@ The zip holds one folder, Mapzeroth/, with two .toc files, one per game, each li
 
 - Mapzeroth_Forever.toc: `## Interface: 16001`, Forever's data (the WoW: Forever client loads `_Forever` and
   ignores `_Mainline`, checked at launch 2026-11-04);
-- Mapzeroth_Mainline.toc: `## Interface: 120105`, Modern's data (Retail).
+- Mapzeroth_Mainline.toc: `## Interface: 120107`, Modern's data (Retail).
 
 Both are made from the development .toc (Mapzeroth-Dev.toc): `## Title: Mapzeroth`, that game's notes and version,
 the development comments dropped, and every line of the other game's `Data\\<Ruleset>\\` folder dropped. The zip's
@@ -45,7 +45,7 @@ RULESETS = {
     "modern": {
         "folder": "Modern",
         "suffix": "Mainline",
-        "interface": "120105",
+        "interface": "120107",
         "notes": "Plans the quickest way anywhere in Azeroth: portals, flying, hearthstones, toys and your own spells.",
     },
 }
