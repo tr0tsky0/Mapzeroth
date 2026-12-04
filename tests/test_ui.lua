@@ -2436,3 +2436,30 @@ do
     w.search._scripts.OnEscapePressed(w.search)
     check(not QS:IsShown(), "Escape closes it")
 end
+
+-- Quick search: among equal matches, places in the player's zone come first.
+do
+    local QS = addon.QuickSearch
+    local realStart = addon.GetPlayerStart
+    local function topIn(mapID, text)
+        addon.GetPlayerStart = function() return { mapID = mapID } end
+        QS:Show(text)
+        local qs = QS:GetState()
+        local first = qs.results[1]
+        QS:Hide()
+        return qs.zone, first
+    end
+    for _, mapID in ipairs({ 1455, 1453 }) do
+        local zone, first = topIn(mapID, "reagent")
+        check(zone == maps[mapID].name, "the box knows the player's zone: " .. tostring(zone))
+        check(first and first.zone == zone, "in " .. zone .. ", its reagent vendor is on top: " .. tostring(first and first.name))
+    end
+    local _, first = topIn(1453, "ironforge")
+    check(first and first.name == "Ironforge", "a better match elsewhere still beats the zone: " .. tostring(first and first.name))
+    addon.GetPlayerStart = function() return nil end
+    C_Map.GetBestMapForUnit = function() return nil end
+    local zone = topIn(nil, "reagent")
+    check(zone == nil, "nowhere known (an instance), no zone is preferred")
+    C_Map.GetBestMapForUnit = function() return 1453 end
+    addon.GetPlayerStart = realStart
+end

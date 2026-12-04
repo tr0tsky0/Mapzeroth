@@ -1,7 +1,8 @@
 local addonName, addon = ...
 
 -- Quick search: a bare box that comes up on a key (Bindings.xml: the game's Key Bindings, under AddOns > Mapzeroth),
--- or /mz find. Typing searches every place (Search.lua, as the panel's own box does), the best few drop down under it,
+-- or /mz find. Typing searches every place (Search.lua, as the panel's own box does; equal matches in the player's zone
+-- first), the best few drop down under it,
 -- and Enter or Route goes to the one picked: the panel plans it and the trip starts, as for a map waypoint
 -- (Panel:RouteToEntry). Up/Down (or Tab/Shift-Tab) move the pick, a click picks a row, a double-click routes it,
 -- Escape (or the key again) closes it.
@@ -21,7 +22,15 @@ local ROW_H, ROWS = 36, 8
 local LIST_TOP = PAD + BOX_H + GAP
 
 local ui
-local state = { entries = {}, results = {}, selected = 0 }
+local state = { entries = {}, results = {}, selected = 0 }    -- .zone: the player's, whose places list first
+
+-- The zone the player is in, by the name the places carry (Destinations: GetZoneName of the node's map), or nil
+-- (in an instance, say). A spot over a city on its zone's map counts as the city, as for routing (GetPlayerStart).
+local function playerZone()
+    local start = addon:GetPlayerStart()
+    local mapID = start and start.mapID or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
+    return mapID and addon:GetZoneName(mapID) or nil
+end
 
 local function layout()
     local shown = math.min(#state.results, ROWS)
@@ -128,7 +137,7 @@ end
 function QuickSearch:Query(text)
     if not ui then return end
     text = text or ""
-    state.results = text ~= "" and addon.Search:Query(state.entries, text, 40) or {}
+    state.results = text ~= "" and addon.Search:Query(state.entries, text, 40, state.zone) or {}
     state.selected = #state.results > 0 and 1 or 0
     state.offset = 0
     ui.status:SetShown(text ~= "" and #state.results == 0)
@@ -167,6 +176,7 @@ end
 function QuickSearch:Show(text, fromKey)
     if not ui then build() end
     state.entries = addon.Destinations:Build(addon:GetPlayerContext())
+    state.zone = playerZone()
     ui.frame:SetScale(addon.Options:Get("scale"))
     ui.frame:Show()
     ui.search:SetText(text or "")
