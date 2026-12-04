@@ -194,6 +194,7 @@ addon:RegisterLocale("ruRU", {
     PASTE_ROUTE       = "Маршрут",
     PASTE_CANCEL      = "Отмена",
     PASTE_NONE        = "В тексте не найдено координат.",
+    PASTE_KEEP_ORDER  = "Сохранить точный порядок",
     STOPS_HINT        = "Снимите отметку с остановок, которые хотите пропустить.",
     STOPS_ALL         = "Все",
     STOPS_NONE        = "Ни одной",

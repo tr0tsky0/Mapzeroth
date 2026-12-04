@@ -1604,6 +1604,23 @@ do
     check(addon.Panel.widgets.routeTotal._text:find(addon.L["ROUTE_TOUR_TOTAL"]:format(#state.plan.legs, ""):sub(1, 6), 1, true),
         "the total counts the stops: " .. tostring(addon.Panel.widgets.routeTotal._text))
     check(addon.Panel.widgets.routeHint._text:find(addon.L["ROUTE_TOUR_UNREAD"]:format(1), 1, true), "and the unreadable line is mentioned: " .. tostring(addon.Panel.widgets.routeHint._text))
+
+    -- "Keep the exact order": the stops are visited as pasted, not in the quickest order.
+    check(not box.pasteOrder:GetChecked() and not state.entry.inOrder, "pasted stops are put in the quickest order unless asked otherwise")
+    box.pasteOrder:SetChecked(true)
+    addon.Panel:RoutePasted("/way #1429 24.2 74.0 Westbrook\n/way #1429 84 69 Eastvale\n/way #1429 41.7 65.6 Goldshire Inn")
+    check(state.entry and state.entry.inOrder == true, "ticked, the tour is planned in the order pasted")
+    local listed, at = state.plan ~= nil, 0
+    for _, leg in ipairs(state.plan and state.plan.legs or {}) do
+        local found
+        for k = at + 1, #state.entry.stops do
+            if state.entry.stops[k] == leg.stop then found = k break end
+        end
+        if not found then listed = false break end
+        at = found
+    end
+    check(listed, "and its legs follow the list")
+    box.pasteOrder:SetChecked(false)
     addon.Panel:Query("")
     check(not box.paste._shown, "back on the list, the box is closed again")
 
@@ -1747,6 +1764,26 @@ do
     addon.Panel:SaveEditor()
     check(#MapzerothRebuildDB.routes == 1 and MapzerothRebuildDB.routes[1].name == "Three stops" and #state.entry.stops == 3,
         "Save changes it in place, and plans it again (its stops changed)")
+
+    -- "Keep the exact order" is saved with the route, and changing it plans the route again.
+    addon.Panel:OpenEditor()
+    check(not box.editOrder:GetChecked(), "a route saved without it opens unticked")
+    box.editOrder:SetChecked(true)
+    local quickestPlan = state.plan
+    addon.Panel:SaveEditor()
+    check(MapzerothRebuildDB.routes[1].inOrder == true and state.entry.inOrder == true and state.plan ~= quickestPlan,
+        "ticked and saved: kept with the route, which is planned again as listed")
+    addon.Panel:Query("")
+    sectionRow("routes")
+    if not state.open.routes then addon.Panel:ToggleSection("routes") end
+    for i, entry in ipairs(state.results) do if entry.action == "route" then addon.Panel:Choose(i) break end end
+    addon.Panel:RouteStops()
+    check(state.view == "route" and state.entry.inOrder == true, "chosen from the list again, it is still planned as listed")
+    addon.Panel:OpenEditor()
+    check(box.editOrder:GetChecked(), "and its editor opens ticked")
+    box.editOrder:SetChecked(false)
+    addon.Panel:SaveEditor()
+    check(MapzerothRebuildDB.routes[1].inOrder == nil and not state.entry.inOrder, "unticked and saved: back to the quickest order")
 
     -- The pen on a saved route's row opens its editor from the list, without planning it; Save and Cancel go back there.
     local function routeRowIndex()

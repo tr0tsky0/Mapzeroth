@@ -192,6 +192,7 @@ addon:RegisterLocale("zhTW", {
     PASTE_ROUTE       = "規劃",
     PASTE_CANCEL      = "取消",
     PASTE_NONE        = "文字中沒有找到座標。",
+    PASTE_KEEP_ORDER  = "保持原順序",
     STOPS_HINT        = "取消勾選這次要跳過的站點。",
     STOPS_ALL         = "全部",
     STOPS_NONE        = "無",

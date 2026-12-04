@@ -208,6 +208,54 @@ do
     check(done and math.abs(done.cost - plan.cost) < 1e-6, "planned a little at a time, the tour is the same")
 end
 
+-- Kept in the order given (inOrder): the stops are visited as listed, each leg still planned as any other.
+do
+    local quickest = tour("Kalimdor", KALIMDOR, horde, orgrimmar)
+    local function asListed(name, points)
+        local entry = MR:Entry(name, points)
+        entry.inOrder = true
+        local session = J:Build(horde, orgrimmar, J:ExtrasOf(entry))
+        return session and J:PlanEntry(session, entry), entry
+    end
+    local function order(plan)
+        local names = {}
+        for _, leg in ipairs(plan.legs) do names[#names + 1] = leg.name end
+        return table.concat(names, " > ")
+    end
+    local points = MR.ParseWay(KALIMDOR)
+    local turned = {}
+    for i = #points, 1, -1 do turned[#turned + 1] = points[i] end
+    local plan, entry = asListed("Kalimdor, as listed", points)
+    local back = asListed("Kalimdor, turned round", turned)
+    check(plan and #plan.legs == 12 and #plan.dropped == 0, "as listed: all twelve stops planned")
+    check(back and #back.legs == 12 and #back.dropped == 0, "as listed, turned round: all twelve stops planned")
+    if plan and back and quickest then
+        local listed, mirrored, sum = true, true, 0
+        for i, leg in ipairs(plan.legs) do
+            if leg.stop ~= entry.stops[i] or leg.stop.number ~= i then listed = false end
+            if leg.name ~= back.legs[13 - i].name then mirrored = false end
+            sum = sum + leg.cost
+        end
+        check(listed, "as listed: leg i goes to the i-th stop of the list: " .. order(plan))
+        check(mirrored, "as listed: the list turned round is visited the other way: " .. order(back))
+        check(order(plan) ~= order(quickest) or order(back) ~= order(quickest), "as listed: not the quickest order found afresh")
+        check(plan.cost >= quickest.cost - 1e-6 and back.cost >= quickest.cost - 1e-6, "as listed: never quicker than the quickest order")
+        check(math.abs(sum - plan.cost) < 1e-6, "as listed: the plan's total is its legs'")
+        local hearths = 0
+        for _, step in ipairs(plan.raw) do if step.method == "hearthstone" then hearths = hearths + 1 end end
+        check(hearths <= 1, "as listed: the hearthstone is still used at most once: " .. hearths)
+        print(("Kalimdor as listed: %s; turned round: %s; quickest: %s"):format(J:FormatTime(plan.cost), J:FormatTime(back.cost), J:FormatTime(quickest.cost)))
+
+        -- A stop dropped on the way (deleted in TomTom): the rest is planned again, still as listed.
+        local N = addon.Navigation
+        N:Start(entry, plan)
+        local rest = N:ReplanTarget({ [plan.legs[3].stop.place.id] = true })
+        check(rest and rest.inOrder and not rest.keep and #rest.stops == 11 and rest.stops[3] == plan.legs[4].stop,
+            "as listed: with a stop gone, the rest keeps the order it was given")
+        N:Stop()
+    end
+end
+
 do
     local stormwind = { id = "YOU_TEST_STORMWIND", mapID = 37, x = 0.40, y = 0.60 }  -- Elwynn Forest
     local alliance = makeCtx({ faction = "Alliance", items = { 6948 }, hearthNode = "INN_295" })

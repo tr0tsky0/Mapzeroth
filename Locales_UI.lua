@@ -212,6 +212,7 @@ addon:RegisterLocale("enUS", {
     PASTE_ROUTE       = "Route",
     PASTE_CANCEL      = "Cancel",
     PASTE_NONE        = "No coordinates found in that text.",
+    PASTE_KEEP_ORDER  = "Keep the exact order",
     -- Choosing the stops of a tour before it is planned (TomTom's waypoints, a saved route). %d: how many are ticked.
     STOPS_HINT        = "Untick any stops to leave out this time.",
     STOPS_ALL         = "All",

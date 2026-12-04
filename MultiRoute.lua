@@ -19,6 +19,10 @@ local addonName, addon = ...
 --      (Journey:PlanLeg), with the one-use ability step 3 gave it, if any, and no other.
 -- A stop no route reaches is left out and named in plan.dropped.
 --
+-- An entry with inOrder (a list pasted with "Keep the exact order" ticked, a route saved that way) has its order
+-- already: step 2 is skipped and step 3 moves nothing, so the stops are visited as listed. Each leg is still the
+-- quickest way there, and a one-use ability still goes to the leg it saves the most on.
+--
 -- The plan is a Journey plan with legs: { cost, fare, steps (every leg's in a row), legs = { { name, cost, fare,
 -- steps, heading, stop } }, goal, raw, dropped, assumed, unaffordable }. Navigation and the panel follow and list
 -- it leg by leg (Journey:Legs).
@@ -339,7 +343,23 @@ function MultiRoute:Plan(session, entry, yield)
 
     -- 2. The order. A stop the others can't be reached from (or reach) makes every order impossible: leave out the
     -- one with the fewest ways in or out until an order exists.
-    local order = MultiRoute.Order(cost, #stops, yield)
+    local order
+    if entry.inOrder then
+        -- As listed. A stop the one before it can't reach is left out, and the next is reached from where that leaves
+        -- the trip. (The first is reached from the start, or it would not be among the stops.)
+        order = {}
+        local from = 0
+        for i = 1, #stops do
+            if cost(from, i) < INF then
+                order[#order + 1] = i
+                from = i
+            else
+                dropped[#dropped + 1] = stops[i].name
+            end
+        end
+    else
+        order = MultiRoute.Order(cost, #stops, yield)
+    end
     while not order and #stops > 1 do
         local worst, worstLinks
         for i = 1, #stops do
@@ -420,7 +440,10 @@ function MultiRoute:Plan(session, entry, yield)
         repeat
             local land, via = abilityTimes()
             local options = MultiRoute.Options(land, OPTIONS_PER_STOP)
-            order = MultiRoute.Improve(order, function(trial) return (MultiRoute.Assign(trial, cost, options)) end, yield)
+            if not entry.inOrder then
+                order = MultiRoute.Improve(order,
+                    function(trial) return (MultiRoute.Assign(trial, cost, options)) end, yield)
+            end
             local _
             _, given = MultiRoute.Assign(order, cost, options)
             local guessed = false
@@ -561,9 +584,9 @@ end
 
 -- ---------------------------------------------------------------------------------------
 -- Saved routes: the player's own tours, kept for every character (MapzerothRebuildDB.routes), offered in the picker and
--- edited in the panel. Each is { id, name, way }: its stops as /way lines, each naming its map, so they read the same
--- whichever map the player is on. A flavour's starters (addon.SampleRoutes, Data/<flavour>/Tours.lua) are added the
--- first time, once: deleting one keeps it deleted.
+-- edited in the panel. Each is { id, name, way, inOrder }: its stops as /way lines, each naming its map, so they read
+-- the same whichever map the player is on, and whether they are visited as listed. A flavour's starters
+-- (addon.SampleRoutes, Data/<flavour>/Tours.lua) are added the first time, once: deleting one keeps it deleted.
 
 local function db()
     MapzerothRebuildDB = MapzerothRebuildDB or {}
@@ -592,8 +615,8 @@ function MultiRoute:FindRoute(id)
     end
 end
 
--- Saves a route (a new one when id is nil) and returns its id.
-function MultiRoute:SaveRoute(id, name, way)
+-- Saves a route (a new one when id is nil) and returns its id. inOrder: its stops are visited as listed.
+function MultiRoute:SaveRoute(id, name, way, inOrder)
     local saved = db()
     local route = id and self:FindRoute(id)
     if not route then
@@ -601,7 +624,7 @@ function MultiRoute:SaveRoute(id, name, way)
         saved.nextRouteID = saved.nextRouteID + 1
         saved.routes[#saved.routes + 1] = route
     end
-    route.name, route.way = name, way
+    route.name, route.way, route.inOrder = name, way, inOrder or nil
     return route.id
 end
 

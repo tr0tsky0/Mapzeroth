@@ -192,6 +192,7 @@ addon:RegisterLocale("ptBR", {
     PASTE_ROUTE       = "Rota",
     PASTE_CANCEL      = "Cancelar",
     PASTE_NONE        = "Nenhuma coordenada encontrada no texto.",
+    PASTE_KEEP_ORDER  = "Manter a ordem exata",
     STOPS_HINT        = "Desmarque as paradas que quiser pular desta vez.",
     STOPS_ALL         = "Todas",
     STOPS_NONE        = "Nenhuma",

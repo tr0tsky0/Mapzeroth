@@ -193,6 +193,7 @@ addon:RegisterLocale("itIT", {
     PASTE_ROUTE       = "Percorso",
     PASTE_CANCEL      = "Annulla",
     PASTE_NONE        = "Nessuna coordinata trovata nel testo.",
+    PASTE_KEEP_ORDER  = "Mantieni l'ordine esatto",
     STOPS_HINT        = "Togli la spunta alle tappe da saltare questa volta.",
     STOPS_ALL         = "Tutte",
     STOPS_NONE        = "Nessuna",
