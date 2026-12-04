@@ -50,6 +50,7 @@ RULESETS = {
     },
 }
 ASSETS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "Media").glob("*.tga"))            # shipped as they are: pictures the Lua names, which the .toc does not list
+UNLISTED = ["Bindings.xml"]                                                                         # read by the client from the folder by itself: the .toc does not list it
 LEGACY_TAGS = {"forever": "0.8.2", "modern": "2.0.5"}                                               # each game's last release before per-game tags
 
 
@@ -140,12 +141,12 @@ def main():
         toc, shipped = build_toc(ruleset, versions[ruleset], header, files, problems)
         tocs[ruleset] = toc
         union += [f for f in shipped if f not in union]
-        paths = [f.replace("\\", "/") for f in shipped] + ["Media"]
+        paths = [f.replace("\\", "/") for f in shipped] + ["Media"] + UNLISTED
         tag = check_version(ruleset, versions[ruleset], paths, problems)
         if tag:
             new_tags.append(tag)
-    problems += [f"asset missing: {a}" for a in ASSETS if not (ROOT / a).is_file()]
-    dirty = git("status", "--porcelain", "--", *[f.replace("\\", "/") for f in union], "Media").stdout.splitlines()
+    problems += [f"asset missing: {a}" for a in ASSETS + UNLISTED if not (ROOT / a).is_file()]
+    dirty = git("status", "--porcelain", "--", *[f.replace("\\", "/") for f in union], "Media", *UNLISTED).stdout.splitlines()
     problems += [f"uncommitted: {line[3:]}" for line in dirty]
     if not new_tags:
         problems.append("neither version went up: nothing to release")
@@ -160,11 +161,11 @@ def main():
             z.writestr(f"{NAME}/{NAME}_{RULESETS[ruleset]['suffix']}.toc", "\r\n".join(toc) + "\r\n")
         for f in union:
             z.write(ROOT / f.replace("\\", "/"), f"{NAME}/{f.replace(chr(92), '/')}")
-        for a in ASSETS:
+        for a in ASSETS + UNLISTED:
             z.write(ROOT / a, f"{NAME}/{a}")
 
     size = zip_path.stat().st_size
-    print(f"wrote {zip_path} ({len(union) + len(tocs) + len(ASSETS)} files, {size / 1024:.0f} KB)")
+    print(f"wrote {zip_path} ({len(union) + len(tocs) + len(ASSETS) + len(UNLISTED)} files, {size / 1024:.0f} KB)")
     for ruleset, rules in RULESETS.items():
         print(f"  {NAME}_{rules['suffix']}.toc: {NAME} {versions[ruleset]}, Interface {rules['interface']}")
     head = git("rev-parse", "--short", "HEAD").stdout.strip()

@@ -40,6 +40,7 @@ addon:RegisterLocale("enUS", {
     SEARCH_HINT       = "Where to?",
     SEARCH_EMPTY      = "Type a town, flight master, inn, trainer, dungeon or anything else.",
     NO_RESULTS        = "Nothing matches.",
+    BINDING_QUICKSEARCH = "Quick search",          -- the key's name in the game's Key Bindings window
     ROUTE_BACK        = "Back",
     ROUTE_ONE_WAY     = "One Way",
     ROUTE_ROUND_TRIP  = "Round Trip",
@@ -316,7 +317,7 @@ addon:RegisterLocale("enUS", {
     OPT_SHARE_SLLCM_TITLE = "Share ley line sightings (Disabled, SLLCM installed)",
     TIP_TOUR_TOMTOM   = "Visits your TomTom waypoints in the quickest order. Untick any you want to leave out.",
     TIP_TOUR_PASTE    = "Paste /way coordinates and Mapzeroth visits them all, in the quickest order.",
-    CMD_HELP          = "Mapzeroth: /mapzeroth shows or hides the window, /mapzeroth settings opens the settings.",
+    CMD_HELP          = "Mapzeroth: /mapzeroth shows or hides the window, /mapzeroth find [place] opens the quick search, /mapzeroth settings opens the settings.",
     MINIMAP_TIP_TOGGLE   = "Left-click: show or hide the window",
     MINIMAP_TIP_SETTINGS = "Right-click: settings",
     MINIMAP_TIP_DRAG     = "Drag: move this button around the minimap",

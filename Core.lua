@@ -120,6 +120,8 @@ SlashCmdList["MAPZEROTH"] = function(msg)
     if cmd == "settings" then
         local ok, why = addon.OptionsPanel:Open()
         if not ok then print(L[why == "combat" and "CMD_SETTINGS_COMBAT" or "CMD_NO_SETTINGS"]) end
+    elseif cmd == "find" then
+        addon.QuickSearch:Show(msg:match("^%S+%s+(.-)%s*$"))
     elseif cmd == nil or cmd == "ui" then
         addon.Panel:Toggle()
     else

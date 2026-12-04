@@ -1735,6 +1735,17 @@ function Panel:RouteToCorpse()
     return true
 end
 
+-- A place picked in the quick search (UI/QuickSearch.lua): the window comes up with the route to it and the trip starts,
+-- as for a map waypoint (when there's no route, the window says why).
+function Panel:RouteToEntry(entry)
+    if not entry then return false end
+    if not (ui and ui.frame:IsShown()) then self:Toggle() end
+    self:ShowRoute(entry, function(plan)
+        if plan then Panel:StartRoute() end
+    end)
+    return true
+end
+
 -- Another addon's points (MapzerothAPI.RouteTo, API.lua): the window comes up with the route through them, in the
 -- quickest order, as for pasted /way lines. start: the trip starts once it is planned; otherwise it waits for Start.
 function Panel:RouteToPoints(name, points, start, onArrive)

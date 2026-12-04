@@ -1,0 +1,8 @@
+<!-- The keys a player can bind (Key Bindings > AddOns > Mapzeroth). The client reads this file from the addon's folder
+     by itself: the .toc doesn't list it, so tools/package.py ships it by name. Names and the action: UI/QuickSearch.lua.
+     Unbound by default: the player picks the key. -->
+<Bindings>
+    <Binding name="MAPZEROTH_QUICKSEARCH" header="MAPZEROTH" category="ADDONS">
+        MapzerothQuickSearch_Toggle()
+    </Binding>
+</Bindings>
