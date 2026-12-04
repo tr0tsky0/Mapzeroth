@@ -193,6 +193,7 @@ addon:RegisterLocale("frFR", {
     PASTE_ROUTE       = "Itinéraire",
     PASTE_CANCEL      = "Annuler",
     PASTE_NONE        = "Aucune coordonnée trouvée dans ce texte.",
+    PASTE_KEEP_ORDER  = "Garder l'ordre exact",
     STOPS_HINT        = "Décochez les arrêts à laisser de côté cette fois.",
     STOPS_ALL         = "Tous",
     STOPS_NONE        = "Aucun",

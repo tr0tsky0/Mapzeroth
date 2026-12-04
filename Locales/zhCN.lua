@@ -192,6 +192,7 @@ addon:RegisterLocale("zhCN", {
     PASTE_ROUTE       = "规划",
     PASTE_CANCEL      = "取消",
     PASTE_NONE        = "文本中没有找到坐标。",
+    PASTE_KEEP_ORDER  = "保持原顺序",
     STOPS_HINT        = "取消勾选这次要跳过的站点。",
     STOPS_ALL         = "全部",
     STOPS_NONE        = "无",

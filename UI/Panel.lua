@@ -30,6 +30,7 @@ local STEPS_TOP = LIST_TOP + 86           -- where the steps start, or lower if 
 local BADGE = 20                          -- a tour stop's numbered disc (themes with stopBadges)
 local STEPS_BOTTOM = HEIGHT - PAD - 28    -- and where they must end: above Start and the "more" note
 local PASTE_ROWS = 6                      -- list rows the open paste box takes, under "Multi-stop Route"
+local ORDER_H = 26                        -- the "Keep the exact order" tick, under the paste box and the editor
 local STOPS_TOP = LIST_TOP + 78           -- the stop picker's ticked rows (Panel:PickStops) start here
 local STOP_H = 26
 local STOP_ROWS = math.floor((HEIGHT - PAD - 30 - STOPS_TOP) / STOP_H)   -- as many as fit above its Route button
@@ -194,7 +195,7 @@ local function build(parent)
     ui.paste = CreateFrame("Frame", nil, frame)
     ui.paste:SetSize(INNER - INDENT, PASTE_ROWS * ROW_H)
     ui.paste:Hide()
-    ui.pasteArea = Theme:TextArea(ui.paste, INNER - INDENT, PASTE_ROWS * ROW_H - 40)
+    ui.pasteArea = Theme:TextArea(ui.paste, INNER - INDENT, PASTE_ROWS * ROW_H - 40 - ORDER_H)
     ui.pasteArea:SetPoint("TOPLEFT", 0, -2)
     ui.pasteHint = Theme:Text(ui.pasteArea, "dim")
     ui.pasteHint:SetPoint("TOPLEFT", 10, -8)
@@ -213,6 +214,9 @@ local function build(parent)
     ui.pasteCancel = Theme:Button(ui.paste, L["PASTE_CANCEL"], 80, 24)
     ui.pasteCancel:SetPoint("RIGHT", ui.pasteGo, "LEFT", -8, 0)
     ui.pasteCancel:SetScript("OnClick", function() Panel:TogglePaste(false) end)
+    -- Ticked: the stops are visited as listed (MultiRoute:Plan, inOrder). It stays as it was left, for the next list.
+    ui.pasteOrder = Theme:Checkbox(ui.paste, L["PASTE_KEEP_ORDER"])
+    ui.pasteOrder:SetPoint("TOPLEFT", ui.pasteArea, "BOTTOMLEFT", 2, -4)
     ui.pasteStatus = Theme:Text(ui.paste, "warn")
     ui.pasteStatus:SetPoint("BOTTOMLEFT", 2, 10)
     ui.pasteStatus:SetWidth(INNER - INDENT - 180)
@@ -252,7 +256,7 @@ local function build(parent)
     ui.editName:SetScript("OnTextChanged", function(self) ui.editNameHint:SetShown(self:GetText() == "") end)
     ui.editName:SetScript("OnEscapePressed", function() Panel:CloseEditor() end)
     ui.editName:SetScript("OnTabPressed", function() ui.editArea.edit:SetFocus() end)
-    ui.editArea = Theme:TextArea(ui.editor, INNER, editorHeight - 28 - 36 - 72)
+    ui.editArea = Theme:TextArea(ui.editor, INNER, editorHeight - 28 - 36 - 72 - ORDER_H)
     ui.editArea:SetPoint("TOPLEFT", 0, -(28 + 36))
     ui.editHint = Theme:Text(ui.editArea, "dim")
     ui.editHint:SetPoint("TOPLEFT", 10, -8)
@@ -264,6 +268,8 @@ local function build(parent)
         ui.editStatus:SetText("")
     end)
     ui.editArea.edit:SetScript("OnEscapePressed", function() Panel:CloseEditor() end)
+    ui.editOrder = Theme:Checkbox(ui.editor, L["PASTE_KEEP_ORDER"])
+    ui.editOrder:SetPoint("TOPLEFT", ui.editArea, "BOTTOMLEFT", 2, -4)
     ui.editStatus = Theme:Text(ui.editor, "warn")
     ui.editStatus:SetPoint("BOTTOMLEFT", 0, 40)
     ui.editStatus:SetWidth(INNER)
@@ -1128,7 +1134,8 @@ function Panel:TogglePaste(open)
 end
 
 -- Route plans the tour through what was pasted (MultiRoute.ParseWay): the player's own map stands in for lines that
--- name none. With no coordinates in it, the box says so and stays open.
+-- name none. With no coordinates in it, the box says so and stays open. With "Keep the exact order" ticked, the
+-- stops are visited as pasted.
 function Panel:RoutePasted(text)
     local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     local points, bad = addon.MultiRoute.ParseWay(text, here, function(name) return addon:MapByName(name) end)
@@ -1138,17 +1145,20 @@ function Panel:RoutePasted(text)
     end
     state.pasteOpen = nil
     ui.pasteArea.edit:ClearFocus()
-    self:RouteTour(L["TOUR_PASTED"], points, #bad)
+    self:RouteTour(L["TOUR_PASTED"], points, #bad, nil, nil, nil, ui.pasteOrder:GetChecked())
 end
 
 -- A tour through points ({ mapID, x, y, name }: pasted /way lines, TomTom's waypoints, a saved route), planned and
 -- shown like any route. unread: how many pasted lines couldn't be read (a note under the route says so). routeID: the
 -- saved route it is (its route view then offers Edit, not Save). tomtom: TomTom's waypoints (a trip of them can drop
--- the stops deleted in TomTom: Navigator:CheckTomTom).
-function Panel:RouteTour(name, points, unread, routeID, holiday, tomtom)
+-- the stops deleted in TomTom: Navigator:CheckTomTom). inOrder: visited as listed, not in the quickest order; a saved
+-- route says so itself.
+function Panel:RouteTour(name, points, unread, routeID, holiday, tomtom, inOrder)
     local entry = addon.MultiRoute:Entry(name, points, holiday ~= nil)    -- a holiday's stops are in the past
     entry.unread, entry.routeID, entry.holiday = unread, routeID, holiday     -- holiday: drawn in its look (Theme)
     entry.tomtom = tomtom or nil
+    local route = routeID and addon.MultiRoute:FindRoute(routeID)
+    entry.inOrder = inOrder or (route and route.inOrder) or nil
     self:ShowRoute(entry)
 end
 
@@ -1286,6 +1296,7 @@ function Panel:OpenEditor(routeID)
     ui.editName:SetText(route and route.name or entry.name or "")
     ui.editArea.edit:SetText(route and route.way or addon.MultiRoute.WayText(entry.points or {}))
     ui.editArea.scroll:SetVerticalScroll(0)
+    ui.editOrder:SetChecked((route or entry).inOrder)
     ui.editStatus:SetText("")
     ui.editDelete:SetShown(route ~= nil)
     ui.editDelete.label:SetText(L["EDIT_DELETE"])
@@ -1311,9 +1322,9 @@ function Panel:CloseEditor()
 end
 
 -- Saves what is in the editor (a new route, or over the one being edited) and plans it, unless it was opened from a
--- planned tour and its stops are as they were (only the name changed): then that plan stays, as there's nothing new
--- to plan. The lines are saved as read, each with its map, so a line that named none (the player's map) or a zone by
--- name is the same wherever it is used.
+-- planned tour and its stops and their order are as they were (only the name changed): then that plan stays, as
+-- there's nothing new to plan. The lines are saved as read, each with its map, so a line that named none (the
+-- player's map) or a zone by name is the same wherever it is used.
 function Panel:SaveEditor()
     local editing = state.editing
     if not editing then return end
@@ -1325,13 +1336,15 @@ function Panel:SaveEditor()
     end
     local name = (ui.editName:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then name = L["ROUTE_UNNAMED"] end
-    local id = addon.MultiRoute:SaveRoute(editing.routeID, name, addon.MultiRoute.WayText(points))
+    local inOrder = ui.editOrder:GetChecked()
+    local id = addon.MultiRoute:SaveRoute(editing.routeID, name, addon.MultiRoute.WayText(points), inOrder)
     state.editing, state.confirmDelete = nil, nil
     ui.editName:ClearFocus()
     ui.editArea.edit:ClearFocus()
     self:RefreshRoutes()
     local way = addon.MultiRoute.WayText(points)
-    if editing.entry and editing.plan and #bad == 0 and way == addon.MultiRoute.WayText(editing.entry.points or {}) then
+    if editing.entry and editing.plan and #bad == 0 and way == addon.MultiRoute.WayText(editing.entry.points or {})
+        and inOrder == (editing.entry.inOrder == true) then
         ui.editor:Hide()
         editing.entry.name, editing.entry.routeID = name, id
         self:DisplayPlan(editing.entry, editing.plan)  -- the same stops: the plan it had

@@ -193,6 +193,7 @@ addon:RegisterLocale("koKR", {
     PASTE_ROUTE       = "경로",
     PASTE_CANCEL      = "취소",
     PASTE_NONE        = "텍스트에서 좌표를 찾을 수 없습니다.",
+    PASTE_KEEP_ORDER  = "정확한 순서 유지",
     STOPS_HINT        = "이번에 건너뛸 경유지는 체크를 해제하세요.",
     STOPS_ALL         = "모두",
     STOPS_NONE        = "없음",

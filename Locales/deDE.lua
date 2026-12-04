@@ -194,6 +194,7 @@ addon:RegisterLocale("deDE", {
     PASTE_ROUTE       = "Route",
     PASTE_CANCEL      = "Abbrechen",
     PASTE_NONE        = "Keine Koordinaten im Text gefunden.",
+    PASTE_KEEP_ORDER  = "Genaue Reihenfolge beibehalten",
     STOPS_HINT        = "Entfernt den Haken bei Stopps, die Ihr diesmal auslassen wollt.",
     STOPS_ALL         = "Alle",
     STOPS_NONE        = "Keine",

@@ -193,6 +193,7 @@ local strings = {
     PASTE_ROUTE       = "Ruta",
     PASTE_CANCEL      = "Cancelar",
     PASTE_NONE        = "No se encontraron coordenadas en el texto.",
+    PASTE_KEEP_ORDER  = "Mantener el orden exacto",
     STOPS_HINT        = "Desmarca las paradas que quieras saltarte esta vez.",
     STOPS_ALL         = "Todas",
     STOPS_NONE        = "Ninguna",
