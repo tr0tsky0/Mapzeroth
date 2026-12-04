@@ -10,6 +10,8 @@ local addonName, addon = ...
 --              "instance", or a place kind ("inn", "bank", "trainer", "leyline", ...)
 --   relevant   false for things this player has little use for by default (other classes'
 --              trainers and the like); they are still found by searching
+--   hostile    an NPC place (inn, trainer, vendor...) whose NPCs all belong to the other faction: listed, but
+--              searches leave it out (Search:Query); they won't serve this player
 --   expansion  for a city, dungeon or raid whose data says (Modern's): its expansion (by major version, Classic 1 ...
 --   raid       an instance: true for a raid, nil for a dungeon
 --   minLevel   an instance the client knows the level of (Forever's): the group finder's suggested range for it
@@ -62,6 +64,27 @@ local FLIGHT = { TAXI = true, FLIGHT = true }
 
 -- What sort of destination a node is, or nil for one that isn't offered (border crossings
 -- are plumbing between zones, not places).
+-- Whether an NPC place's NPCs are all the other faction's (ctx.faction): when any NPC there says whose it is, those
+-- that say none serve both (as Trainers counts them); when none says, the node's own faction, else its town's or city's
+-- ("Both": either). A place with no NPCs (a city, a dungeon, a flight master, which has its own rule) is never hostile.
+local function isHostile(node, ctx)
+    if not (ctx.faction and node.npcs) then return false end
+    local said
+    for _, npc in ipairs(node.npcs) do
+        if npc.faction then said = true end
+    end
+    if said then
+        for _, npc in ipairs(node.npcs) do
+            if not npc.faction or npc.faction == ctx.faction then return false end
+        end
+        return true
+    end
+    local settlement = node.city and addon.Cities and addon.Cities[node.city]
+        or node.town and addon.Towns and addon.Towns[node.town]
+    local owner = node.faction or (settlement and settlement.faction)
+    return owner ~= nil and owner ~= "Both" and owner ~= ctx.faction
+end
+
 local function groupOf(node)
     -- A settlement's centre and a city's entrances are how a place is arrived at, not
     -- destinations of their own: they are offered through the city or town's entry.
@@ -216,6 +239,7 @@ function Destinations:Build(ctx)
             nodeID = node.id, nodeIDs = { node.id }, name = name, group = group, kind = node.kind,
             zone = addon:GetZoneName(node.mapID),
             relevant = addon.Relevance:IsRelevant(node, ctx),
+            hostile = isHostile(node, ctx) or nil,
             details = node.kind == "trainer" and node.trainer == "WEAPON" and weaponDetails(node, skills) or nil,
             trainer = node.trainer,
         }

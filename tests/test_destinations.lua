@@ -145,3 +145,22 @@ check(addon.Destinations:Find(horde, "TAXI_11", "flight") ~= nil, "but a Horde p
 check(addon.Destinations:Find(horde, "TAXI_2", "flight") == nil, "and not Stormwind's")
 check(addon:GetFlightOwner("TAXI_2") == "Alliance" and addon:GetFlightOwner("TAXI_11") == "Horde" and addon:GetFlightOwner("TAXI_80") == nil,
     "flight points know their faction (Ratchet, used by both, has none)")
+
+-- Searches leave out NPC places of the other faction: their NPCs won't serve the player. By the NPCs' own faction
+-- (Undercity's reagent vendor), else by the town's (Brill's inn); Light's Hope Chapel serves both, and towns and
+-- cities themselves are still found.
+local alliance = addon.Destinations:Build(makeCtx({ class = "MAGE", faction = "Alliance" }))
+local undercityReagents = addon.Destinations:Find(alliance, "REAGENT_4562")
+check(undercityReagents and undercityReagents.hostile, "Undercity's reagent vendor is hostile to the Alliance")
+check(addon.Destinations:Find(alliance, "INN_5688").hostile, "so is Brill's inn (its town is the Horde's)")
+check(not addon.Destinations:Find(alliance, "INN_16256").hostile, "Light's Hope Chapel's inn serves both")
+check(not addon.Destinations:Find(alliance, "REAGENT_1257").hostile, "Stormwind's reagent vendor is the Alliance's")
+local reagentHits = names(addon.Search:Query(alliance, "reagent", 200))
+check(reagentHits["REAGENT_1257"] and not reagentHits["REAGENT_4562"], "searching \"reagent\" finds Stormwind's, not Undercity's")
+for _, hit in pairs(reagentHits) do check(not hit.hostile, "no hostile NPC place is a result: " .. hit.name) end
+local hordeReagents = names(addon.Search:Query(addon.Destinations:Build(makeCtx({ class = "MAGE", faction = "Horde" })), "reagent", 200))
+check(hordeReagents["REAGENT_4562"] and not hordeReagents["REAGENT_1257"], "for the Horde it's the other way round")
+local cityHits = addon.Search:Query(alliance, "undercity", 200)
+local undercity
+for _, hit in ipairs(cityHits) do if hit.group == "place" then undercity = hit end end
+check(undercity, "Undercity itself is still found")
