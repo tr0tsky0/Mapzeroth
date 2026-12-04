@@ -161,8 +161,10 @@ function QuickSearch:Route()
 end
 
 -- Brings the box up empty (or with `text` in it), with the cursor in it. The places are read afresh each time: who the
--- player is (faction, level, trainers) decides which there are.
-function QuickSearch:Show(text)
+-- player is (faction, level, trainers) decides which there are. fromKey: opened by the key binding, whose own key press
+-- would otherwise be typed into the box (the binding runs on key down, the character comes after), so the cursor goes
+-- in next frame.
+function QuickSearch:Show(text, fromKey)
     if not ui then build() end
     state.entries = addon.Destinations:Build(addon:GetPlayerContext())
     ui.frame:SetScale(addon.Options:Get("scale"))
@@ -170,7 +172,11 @@ function QuickSearch:Show(text)
     ui.search:SetText(text or "")
     ui.hint:SetShown((text or "") == "")
     self:Query(text or "")
-    ui.search:SetFocus()
+    if fromKey and C_Timer and C_Timer.After then
+        C_Timer.After(0, function() if ui.frame:IsShown() then ui.search:SetFocus() end end)
+    else
+        ui.search:SetFocus()
+    end
 end
 
 function QuickSearch:Hide()
@@ -183,14 +189,15 @@ end
 
 -- The key binding's action: open it, or close it when it is up.
 function QuickSearch:Toggle()
-    if self:IsShown() then self:Hide() else self:Show() end
+    if self:IsShown() then self:Hide() else self:Show(nil, true) end
 end
 
 function QuickSearch:GetState() return state end
 
--- What the game's Key Bindings window shows (Bindings.xml names them), and what the key calls.
+-- What the game's Key Bindings window shows (Bindings.xml names them), and what the key calls. Retail's AddOns
+-- category draws a binding header as a blank gap with no text, so the name carries the addon's name itself.
 BINDING_HEADER_MAPZEROTH = "Mapzeroth"
-BINDING_NAME_MAPZEROTH_QUICKSEARCH = L["BINDING_QUICKSEARCH"]
+BINDING_NAME_MAPZEROTH_QUICKSEARCH = "Mapzeroth: " .. L["BINDING_QUICKSEARCH"]
 function MapzerothQuickSearch_Toggle()
     QuickSearch:Toggle()
 end

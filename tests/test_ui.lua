@@ -2372,7 +2372,7 @@ end
 -- the pick through the panel, which starts the trip.
 do
     local QS = addon.QuickSearch
-    check(type(MapzerothQuickSearch_Toggle) == "function" and BINDING_NAME_MAPZEROTH_QUICKSEARCH == "Quick search",
+    check(type(MapzerothQuickSearch_Toggle) == "function" and BINDING_NAME_MAPZEROTH_QUICKSEARCH == "Mapzeroth: Quick search",
         "the key binding's action and name are defined")
     MapzerothQuickSearch_Toggle()
     local qs, w = QS:GetState(), QS.widgets
