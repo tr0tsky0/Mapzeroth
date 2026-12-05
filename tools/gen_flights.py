@@ -351,7 +351,6 @@ Directions are separate: they differ. A ticket costs the sum of its legs' fares.
 -- The classic flight network as single legs (flight master to flight master); see tools/flights_report.txt.
 
 local addonName, addon = ...
-if addon.RULESET ~= "forever" then return end   -- one addon for both games: this data is Forever's (Constants.lua)
 
 addon.Edges = addon.Edges or {}
 

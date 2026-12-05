@@ -5,7 +5,6 @@
 -- Also the NPCs at a profession's book and quest places (NODE_<id>), which are named after them.
 
 local addonName, addon = ...
-if addon.RULESET ~= "forever" then return end   -- one addon for both games: this data is Forever's (Constants.lua)
 
 addon:RegisterLocale("enUS", {
     TOWN_BLOODHOOF_VILLAGE = "Bloodhoof Village",

@@ -111,13 +111,10 @@ function addon.ItemFn(name)
     return (C_Item and C_Item[name]) or _G[name]
 end
 
--- INTERIM until Forever's release gives it a .toc suffix of its own (docs/DESIGN.md section 1, then remove this).
--- Which game this client is: "forever" or "modern". One .toc loads both datasets and each data file skips itself
--- unless it is this game's (the first line after its header: `if addon.RULESET ~= "forever" then return end`).
--- One .toc because the client can't be told apart by .toc name: Forever reports WOW_PROJECT_ID ==
--- WOW_PROJECT_MAINLINE and so loads a _Mainline .toc too, and has no suffix of its own (a _Forever .toc is ignored;
--- both checked in game 2026-09-24). The interface version is the only reliable discriminator: 16001 for Forever vs a
--- six-digit number for Modern.
+-- Which game this client is: "forever" or "modern". Which data loads is the .toc's job (Forever loads the _Forever
+-- .toc, retail the _Mainline one; the data files carry no guard), so this is only for the few engine settings that
+-- differ by game before any data has loaded (Options.lua's defaults). From the interface version: 16001 for Forever
+-- vs a six-digit number for Modern.
 addon.RULESET_INTERFACE_THRESHOLD = 20000
 
 -- override is "forever" | "modern" | nil (auto-detect).

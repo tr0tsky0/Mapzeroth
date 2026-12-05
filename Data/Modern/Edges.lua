@@ -10,7 +10,6 @@
 -- "Portal to Shattrath"; the user's call, 2026-10-23).
 
 local addonName, addon = ...
-if addon.RULESET ~= "modern" then return end   -- one addon for both games: this data is Modern's (Constants.lua)
 
 addon.Edges = {
     { from = "PORTAL_STORMWIND_BORALUS", to = "BORALUS", method = "portal", cost = 0, oneway = true, portal = { map = 1161 }, requirements = { faction = "Alliance" } },

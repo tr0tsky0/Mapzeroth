@@ -5,7 +5,6 @@
 -- cooldown for them all, seen in game 2026-10-19).
 
 local addonName, addon = ...
-if addon.RULESET ~= "modern" then return end   -- one addon for both games: this data is Modern's (Constants.lua)
 
 addon.Abilities = addon.Abilities or {}
 

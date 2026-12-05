@@ -101,7 +101,6 @@ def write(node_count, edges, ratios):
         "-- benefit this file exists for is then lost until it's regenerated.",
         "",
         "local addonName, addon = ...",
-        'if addon.RULESET ~= "forever" then return end   -- one addon for both games: this data is Forever\'s (Constants.lua)',
         "",
         "addon.GeometryPacked = {",
         "    nodeCount = %d," % node_count,

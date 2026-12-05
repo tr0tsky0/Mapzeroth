@@ -214,7 +214,6 @@ def main():
         "-- known); reps: [line] = the factionID a stop needs to be at least Neutral with.",
         "",
         "local addonName, addon = ...",
-        'if addon.RULESET ~= "modern" then return end   -- one addon for both games: this data is Modern\'s (Constants.lua)',
         "",
         "addon.HolidayRoutes = {",
     ]

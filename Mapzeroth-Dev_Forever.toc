@@ -1,0 +1,105 @@
+## Interface: 16001
+## Title: Mapzeroth Dev
+## Notes: Forever dataset (development build)
+## Author: tr0tsky
+## Version: 2.0.0-dev
+## SavedVariables: MapzerothRebuildDB
+## IconTexture: Interface\AddOns\Mapzeroth-Dev\Media\Logo
+## Category: Map
+## OptionalDeps: DaylightUI, SkyborneLeyLineConvergenceMarker
+
+# Dev-only TOC for WoW: Forever, which loads _Forever and ignores _Mainline. Its twin,
+# Mapzeroth-Dev_Mainline.toc, lists the same files in the same order except for the data
+# (tests/test_rulesets.lua checks). tools/package.py builds the release Mapzeroth_Forever.toc from this one.
+
+ErrorTag.lua
+Constants.lua
+Locales.lua
+Locales_UI.lua
+Locales\deDE.lua
+Locales\esES.lua
+Locales\frFR.lua
+Locales\itIT.lua
+Locales\koKR.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
+Options.lua
+
+# Forever's data
+Data\Forever\Containers.lua
+Data\Forever\Nodes_EasternKingdoms.lua
+Data\Forever\Nodes_Kalimdor.lua
+Data\Forever\Nodes_ZephrasIsle.lua
+Data\Forever\Edges.lua
+Data\Forever\Flights.lua
+Data\Forever\Borders.lua
+Data\Forever\Pois.lua
+Data\Forever\Blackrock.lua
+Data\Forever\Abilities.lua
+Data\Forever\RidingSkills.lua
+Data\Forever\Professions.lua
+Data\Forever\WeaponSkills.lua
+Data\Forever\ClassSpells.lua
+Data\Forever\Game.lua
+Data\Forever\PathFactors.lua
+Data\Forever\Roads.lua
+Data\Forever\Steep.lua
+Data\Forever\CityPaths.lua
+Data\Forever\NodeNames_enUS.lua
+Data\Forever\TownNames_enUS.lua
+Data\Forever\InstanceNames_enUS.lua
+Data\Forever\Geometry.lua
+
+# Engine
+World.lua
+NodeNames.lua
+Hearth.lua
+FlightKnowledge.lua
+Trainers.lua
+ClassTraining.lua
+Relevance.lua
+PlayerAbilities.lua
+Equipment.lua
+MovementSpeed.lua
+EdgeRequirements.lua
+TravelGraph.lua
+RoadNet.lua
+Pathfinder.lua
+Search.lua
+Destinations.lua
+Sections.lua
+Location.lua
+Journey.lua
+MultiRoute.lua
+Navigation.lua
+MapRoute.lua
+LeyShare.lua
+ChatShare.lua
+
+# UI
+UI\Theme.lua
+UI\Themes\Classic.lua
+UI\Themes\ModernDark.lua
+UI\Themes\Cartographer.lua
+UI\Themes\Daylight.lua
+UI\RouteLines.lua
+UI\TaxiMark.lua
+UI\MinimapLines.lua
+UI\LinkPopup.lua
+AboutPage.lua
+UI\Panel.lua
+UI\MinimapButton.lua
+UI\MapButton.lua
+UI\Navigator.lua
+UI\PinDistance.lua
+UI\SharePrompt.lua
+UI\WaypointPrompt.lua
+UI\Corpse.lua
+UI\OptionsPanel.lua
+UI\QuestArrow.lua
+UI\DaylightPlugin.lua
+API.lua
+
+Core.lua

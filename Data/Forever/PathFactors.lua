@@ -8,7 +8,6 @@
 -- and add the printed mapID and factor here.
 
 local addonName, addon = ...
-if addon.RULESET ~= "forever" then return end   -- one addon for both games: this data is Forever's (Constants.lua)
 
 addon.PathFactors = {
     [1453] = 1.5, -- Stormwind City: two samples, 1.7 (210s walked vs 123s predicted straight-line, flight master to harbor) and 1.34 (90s over 611 yd at 9.1 yd/s, flight master to druid trainer); routes through the city differ, so this sits between them

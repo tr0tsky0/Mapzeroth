@@ -3,11 +3,11 @@ runtime (lupa) with just enough WoW API stubbed, then runs Lua test files.
 
     python tests/harness.py                     # run every tests/test_*.lua (Forever)
     python tests/harness.py test_world           # run one
-    python tests/harness.py --modern t1 t2      # as a retail client: the one TOC loads Modern's data
+    python tests/harness.py --modern t1 t2      # as a retail client, from Mapzeroth-Dev_Mainline.toc
                                                   # (modern_smoke and modern_picker aren't named test_*.lua,
                                                   # so the default run above never picks them up:
                                                   # python tests/harness.py --modern modern_smoke modern_picker).
-                                                  # `--toc Mapzeroth-Rebuild_Mainline.toc` still means --modern.
+                                                  # `--toc <any>_Mainline.toc` means --modern with that TOC.
     python tests/harness.py --toc <name>.toc t1 t2   # run named files against a different TOC
 """
 import pathlib
@@ -16,7 +16,8 @@ import sys
 from lupa.lua51 import LuaRuntime
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TOC = ROOT / "Mapzeroth-Dev.toc"
+TOC = ROOT / "Mapzeroth-Dev_Forever.toc"          # the client loads one per game: _Forever on Forever, _Mainline on retail
+MODERN_TOC = ROOT / "Mapzeroth-Dev_Mainline.toc"
 ADDON_NAME = "Mapzeroth-Dev"    # what the client passes each file: the dev junction's name
 
 STUBS = r"""
@@ -161,7 +162,7 @@ def compile_chunk(loadstring, source, name):
     return result
 
 
-# A retail client, for --modern: the one .toc then loads Modern's data (Constants.lua's addon.RULESET).
+# A retail client, for --modern (with Mapzeroth-Dev_Mainline.toc, Modern's data): Constants.lua's addon.RULESET.
 MODERN_STUBS = r'''
 function GetBuildInfo() return "12.1.0", "63000", "Sep 1 2026", 120100 end
 '''
@@ -193,7 +194,7 @@ def new_runtime(toc=None, modern=False):
         lua.execute(MODERN_STUBS)
     addon = lua.eval("{}")
     loadstring = lua.eval("loadstring")
-    for name in toc_files(toc):
+    for name in toc_files(toc or (MODERN_TOC if modern else None)):
         path = ROOT / name
         chunk = compile_chunk(loadstring, path.read_text(encoding="utf-8"), name)
         chunk(ADDON_NAME, addon)
@@ -225,10 +226,9 @@ def main():
     if args[:1] == ["--modern"]:
         modern, args = True, args[1:]
     elif args[:1] == ["--toc"]:
-        # The old way to run Modern: there is one .toc now, and a retail client makes it load Modern's data.
-        if args[1] == "Mapzeroth-Rebuild_Mainline.toc":
-            modern = True
-        else:
+        # A _Mainline .toc is retail's: run as a retail client (the old Mapzeroth-Rebuild_Mainline.toc name included).
+        modern = args[1].endswith("_Mainline.toc")
+        if args[1] != "Mapzeroth-Rebuild_Mainline.toc":
             toc = ROOT / args[1]
         args = args[2:]
     names = args or sorted(p.stem for p in (ROOT / "tests").glob("test_*.lua"))

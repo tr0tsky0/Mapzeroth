@@ -29,7 +29,6 @@ def main():
         "-- map art in tools/roads/city. RoadNet.lua walks a city's walks along them, as it does the terrain's roads.",
         "",
         "local addonName, addon = ...",
-        'if addon.RULESET ~= "forever" then return end   -- one addon for both games: this data is Forever\'s (Constants.lua)',
         "",
         "addon.CityPaths = {",
     ]

@@ -125,7 +125,6 @@ def main():
         "--           who already has the ability can learn this rank.",
         "",
         "local addonName, addon = ...",
-        'if addon.RULESET ~= "forever" then return end   -- one addon for both games: this data is Forever\'s (Constants.lua)',
         "",
         "addon.ClassSpells = {",
     ]

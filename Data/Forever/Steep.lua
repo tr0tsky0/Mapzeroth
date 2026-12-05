@@ -4,7 +4,6 @@
 -- each number base 32, low digit first, "0-9A-V" a last digit and "W-Za-z-_" one with more to come.
 
 local addonName, addon = ...
-if addon.RULESET ~= "forever" then return end   -- one addon for both games: this data is Forever's (Constants.lua)
 
 addon.RoadSteep = {
     cell = 8.333333, origin = 17066.666666,
