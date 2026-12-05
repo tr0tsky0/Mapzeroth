@@ -62,8 +62,6 @@ end
 local TRANSPORT = { DOCK = true, ZEPPELIN = true, TRAM = true, PORTAL = true, TELEPORT = true }
 local FLIGHT = { TAXI = true, FLIGHT = true }
 
--- What sort of destination a node is, or nil for one that isn't offered (border crossings
--- are plumbing between zones, not places).
 -- Whether an NPC place's NPCs are all the other faction's (ctx.faction): when any NPC there says whose it is, those
 -- that say none serve both (as Trainers counts them); when none says, the node's own faction, else its town's or city's
 -- ("Both": either). A place with no NPCs (a city, a dungeon, a flight master, which has its own rule) is never hostile.
@@ -85,6 +83,8 @@ local function isHostile(node, ctx)
     return owner ~= nil and owner ~= "Both" and owner ~= ctx.faction
 end
 
+-- What sort of destination a node is, or nil for one that isn't offered (border crossings
+-- are plumbing between zones, not places).
 local function groupOf(node)
     -- A settlement's centre and a city's entrances are how a place is arrived at, not
     -- destinations of their own: they are offered through the city or town's entry.

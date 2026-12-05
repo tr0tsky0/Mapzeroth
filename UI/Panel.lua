@@ -1861,6 +1861,6 @@ function Panel:Init()
 end
 
 function Panel:GetState() return state end
-Panel.Subtitle = subtitle                 -- for tests
+Panel.Subtitle = subtitle                 -- for the quick search (UI/QuickSearch.lua) and tests
 function Panel:StatusText() return ui and ui.status:IsShown() and ui.status:GetText() or nil end
 function Panel:GetFrame() return ui and ui.frame end

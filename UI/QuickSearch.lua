@@ -32,6 +32,22 @@ local function playerZone()
     return mapID and addon:GetZoneName(mapID) or nil
 end
 
+-- Whether `key` (an OnKeyDown key, with the modifiers held now) is one the player bound to the quick search. While the
+-- box has the cursor the game runs no key bindings, so the box itself watches for the key to close on it again.
+local MODIFIERS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
+    LMETA = true, RMETA = true }
+local function isOwnKey(key)
+    if not (key and GetBindingKey) or MODIFIERS[key] then return false end
+    local chord = ((IsAltKeyDown and IsAltKeyDown()) and "ALT-" or "")
+        .. ((IsControlKeyDown and IsControlKeyDown()) and "CTRL-" or "")
+        .. ((IsShiftKeyDown and IsShiftKeyDown()) and "SHIFT-" or "")
+        .. ((IsMetaKeyDown and IsMetaKeyDown()) and "META-" or "") .. key
+    for _, bound in ipairs({ GetBindingKey("MAPZEROTH_QUICKSEARCH") }) do
+        if bound == chord then return true end
+    end
+    return false
+end
+
 local function layout()
     local shown = math.min(#state.results, ROWS)
     local height = LIST_TOP + PAD
@@ -76,6 +92,9 @@ local function build()
     ui.search:SetScript("OnEscapePressed", function() QuickSearch:Hide() end)
     ui.search:SetScript("OnArrowPressed", function(_, key)
         if key == "DOWN" then QuickSearch:Move(1) elseif key == "UP" then QuickSearch:Move(-1) end
+    end)
+    ui.search:SetScript("OnKeyDown", function(_, key)
+        if isOwnKey(key) then QuickSearch:Hide() end
     end)
     ui.search:SetScript("OnTabPressed", function()
         QuickSearch:Move((IsShiftKeyDown and IsShiftKeyDown()) and -1 or 1)

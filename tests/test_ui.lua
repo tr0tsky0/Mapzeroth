@@ -2431,6 +2431,22 @@ do
     QS:Show()
     MapzerothQuickSearch_Toggle()
     check(not QS:IsShown(), "the key again closes it")
+    -- With the cursor in the box the game runs no bindings: the box closes on the bound key itself.
+    local realKeys, realCtrl, realShift = GetBindingKey, IsControlKeyDown, IsShiftKeyDown
+    GetBindingKey = function(action) if action == "MAPZEROTH_QUICKSEARCH" then return "CTRL-F", "F8" end end
+    IsControlKeyDown, IsShiftKeyDown = function() return false end, function() return false end
+    QS:Show()
+    w.search._scripts.OnKeyDown(w.search, "F")
+    check(QS:IsShown(), "a plain F is typing, not the key")
+    w.search._scripts.OnKeyDown(w.search, "F8")
+    check(not QS:IsShown(), "the bound key closes it from inside the box")
+    QS:Show()
+    IsControlKeyDown = function() return true end
+    w.search._scripts.OnKeyDown(w.search, "LCTRL")
+    check(QS:IsShown(), "holding the modifier alone doesn't")
+    w.search._scripts.OnKeyDown(w.search, "F")
+    check(not QS:IsShown(), "Ctrl-F, as bound, does")
+    GetBindingKey, IsControlKeyDown, IsShiftKeyDown = realKeys, realCtrl, realShift
     SlashCmdList["MAPZEROTH"]("find  reagent iron ")
     check(QS:IsShown() and w.search:GetText() == "reagent iron" and #qs.results >= 1, "/mz find opens it with the words searched")
     w.search._scripts.OnEscapePressed(w.search)

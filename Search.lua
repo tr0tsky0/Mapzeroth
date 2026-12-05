@@ -101,6 +101,7 @@ end
 -- The best `limit` entries for what was typed, best first; each gets a .score. An NPC place of the other faction
 -- (.hostile, from Destinations) is never a result: its NPCs won't serve the player. `zone` (optional, a zone name as
 -- entries carry it): among equal scores, places there come first. An empty query matches nothing.
+local NONE = {}
 function Search:Query(entries, text, limit, zone)
     local tokens = {}
     for token in self:Fold(text or ""):gmatch("%S+") do tokens[#tokens + 1] = token end
@@ -110,7 +111,7 @@ function Search:Query(entries, text, limit, zone)
     for _, entry in ipairs(entries) do
         local score = 0
         local matched                                    -- the details a word hit, by position
-        for _, token in ipairs(entry.hostile and {} or tokens) do
+        for _, token in ipairs(entry.hostile and NONE or tokens) do       -- no words: a score of 0, left out
             local best = hit(entry.key, token)
             if best == 0 then
                 -- What the place offers counts for less than a hit in the name, more than the zone.
