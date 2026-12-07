@@ -151,6 +151,11 @@ for _, edge in ipairs({
     -- across, the way a walled city's own gate is. Reverse is generated automatically.
     { from = "ENTRANCE_SW_WIZARDS_SANCTUM_OUTER", to = "ENTRANCE_SW_WIZARDS_SANCTUM_INNER", method = "walk", cost = 0 },
 
+    -- Riverglades' western highlands (the road from the Burning Steppes and Redridge crossings down to the Swamp of
+    -- Sorrows) are a part of their own, cut off from the valley by a ridge (Containers.lua): the way between is the
+    -- road by Twilight's Shroud, one spot on each side of it. Reverse is generated automatically.
+    { from = "PASS_TWILIGHTS_SHROUD_WEST", to = "PASS_TWILIGHTS_SHROUD", method = "walk", cost = 0 },
+
     -- Undercity's elevators, between the ruins and the city below (Nodes_EasternKingdoms.lua): about 4 s
     -- moving and 5 s waiting at each end, so 2T + D = 13 s on average. Reverse is generated automatically.
     { from = "UNDERCITY_ELEVATOR_TOP_1", to = "UNDERCITY_ELEVATOR_BOTTOM_1", method = "walk", cost = 13 },

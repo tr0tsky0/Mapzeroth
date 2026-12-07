@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Forever: Riverglades' western highlands.** The road from the Redridge and Burning Steppes crossings down to the Swamp of Sorrows is walled off from the Riverglades valley by a ridge. Routes from there into the valley (to The Lost Scout, say) now go round by Twilight's Shroud instead of straight over the mountains.
+
 ## 1.8.0 (Forever) and 2.5.0 (Retail)
 
 ### Added

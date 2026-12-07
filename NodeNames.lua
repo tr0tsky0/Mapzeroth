@@ -175,9 +175,10 @@ end
 
 -- The kind of place an id names: both flavours' ids lead with it, <KIND>_<PLACE> (DOCK_STORMWIND, TAXI_2,
 -- PORTAL_STORMWIND_BORALUS). nil for an id that is a place's own name
--- (DARK_PORTAL_BL, ORIBOS). FLIGHT is a flight master with no TaxiNodes id to be named by.
+-- (DARK_PORTAL_BL, ORIBOS). FLIGHT is a flight master with no TaxiNodes id to be named by. PASS is one side of the way
+-- between two cut-off parts of a zone (PASS_TWILIGHTS_SHROUD_WEST), named by its area.
 local ID_KINDS = { TAXI = true, FLIGHT = true, BORDER = true, INSTANCE = true, DOCK = true, ZEPPELIN = true,
-                   TRAM = true, PORTAL = true, TELEPORT = true }
+                   TRAM = true, PORTAL = true, TELEPORT = true, PASS = true }
 
 function addon:NodeKindFromID(nodeID)
     local prefix = nodeID:match("^(%u+)_")

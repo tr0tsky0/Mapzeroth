@@ -18,6 +18,7 @@ local duplicates = {}      -- nodeIDs seen more than once
 local mapContainer = {}    -- uiMapID -> the container most of that map's nodes are in
 local mapPhased = {}       -- uiMapID -> { container, ... }: its outdoor phase-tagged containers (one per side)
 local phaseGroups = {}     -- phaseGroup -> { [side] = phaseMap }: the map whose art tells that side is live (false: none)
+local mapRegions = {}      -- uiMapID -> { container, ... }: cut-off parts of a zone drawn on that map (a container's `region`)
 
 local function parentPath(path)
     return path:match("^(.*)%.[^.]+$") or ROOT
@@ -50,7 +51,7 @@ end
 -- pass) knows to redo it rather than serve a stale cache.
 function World:Build()
     containers, nodes, nodeContainer, duplicates, mapContainer = {}, {}, {}, {}, {}
-    mapPhased, phaseGroups = {}, {}
+    mapPhased, phaseGroups, mapRegions = {}, {}, {}
     World.generation = (World.generation or 0) + 1
     local mapCounts = {}    -- uiMapID -> { [container] = node count }
 
@@ -82,15 +83,17 @@ function World:Build()
     -- container most of its nodes are in (ties go to the earlier path, to stay stable). A place on a map
     -- (the player, a waypoint) is out in the open unless the map has nothing but interiors, so a container
     -- that isn't indoor wins over an indoor one whatever the counts: Stormwind's portal rooms outnumber its
-    -- streets, and a waypoint in the Trade District was being placed inside them.
+    -- streets, and a waypoint in the Trade District was being placed inside them. A cut-off part of a zone with a
+    -- region drawn on the map (Riverglades' western highlands) is only for the spots inside it, never the map's own.
     for mapID, counts in pairs(mapCounts) do
-        local best, bestOutdoor
+        local best, bestOutdoor, bestOpen
         for c, n in pairs(counts) do
             local function better(current) return not current or n > counts[current] or (n == counts[current] and c.path < current.path) end
             if better(best) then best = c end
             if not World:GetFlag(c, "indoor") and better(bestOutdoor) then bestOutdoor = c end
+            if not World:GetFlag(c, "indoor") and not (c.own and c.own.region) and better(bestOpen) then bestOpen = c end
         end
-        mapContainer[mapID] = bestOutdoor or best
+        mapContainer[mapID] = bestOpen or bestOutdoor or best
         for c in pairs(counts) do
             if c.own and c.own.phaseGroup and not World:GetFlag(c, "indoor") then
                 local list = mapPhased[mapID] or {}
@@ -103,6 +106,15 @@ function World:Build()
     -- Phase groups (Zidormi's zones, Modern only): each side of a group is a container tagged
     -- { phaseGroup, phaseSide = the map art id of that side, phaseMap = the map whose art shows it }. A side no art
     -- tells (Arathi before the war, and its present) has no phaseMap; its phaseSide is then just a number for it.
+    for _, c in pairs(containers) do
+        local region = c.own and c.own.region
+        if region then
+            local list = mapRegions[region.mapID] or {}
+            mapRegions[region.mapID] = list
+            list[#list + 1] = c
+        end
+    end
+
     for _, c in pairs(containers) do
         local own = c.own
         if own and own.phaseGroup then
@@ -123,8 +135,26 @@ end
 
 -- The container a map's nodes live in (nil for a map we have no nodes on). A map split between the sides of
 -- a phase group (Darkshore past and present are one map) gives the side in `phases` ({ group = side }, the
--- player's live phases) when it names one.
-function World:GetContainerForMap(mapID, phases)
+-- player's live phases) when it names one. With a spot on the map (x, y, 0-1), a cut-off part of a zone whose region
+-- holds the spot is given instead (Containers.lua's `region`): the player in Riverglades' western highlands walks among
+-- that part's nodes and leaves it by its pass, not straight over the ridge into the valley.
+local function inRegion(region, x, y)
+    local inside, n = false, #region
+    local jx, jy = region[n - 1], region[n]
+    for i = 1, n - 1, 2 do
+        local ix, iy = region[i], region[i + 1]
+        if (iy > y) ~= (jy > y) and x < (jx - ix) * (y - iy) / (jy - iy) + ix then inside = not inside end
+        jx, jy = ix, iy
+    end
+    return inside
+end
+
+function World:GetContainerForMap(mapID, phases, x, y)
+    if x and y then
+        for _, region in ipairs(mapRegions[mapID] or {}) do
+            if inRegion(region.own.region, x, y) then return region end
+        end
+    end
     local c = mapContainer[mapID]
     local group, side = self:GetPhase(c)
     if phases and group and phases[group] ~= nil and phases[group] ~= side then

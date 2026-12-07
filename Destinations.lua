@@ -84,7 +84,7 @@ local function isHostile(node, ctx)
 end
 
 -- What sort of destination a node is, or nil for one that isn't offered (border crossings
--- are plumbing between zones, not places).
+-- are plumbing between zones, not places; so is a pass between two parts of one).
 local function groupOf(node)
     -- A settlement's centre and a city's entrances are how a place is arrived at, not
     -- destinations of their own: they are offered through the city or town's entry.
@@ -92,7 +92,7 @@ local function groupOf(node)
     if node.kind then return node.kind end
     local kind = addon:NodeKindFromID(node.id)       -- <KIND>_<PLACE>, in both flavours
     if FLIGHT[kind] then return "flight" end
-    if kind == "BORDER" then return nil end
+    if kind == "BORDER" or kind == "PASS" then return nil end
     if kind == "INSTANCE" then return "instance" end
     if TRANSPORT[kind] then return "transport" end
     -- A spot inside a city or town with no kind of its own (where a teleport lands, a portal room) is part of the

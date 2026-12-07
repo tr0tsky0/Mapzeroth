@@ -557,7 +557,7 @@ function TravelGraph:Build(ctx)
     local inn = not ctx.hearthPlace and ctx.hearthNode and World:GetNode(ctx.hearthNode)
     if inn and isLeaf(inn) then landings[#landings + 1] = inn end
     for _, landing in ipairs(landings) do
-        local container = landing == inn and World:GetNodeContainer(inn.id) or World:GetContainerForMap(landing.mapID)
+        local container = landing == inn and World:GetNodeContainer(inn.id) or World:GetContainerForMap(landing.mapID, nil, landing.x, landing.y)
         if container then departure(adjacency, ctx, landing, container) end
     end
 
@@ -577,7 +577,7 @@ end
 -- which Pathfinder reads). So is any place on a map only the past has (`pastOnly`: Undercity).
 function TravelGraph:AddDestination(graph, ctx, dest, start, others)
     local World = addon.World
-    local container = World:GetContainerForMap(dest.mapID, graph.phase)
+    local container = World:GetContainerForMap(dest.mapID, graph.phase, dest.x, dest.y)
     local inPhase
     if dest.past or (container and World:GetFlag(container, "pastOnly")) then
         local past, group, side = World:PastContainerForMap(dest.mapID)
@@ -616,7 +616,7 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
     end
     if flyable and others then
         for _, from in ipairs(others) do
-            if from.id ~= dest.id and openAir(World:GetContainerForMap(from.mapID, graph.phase)) and insideCity(from) == insideCity(dest) then
+            if from.id ~= dest.id and openAir(World:GetContainerForMap(from.mapID, graph.phase, from.x, from.y)) and insideCity(from) == insideCity(dest) then
                 local dist = TravelGraph.DistanceProvider(from, dest)
                 if dist and dist <= addon.MAX_AUTO_EDGE_DISTANCE and dist / addon.FLY_SPEED >= addon.MIN_FLY_SECONDS then
                     add(from, addon.MOUNT_SECONDS + dist / addon.FLY_SPEED, "fly")
@@ -636,7 +636,7 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
         if insideCity(node) == insideCity(dest) then walk(node) end
     end
     local function nearby(place)
-        return place.id ~= dest.id and World:GetContainerForMap(place.mapID, graph.phase) == container and insideCity(place) == insideCity(dest)
+        return place.id ~= dest.id and World:GetContainerForMap(place.mapID, graph.phase, place.x, place.y) == container and insideCity(place) == insideCity(dest)
     end
     if start and nearby(start) then walk(start) end
     for _, place in ipairs(others or {}) do
@@ -649,7 +649,7 @@ end
 -- live phases Journey:Build set), or for a place pinned to a side (AddDestination) among that side's.
 function TravelGraph:AddStart(graph, ctx, start)
     local pin = graph.pinned and graph.pinned[start.id]
-    local container = pin and pin.container or addon.World:GetContainerForMap(start.mapID, graph.phase)
+    local container = pin and pin.container or addon.World:GetContainerForMap(start.mapID, graph.phase, start.x, start.y)
     if not container then return false end
     return departure(graph.adjacency, ctx, start, container)
 end

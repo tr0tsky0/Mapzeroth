@@ -44,10 +44,10 @@ Each row is one guessed crossing point, seen from both sides.
 | Searing Gorge | 77.6, 60.1 | Badlands | 8.7, 68.0 | sides 242 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
 | Badlands | 46.7, 3.6 | Loch Modan | 47.2, 85.4 |
 | Badlands | 62.5, 84.1 | Riverglades | 31.7, 25.0 | sides 205 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
-| Riverglades | 16.01, 68.62 | Redridge Mountains | 45.36, 7.92 | captured on both sides
-| Riverglades | 13.8, 64.8 | Burning Steppes | 94.5, 70.3 | sides 500 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
-| Riverglades | 36.9, 91.9 | Swamp of Sorrows | 65.3, 10.6 | sides 347 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
-| Redridge Mountains | 66.54, 18.10 | Riverglades | 25.43, 73.19 | captured on both sides; Redridge's east strip, cut off from the rest of Redridge [subA=east]
+| Riverglades | 16.01, 68.62 | Redridge Mountains | 45.36, 7.92 | captured on both sides; Riverglades' western highlands, cut off from the valley [subA=west]
+| Riverglades | 13.8, 64.8 | Burning Steppes | 94.5, 70.3 | sides 500 yd apart in the game's map data, walked (not zero travel; 2026-11-19); Riverglades' western highlands [subA=west]
+| Riverglades | 36.9, 91.9 | Swamp of Sorrows | 65.3, 10.6 | sides 347 yd apart in the game's map data, walked (not zero travel; 2026-11-19); Riverglades' western highlands [subA=west]
+| Redridge Mountains | 66.54, 18.10 | Riverglades | 25.43, 73.19 | captured on both sides; Redridge's east strip, cut off from the rest of Redridge, and Riverglades' western highlands [subA=east] [subB=west]
 | Redridge Mountains | 95.96, 70.68 | Swamp of Sorrows | 67.22, 0.00 | Redridge's east strip; the Swamp side was captured on the continent map (56.15, 72.74), which is 67.2, -1.2 on the Swamp map, just past its north edge [subA=east]
 | Loch Modan | 19.66, 62.86 | Dun Morogh | 86.22, 51.29 | South Gate; captured at the gate on both sides [areaB=806]
 | Loch Modan | 25.57, 10.39 | Wetlands | 53.9, 70.3 | via the Dun Algaz Tunnel, entrance to entrance; the zone changes at its north end, Loch Modan 25.29, 0.12 (not zero travel); walked 172 s over 599 yd straight-line at 7 yd/s (2026-11-22) [factor=2.02]

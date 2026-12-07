@@ -155,16 +155,16 @@ Every node and crossing written:
   crossing BORDER_BADLANDS_TO_RIVERGLADES -> BORDER_RIVERGLADES_TO_BADLANDS: Badlands <-> Riverglades (sides 205 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
   BORDER_RIVERGLADES_TO_REDRIDGE_MOUNTAINS: Riverglades side of the Riverglades/Redridge Mountains crossing
   BORDER_REDRIDGE_MOUNTAINS_TO_RIVERGLADES: Redridge Mountains side of the Redridge Mountains/Riverglades crossing
-  crossing BORDER_RIVERGLADES_TO_REDRIDGE_MOUNTAINS -> BORDER_REDRIDGE_MOUNTAINS_TO_RIVERGLADES: Riverglades <-> Redridge Mountains (captured on both sides)
+  crossing BORDER_RIVERGLADES_TO_REDRIDGE_MOUNTAINS -> BORDER_REDRIDGE_MOUNTAINS_TO_RIVERGLADES: Riverglades <-> Redridge Mountains (captured on both sides; Riverglades' western highlands, cut off from the valley)
   BORDER_RIVERGLADES_TO_BURNING_STEPPES: Riverglades side of the Riverglades/Burning Steppes crossing
   BORDER_BURNING_STEPPES_TO_RIVERGLADES: Burning Steppes side of the Burning Steppes/Riverglades crossing
-  crossing BORDER_RIVERGLADES_TO_BURNING_STEPPES -> BORDER_BURNING_STEPPES_TO_RIVERGLADES: Riverglades <-> Burning Steppes (sides 500 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
+  crossing BORDER_RIVERGLADES_TO_BURNING_STEPPES -> BORDER_BURNING_STEPPES_TO_RIVERGLADES: Riverglades <-> Burning Steppes (sides 500 yd apart in the game's map data, walked (not zero travel; 2026-11-19); Riverglades' western highlands)
   BORDER_RIVERGLADES_TO_SWAMP_OF_SORROWS: Riverglades side of the Riverglades/Swamp of Sorrows crossing
   BORDER_SWAMP_OF_SORROWS_TO_RIVERGLADES: Swamp of Sorrows side of the Swamp of Sorrows/Riverglades crossing
-  crossing BORDER_RIVERGLADES_TO_SWAMP_OF_SORROWS -> BORDER_SWAMP_OF_SORROWS_TO_RIVERGLADES: Riverglades <-> Swamp of Sorrows (sides 347 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
+  crossing BORDER_RIVERGLADES_TO_SWAMP_OF_SORROWS -> BORDER_SWAMP_OF_SORROWS_TO_RIVERGLADES: Riverglades <-> Swamp of Sorrows (sides 347 yd apart in the game's map data, walked (not zero travel; 2026-11-19); Riverglades' western highlands)
   BORDER_REDRIDGE_MOUNTAINS_TO_RIVERGLADES_2: Redridge Mountains side of the Redridge Mountains/Riverglades crossing
   BORDER_RIVERGLADES_TO_REDRIDGE_MOUNTAINS_2: Riverglades side of the Riverglades/Redridge Mountains crossing
-  crossing BORDER_REDRIDGE_MOUNTAINS_TO_RIVERGLADES_2 -> BORDER_RIVERGLADES_TO_REDRIDGE_MOUNTAINS_2: Redridge Mountains <-> Riverglades (captured on both sides; Redridge's east strip, cut off from the rest of Redridge)
+  crossing BORDER_REDRIDGE_MOUNTAINS_TO_RIVERGLADES_2 -> BORDER_RIVERGLADES_TO_REDRIDGE_MOUNTAINS_2: Redridge Mountains <-> Riverglades (captured on both sides; Redridge's east strip, cut off from the rest of Redridge, and Riverglades' western highlands)
   BORDER_REDRIDGE_MOUNTAINS_TO_SWAMP_OF_SORROWS: Redridge Mountains side of the Redridge Mountains/Swamp of Sorrows crossing
   BORDER_SWAMP_OF_SORROWS_TO_REDRIDGE_MOUNTAINS: Swamp of Sorrows side of the Swamp of Sorrows/Redridge Mountains crossing
   crossing BORDER_REDRIDGE_MOUNTAINS_TO_SWAMP_OF_SORROWS -> BORDER_SWAMP_OF_SORROWS_TO_REDRIDGE_MOUNTAINS: Redridge Mountains <-> Swamp of Sorrows (Redridge's east strip; the Swamp side was captured on the continent map (56.15, 72.74), which is 67.2, -1.2 on the Swamp map, just past its north edge)
