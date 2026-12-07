@@ -662,7 +662,7 @@ def main():
     if skipped_tags:
         report += ["", "Trainer roles not modeled yet: " + ", ".join(f"{t} ({n})" for t, n in sorted(skipped_tags.items()))]
     (ROOT / "tools" / "poi_report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
-    lines += ["", "local addonName, addon = ...", "if addon.RULESET ~= \"forever\" then return end   -- one addon for both games: this data is Forever's (Constants.lua)", "", "addon.Nodes = addon.Nodes or {}", ""]
+    lines += ["", "local addonName, addon = ...", "", "addon.Nodes = addon.Nodes or {}", ""]
     lines += lua_table("Cities", cities, taxi) + [""]
     lines += lua_table("Towns", towns, taxi) + [""]
     lines += ["addon.Nodes.Pois = {", *out_nodes, "}", ""]
@@ -676,7 +676,6 @@ def main():
         "-- Also the NPCs at a profession's book and quest places (NODE_<id>), which are named after them.",
         "",
         "local addonName, addon = ...",
-        "if addon.RULESET ~= \"forever\" then return end   -- one addon for both games: this data is Forever's (Constants.lua)",
         "",
         'addon:RegisterLocale("enUS", {',
     ]
@@ -698,7 +697,6 @@ def main():
         "-- name it instead (and this string goes away).",
         "",
         "local addonName, addon = ...",
-        "if addon.RULESET ~= \"forever\" then return end   -- one addon for both games: this data is Forever's (Constants.lua)",
         "",
         'addon:RegisterLocale("enUS", {',
     ]

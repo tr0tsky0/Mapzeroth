@@ -571,7 +571,6 @@ def main():
         "-- ({ x1, y1, x2, y2, ... }, x north, y west). RoadNet.lua draws walks along them and prices walk legs.",
         "",
         "local addonName, addon = ...",
-        'if addon.RULESET ~= "forever" then return end   -- one addon for both games: this data is Forever\'s (Constants.lua)',
         "",
         "addon.RoadData = {",
     ]

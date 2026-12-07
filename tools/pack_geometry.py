@@ -16,7 +16,6 @@ def num(x):
 
 
 def convert(text):
-    ruleset = re.search(r'RULESET ~= "(\w+)"', text).group(1)
     header = text[:text.index("local addonName")].replace("(walk/gate/fly edges):", "(walk/gate/fly edges), packed:")
     node_count = int(re.search(r"nodeCount = (\d+)", text).group(1))
     geo = {}
@@ -30,7 +29,6 @@ def convert(text):
         if lookup.get((b, a, k)) != d:
             sys.exit(f"{a} -> {b} ({k}) has no identical reverse")
     out = [header.rstrip("\n"), "", "local addonName, addon = ...",
-           f'if addon.RULESET ~= "{ruleset}" then return end   -- one addon for both games: this data is {ruleset.capitalize()}\'s (Constants.lua)',
            "", "addon.GeometryPacked = {", f"    nodeCount = {node_count},", "    ids = {"]
     for i in range(0, len(ids), 4):
         out.append("        " + ", ".join(f'"{x}"' for x in ids[i:i + 4]) + ",")

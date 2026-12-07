@@ -337,7 +337,6 @@ def main():
         "-- innkeepers were seen in (an old-world town Classic had is Classic's, though Cataclysm remade it).",
         "",
         "local addonName, addon = ...",
-        'if addon.RULESET ~= "modern" then return end   -- one addon for both games: this data is Modern\'s (Constants.lua)',
         "",
         "addon.Towns = {",
         *town_lines,

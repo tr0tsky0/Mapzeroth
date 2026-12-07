@@ -1,30 +1,73 @@
--- One .toc loads both games' data, and each data file skips itself unless it is this client's (Constants.lua's
--- addon.RULESET, from the client version: Forever and retail can't be told apart by .toc name).
+-- One .toc per game: Mapzeroth-Dev_Forever.toc (WoW: Forever loads _Forever) and Mapzeroth-Dev_Mainline.toc (retail
+-- loads _Mainline). The data files carry no guard of their own, so these .toc files are the only thing keeping a
+-- game's data out of the other client.
 
--- Every data file the .toc lists carries its game's guard right after the header line, so a regenerated file that
--- lost it (a generator not writing it) fails here, not in the other game's client.
-local GUARD = {
-    Forever = 'if addon.RULESET ~= "forever" then return end',
-    Modern = 'if addon.RULESET ~= "modern" then return end',
-}
-local toc = assert(io.open(ADDON_ROOT .. "/Mapzeroth-Dev.toc", "r"))
-local checked = { Forever = 0, Modern = 0 }
-for line in toc:lines() do
-    line = line:gsub("\r$", "")
-    local folder = line:match("^Data[\\/](%a+)[\\/]")
-    if folder then
+local function readToc(name)
+    local header, files = {}, {}
+    local toc = assert(io.open(ADDON_ROOT .. "/" .. name, "r"))
+    for line in toc:lines() do
+        line = line:gsub("\r$", "")
+        local key, value = line:match("^## ([^:]+):%s*(.*)$")
+        if key then
+            header[key] = value
+        elseif line ~= "" and not line:match("^#") then
+            files[#files + 1] = line
+        end
+    end
+    toc:close()
+    return header, files
+end
+
+local TOCS = { Forever = "Mapzeroth-Dev_Forever.toc", Modern = "Mapzeroth-Dev_Mainline.toc" }
+local headers, engine, data = {}, {}, {}
+for game, name in pairs(TOCS) do
+    local header, files = readToc(name)
+    headers[game], engine[game], data[game] = header, {}, {}
+    for _, line in ipairs(files) do
+        local folder = line:match("^Data[\\/](%a+)[\\/]")
+        if folder then
+            check(folder == game, name .. " lists only " .. game .. "'s data, not " .. line)
+            data[game][#data[game] + 1] = line
+        else
+            engine[game][#engine[game] + 1] = line
+        end
+    end
+end
+
+-- Everything but the data is the same in both, in the same order (an engine file added to one .toc only would load
+-- in one game and be missing in the other).
+check(#engine.Forever == #engine.Modern, "both .toc files list as many engine files: "
+    .. #engine.Forever .. ", " .. #engine.Modern)
+for i = 1, math.max(#engine.Forever, #engine.Modern) do
+    check(engine.Forever[i] == engine.Modern[i], "engine file " .. i .. " is the same in both .toc files: "
+        .. tostring(engine.Forever[i]) .. ", " .. tostring(engine.Modern[i]))
+end
+for key, value in pairs(headers.Forever) do
+    if key ~= "Interface" and key ~= "Notes" then
+        check(headers.Modern[key] == value, "## " .. key .. " is the same in both .toc files")
+    end
+end
+for key in pairs(headers.Modern) do
+    check(headers.Forever[key] ~= nil, "## " .. key .. " is in both .toc files")
+end
+check(tonumber(headers.Forever.Interface) and tonumber(headers.Forever.Interface) < addon.RULESET_INTERFACE_THRESHOLD,
+    "the _Forever .toc is Forever's interface: " .. tostring(headers.Forever.Interface))
+check(tonumber(headers.Modern.Interface) and tonumber(headers.Modern.Interface) >= addon.RULESET_INTERFACE_THRESHOLD,
+    "the _Mainline .toc is retail's interface: " .. tostring(headers.Modern.Interface))
+check(#data.Forever > 10 and #data.Modern > 10, "each .toc lists its game's data: " .. #data.Forever .. ", " .. #data.Modern)
+
+-- No data file still starts with the old per-file guard (a generator that kept writing it would make the file a no-op
+-- now that Constants.lua no longer promises it).
+for game, files in pairs(data) do
+    for _, line in ipairs(files) do
         local f = assert(io.open(ADDON_ROOT .. "/" .. line:gsub("\\", "/"), "r"))
         local text = f:read("*a")
         f:close()
-        local after = text:match("local addonName, addon = %.%.%.\r?\n([^\r\n]*)")
-        check(after and after:sub(1, #GUARD[folder]) == GUARD[folder], line .. " starts with its game's guard")
-        checked[folder] = checked[folder] + 1
+        check(not text:find("RULESET ~=", 1, true), line .. " has no ruleset guard")
     end
 end
-toc:close()
-check(checked.Forever > 10 and checked.Modern > 10, "both games' data are in the .toc: " .. checked.Forever .. ", " .. checked.Modern)
 
--- This run is a Forever client: Forever's data loaded, none of Modern's.
+-- This run is a Forever client, from the _Forever .toc: Forever's data loaded, none of Modern's.
 check(addon.RULESET == "forever", "the harness plays Forever")
 check(addon.RidingSkills and addon.PICKER_LAYOUT == "settlements", "Forever's data is loaded")
 check(addon.CURRENT_EXPANSION == nil and addon.Instances == nil and addon.HOLIDAYS == nil, "and none of Modern's")

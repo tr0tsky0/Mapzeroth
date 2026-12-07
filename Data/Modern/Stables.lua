@@ -5,7 +5,6 @@
 -- none for both (Relevance.lua).
 
 local addonName, addon = ...
-if addon.RULESET ~= "modern" then return end   -- one addon for both games: this data is Modern's (Constants.lua)
 
 addon.Nodes = addon.Nodes or {}
 addon.Nodes.Stables = {

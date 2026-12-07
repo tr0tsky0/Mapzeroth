@@ -5,7 +5,6 @@
 -- Adding, moving or removing a node changes Geometry.lua: run /mzr dumpgeometry in Retail afterwards.
 
 local addonName, addon = ...
-if addon.RULESET ~= "modern" then return end   -- one addon for both games: this data is Modern's (Constants.lua)
 
 addon.Nodes = addon.Nodes or {}
 

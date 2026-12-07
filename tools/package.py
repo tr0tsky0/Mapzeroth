@@ -8,17 +8,17 @@ The zip holds one folder, Mapzeroth/, with two .toc files, one per game, each li
   ignores `_Mainline`, checked at launch 2026-11-04);
 - Mapzeroth_Mainline.toc: `## Interface: 120107`, Modern's data (Retail).
 
-Both are made from the development .toc (Mapzeroth-Dev.toc): `## Title: Mapzeroth`, that game's notes and version,
-the development comments dropped, and every line of the other game's `Data\\<Ruleset>\\` folder dropped. The zip's
-files are the union of the two lists plus Media/*.tga; nothing else gets in (no tests, tools, docs).
+Each is made from that game's development .toc (Mapzeroth-Dev_Forever.toc, Mapzeroth-Dev_Mainline.toc): its
+`## Interface` and file list, with `## Title: Mapzeroth`, that game's notes and version, and the development comments
+dropped. The zip's files are the union of the two lists plus Media/*.tga; nothing else gets in (no tests, tools, docs).
 
 `## SavedVariables` is kept as the dev .toc has it: MapzerothRebuildDB, decided 2026-09-24 for every release (the old
 addon's MapzerothDB holds little worth carrying over, so players start fresh). It holds settings, found flight points
 and hearth binds: renaming it would wipe them.
 
-Checks before writing: every listed file exists, neither .toc lists the other game's data, and each data file starts
-with its guard (Constants.lua's addon.RULESET; redundant now that each .toc lists only its own data, kept until the
-guards are retired). The zip goes to dist/ (ignored by git) as Mapzeroth-<modern>-forever-<forever>.zip.
+Checks before writing: every listed file exists, each .toc lists its own game's data, and neither lists the other
+game's (the data files carry no guard of their own: the .toc is the only thing keeping a game's data out of the other
+client). The zip goes to dist/ (ignored by git) as Mapzeroth-<modern>-forever-<forever>.zip.
 
 Versions and tags: each game is tagged on its own, `forever-<version>` and `modern-<version>`, on the commit that was
 packaged; a release tags only the games whose version went up. Before the 2026-11-04 dual package the tags were bare
@@ -33,19 +33,16 @@ import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DEV_TOC = ROOT / "Mapzeroth-Dev.toc"
 NAME = "Mapzeroth"
 RULESETS = {
     "forever": {
         "folder": "Forever",
         "suffix": "Forever",
-        "interface": "16001",
         "notes": "Plans the quickest way anywhere in WoW Forever: flights, boats, portals, hearthstones and your own spells.",
     },
     "modern": {
         "folder": "Modern",
         "suffix": "Mainline",
-        "interface": "120107",
         "notes": "Plans the quickest way anywhere in Azeroth: portals, flying, hearthstones, toys and your own spells.",
     },
 }
@@ -81,9 +78,13 @@ def check_version(ruleset, version, paths, problems):
     return f"{ruleset}-{version}"
 
 
-def read_dev_toc():
+def dev_toc(ruleset):
+    return ROOT / f"Mapzeroth-Dev_{RULESETS[ruleset]['suffix']}.toc"
+
+
+def read_dev_toc(ruleset):
     header, files = {}, []
-    for line in DEV_TOC.read_text(encoding="utf-8").splitlines():
+    for line in dev_toc(ruleset).read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line.startswith("## "):
             key, _, value = line[3:].partition(":")
@@ -98,20 +99,21 @@ def build_toc(ruleset, version, header, files, problems):
     rules = RULESETS[ruleset]
     own = f"Data\\{rules['folder']}\\"
     others = [f"Data\\{r['folder']}\\" for k, r in RULESETS.items() if k != ruleset]
-    guard = f'if addon.RULESET ~= "{ruleset}" then return end'
-    shipped = [f for f in files if not any(f.startswith(o) for o in others)]
+    shipped = files
+    toc_name = dev_toc(ruleset).name
 
     for f in shipped:
-        path = ROOT / f.replace("\\", "/")
-        if not path.is_file():
-            problems.append(f"listed but missing: {f}")
-        elif f.startswith(own) and guard not in path.read_text(encoding="utf-8"):
-            problems.append(f"{rules['folder']} data file without its guard: {f}")
+        if not (ROOT / f.replace("\\", "/")).is_file():
+            problems.append(f"{toc_name} lists a missing file: {f}")
+        elif any(f.startswith(o) for o in others):
+            problems.append(f"{toc_name} lists the other game's data: {f}")
     if not any(f.startswith(own) for f in shipped):
-        problems.append(f"no {own} files listed")
+        problems.append(f"{toc_name} lists no {own} files")
+    if not header.get("Interface"):
+        problems.append(f"{toc_name} has no ## Interface")
 
     toc = [
-        f"## Interface: {rules['interface']}",
+        f"## Interface: {header.get('Interface', '')}",
         f"## Title: {NAME}",
         f"## Notes: {rules['notes']}",
         f"## Author: {header.get('Author', '')}",
@@ -134,9 +136,9 @@ def main():
     args = parser.parse_args()
     versions = {"forever": args.forever, "modern": args.modern}
 
-    header, files = read_dev_toc()
     problems, tocs, union, new_tags = [], {}, [], []
     for ruleset in RULESETS:
+        header, files = read_dev_toc(ruleset)
         toc, shipped = build_toc(ruleset, versions[ruleset], header, files, problems)
         tocs[ruleset] = toc
         union += [f for f in shipped if f not in union]
@@ -166,7 +168,7 @@ def main():
     size = zip_path.stat().st_size
     print(f"wrote {zip_path} ({len(union) + len(tocs) + len(ASSETS)} files, {size / 1024:.0f} KB)")
     for ruleset, rules in RULESETS.items():
-        print(f"  {NAME}_{rules['suffix']}.toc: {NAME} {versions[ruleset]}, Interface {rules['interface']}")
+        print(f"  {NAME}_{rules['suffix']}.toc: {NAME} {versions[ruleset]}, {tocs[ruleset][0][3:]}")
     head = git("rev-parse", "--short", "HEAD").stdout.strip()
     print(f"tag {head} with: " + ", ".join(new_tags))
 

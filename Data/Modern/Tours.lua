@@ -3,7 +3,6 @@
 -- its map.
 
 local addonName, addon = ...
-if addon.RULESET ~= "modern" then return end   -- one addon for both games: this data is Modern's (Constants.lua)
 
 addon.SampleRoutes = {
     { name = "Pet Tamers: Kalimdor", way = [[

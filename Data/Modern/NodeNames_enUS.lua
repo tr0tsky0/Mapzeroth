@@ -4,7 +4,6 @@
 -- say the wrong thing). Keyed "NODE_<nodeID>", as Forever's (Data/Forever/NodeNames_enUS.lua).
 
 local addonName, addon = ...
-if addon.RULESET ~= "modern" then return end   -- one addon for both games: this data is Modern's (Constants.lua)
 
 addon:RegisterLocale("enUS", {
     NODE_UNDERCITY_SEWER_INNER = "Undercity Sewer",

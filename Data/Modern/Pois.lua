@@ -5,7 +5,6 @@
 -- innkeepers were seen in (an old-world town Classic had is Classic's, though Cataclysm remade it).
 
 local addonName, addon = ...
-if addon.RULESET ~= "modern" then return end   -- one addon for both games: this data is Modern's (Constants.lua)
 
 addon.Towns = {
     admiral_taylor_s_garrison = { mapID = 542, x = 0.3757, y = 0.5093, area = 6999, faction = "Alliance", expansion = 6 }, -- Admiral Taylor's Garrison
