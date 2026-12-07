@@ -2,31 +2,29 @@ Detour audit (tools/roads/audit_detours.py), steep from 50 degrees, ratio 1.6, l
 
 == Eastern Kingdoms ==
 easternkingdoms.alterac_mountains: nodes on no walkable ground (left out): BORDER_ALTERAC_MOUNTAINS_TO_HILLSBRAD_FOOTHILLS
-easternkingdoms.alterac_mountains: piece 1, 15111 cells (1049374 sq yd) round 34.7, 50.7 on map 1416, cut off from 10 of 18 nodes (reached from 2): INSTANCE_CITY_OF_DALARAN, TRAINER_ALCHEMY_C1416_185_623, DOCK_DALARAN, TRAINER_ENCHANTING_C1416_168_622, TRAINER_HERBALISM_C1416_184_631, TRAINER_TAILORING_C1416_177_602, TRAINER_DRUID_C1416_118_566, PORTAL_DALARAN_STORMWIND ...
-easternkingdoms.alterac_mountains: piece 2, 361 cells (25069 sq yd) round 74.8, 64.2 on map 1416, cut off from 4 of 18 nodes (reached from 5): INSTANCE_CITY_OF_DALARAN, DOCK_DALARAN, TRAINER_TAILORING_C1416_177_602, TRAINER_BLACKSMITHING_C1416_197_633
+easternkingdoms.alterac_mountains.dalaran: piece 1, 2205 cells (153124 sq yd) round 17.1, 68.6 on map 1416, cut off from 2 of 17 nodes (reached from 11): INSTANCE_CITY_OF_DALARAN, DOCK_DALARAN
 easternkingdoms.arathi_highlands: piece 1, 30434 cells (2113472 sq yd) round 46.0, 49.2 on map 1417, cut off from 1 of 12 nodes (reached from 11): BORDER_ARATHI_HIGHLANDS_TO_WETLANDS
-easternkingdoms.arathi_highlands: piece 2, 3523 cells (244652 sq yd) round 22.1, 86.3 on map 1417, cut off from 11 of 12 nodes (reached from 1): RANKQUEST_FIRSTAID_12920, TRAINER_LEATHERWORKING_7869, STABLE_9976, TAXI_17, REAGENT_2805, TOWN_HAMMERFALL, TAXI_16, TRAINER_SKINNING_2818 ...
+easternkingdoms.arathi_highlands: piece 2, 3523 cells (244652 sq yd) round 22.1, 86.3 on map 1417, cut off from 11 of 12 nodes (reached from 1): RANKQUEST_FIRSTAID_12920, TRAINER_LEATHERWORKING_7869, TAXI_17, REAGENT_2805, TAXI_16, TRAINER_SKINNING_2818, INN_9501, TOWN_HAMMERFALL ...
 easternkingdoms.badlands: piece 1, 14144 cells (982222 sq yd) round 41.1, 55.2 on map 1418, cut off from 1 of 7 nodes (reached from 6): BORDER_BADLANDS_TO_RIVERGLADES
 easternkingdoms.blasted_lands: piece 1, 1636 cells (113611 sq yd) round 60.7, 40.8 on map 1419, cut off from 1 of 2 nodes (reached from 1): TAXI_45
 easternkingdoms.burning_steppes: nodes on no walkable ground (left out): BORDER_BURNING_STEPPES_TO_SEARING_GORGE
 easternkingdoms.burning_steppes: piece 1, 16952 cells (1177222 sq yd) round 57.5, 47.5 on map 1428, cut off from 2 of 4 nodes (reached from 2): BORDER_BURNING_STEPPES_TO_RIVERGLADES, TAXI_71
 easternkingdoms.deadwind_pass: piece 1, 776 cells (53888 sq yd) round 54.9, 63.5 on map 1430, cut off from 1 of 2 nodes (reached from 1): BORDER_DEADWIND_PASS_TO_SWAMP_OF_SORROWS
-easternkingdoms.dun_morogh: piece 1, 24604 cells (1708611 sq yd) round 48.9, 49.8 on map 1426, cut off from 13 of 37 nodes (reached from 24): TRAINER_WARLOCK_460, TRAINER_PRIEST_837, TRAINER_SHAMAN_257446, BORDER_DUN_MOROGH_TO_LOCH_MODAN, TRAINER_ROGUE_916, TRAINER_WARRIOR_912, TRAINER_DEMON_6376, TRAINER_HUNTER_895 ...
-easternkingdoms.dun_morogh: piece 2, 3890 cells (270138 sq yd) round 26.3, 72.6 on map 1426, cut off from 28 of 37 nodes (reached from 9): TRAINER_ROGUE_1234, TRAINER_PET_2878, TRAINER_PALADIN_1232, INN_1247, TRAINER_ENGINEERING_1702, ENTRANCE_C1426_534_350, BORDER_DUN_MOROGH_TO_LOCH_MODAN, TRAINER_RIDING_7954 ...
-easternkingdoms.dun_morogh: piece 3, 522 cells (36249 sq yd) round 86.2, 48.5 on map 1426, cut off from 36 of 37 nodes (reached from 1): TRAINER_WARLOCK_460, TRAINER_ROGUE_1234, TRAINER_PET_2878, TRAINER_PALADIN_1232, TRAINER_PRIEST_837, INN_1247, TRAINER_SHAMAN_257446, TRAINER_ENGINEERING_1702 ...
+easternkingdoms.dun_morogh: piece 1, 24604 cells (1708611 sq yd) round 48.9, 49.8 on map 1426, cut off from 2 of 27 nodes (reached from 25): BORDER_DUN_MOROGH_TO_LOCH_MODAN, INSTANCE_GNOMEREGAN
+easternkingdoms.dun_morogh: piece 2, 522 cells (36249 sq yd) round 86.2, 48.5 on map 1426, cut off from 26 of 27 nodes (reached from 1): TRAINER_ROGUE_1234, TRAINER_PET_2878, TRAINER_PALADIN_1232, INN_1247, TRAINER_ENGINEERING_1702, ENTRANCE_C1426_534_350, TRAINER_RIDING_7954, TRAINER_MINING_1701 ...
 easternkingdoms.duskwood: piece 1, 1078 cells (74861 sq yd) round 84.0, 32.0 on map 1431, cut off from 1 of 13 nodes (reached from 12): BORDER_DUSKWOOD_TO_REDRIDGE_MOUNTAINS
 easternkingdoms.duskwood: piece 2, 885 cells (61458 sq yd) round 87.6, 16.1 on map 1431, cut off from 1 of 13 nodes (reached from 11): BORDER_DUSKWOOD_TO_DEADWIND_PASS
 easternkingdoms.eastern_plaguelands: piece 1, 10575 cells (734374 sq yd) round 21.7, 59.4 on map 1423, cut off from 2 of 11 nodes (reached from 8): INSTANCE_STRATHOLME, TAXI_84
-easternkingdoms.eastern_plaguelands: piece 2, 8663 cells (601597 sq yd) round 64.2, 38.0 on map 1423, cut off from 2 of 11 nodes (reached from 9): TOWN_LIGHTS_HOPE_CHAPEL, INN_16256
+easternkingdoms.eastern_plaguelands: piece 2, 8663 cells (601597 sq yd) round 64.2, 38.0 on map 1423, cut off from 2 of 11 nodes (reached from 9): INN_16256, TOWN_LIGHTS_HOPE_CHAPEL
 easternkingdoms.eastern_plaguelands: piece 3, 7736 cells (537222 sq yd) round 24.6, 22.9 on map 1423, cut off from 2 of 11 nodes (reached from 9): BORDER_EASTERN_PLAGUELANDS_TO_WESTERN_PLAGUELANDS, TAXI_87
 easternkingdoms.eastern_plaguelands: piece 4, 5521 cells (383402 sq yd) round 84.6, 58.3 on map 1423, cut off from 2 of 11 nodes (reached from 7): TAXI_68, TAXI_67
-easternkingdoms.elwynn_forest: piece 1, 34511 cells (2396597 sq yd) round 56.3, 66.8 on map 1429, cut off from 2 of 36 nodes (reached from 34): STABLE_11069, BATTLEMASTER_7410
-easternkingdoms.elwynn_forest: piece 2, 1346 cells (93472 sq yd) round 25.2, 6.4 on map 1429, cut off from 34 of 36 nodes (reached from 2): TRAINER_MAGE_198, TRAINER_DEMON_6374, TRAINER_WARLOCK_459, BORDER_ELWYNN_FOREST_TO_REDRIDGE_MOUNTAINS, ENTRANCE_C1429_318_488, TRAINER_WARLOCK_906, TRAINER_DEMON_6373, TRAINER_FIRSTAID_2329 ...
+easternkingdoms.elwynn_forest: piece 1, 2099 cells (145763 sq yd) round 70.9, 42.2 on map 1429, cut off from 8 of 34 nodes (reached from 24): TRAINER_MAGE_198, TRAINER_WARLOCK_459, TRAINER_DEMON_6373, TRAINER_WARRIOR_911, TRAINER_PALADIN_925, TRAINER_HUNTER_248415, TRAINER_ROGUE_915, TRAINER_PRIEST_375
+easternkingdoms.elwynn_forest: piece 2, 400 cells (27777 sq yd) round 45.1, 39.6 on map 1429, cut off from 2 of 34 nodes (reached from 31): TRAINER_HERBALISM_1218, TRAINER_ALCHEMY_1215
 easternkingdoms.hinterlands: nodes on no walkable ground (left out): INN_7744
 easternkingdoms.hinterlands: piece 1, 38773 cells (2692569 sq yd) round 60.4, 55.6 on map 1425, cut off from 2 of 12 nodes (reached from 10): BORDER_HINTERLANDS_TO_WESTERN_PLAGUELANDS, TOWN_AERIE_PEAK
 easternkingdoms.loch_modan: nodes on no walkable ground (left out): BORDER_LOCH_MODAN_TO_BADLANDS
 easternkingdoms.loch_modan: piece 1, 1306 cells (90694 sq yd) round 27.8, 43.9 on map 1432, cut off from 1 of 15 nodes (reached from 14): BORDER_LOCH_MODAN_TO_DUN_MOROGH
-easternkingdoms.loch_modan: piece 2, 874 cells (60694 sq yd) round 47.7, 50.6 on map 1432, cut off from 5 of 15 nodes (reached from 7): TRAINER_MINING_1681, TOWN_THELSAMAR, TRAINER_ALCHEMY_1470, TRAINER_HERBALISM_1473, INN_6734
+easternkingdoms.loch_modan: piece 2, 874 cells (60694 sq yd) round 47.7, 50.6 on map 1432, cut off from 5 of 15 nodes (reached from 7): TRAINER_MINING_1681, TOWN_THELSAMAR, INN_6734, TRAINER_HERBALISM_1473, TRAINER_ALCHEMY_1470
 easternkingdoms.loch_modan: piece 3, 331 cells (22986 sq yd) round 32.2, 81.9 on map 1432, cut off from 1 of 15 nodes (reached from 13): BORDER_LOCH_MODAN_TO_SEARING_GORGE
 easternkingdoms.redridge_mountains: piece 1, 340 cells (23611 sq yd) round 25.2, 26.3 on map 1433, cut off from 4 of 12 nodes (reached from 7): REAGENT_3090, BORDER_REDRIDGE_MOUNTAINS_TO_BURNING_STEPPES, TRAINER_COOKING_3087, TRAINER_HERBALISM_812
 easternkingdoms.redridge_mountains.east: nodes on no walkable ground (left out): TRAINER_SKINNING_6295
@@ -55,8 +53,8 @@ easternkingdoms.western_plaguelands: nodes on no walkable ground (left out): BOR
 easternkingdoms.western_plaguelands: piece 1, 9599 cells (666597 sq yd) round 66.5, 62.0 on map 1422, cut off from 1 of 5 nodes (reached from 3): INSTANCE_SCHOLOMANCE
 easternkingdoms.western_plaguelands: piece 2, 586 cells (40694 sq yd) round 42.8, 17.5 on map 1422, cut off from 1 of 5 nodes (reached from 4): BORDER_WESTERN_PLAGUELANDS_TO_TIRISFAL_GLADES
 easternkingdoms.western_plaguelands: piece 3, 328 cells (22777 sq yd) round 53.9, 93.5 on map 1422, cut off from 1 of 5 nodes (reached from 4): TAXI_66
-easternkingdoms.wetlands: piece 1, 2077 cells (144236 sq yd) round 60.7, 8.4 on map 1437, cut off from 13 of 14 nodes (reached from 1): TOWN_MENETHIL_HARBOR, TAXI_7, BORDER_WETLANDS_TO_LOCH_MODAN, REAGENT_1463, INSTANCE_EXCAVATION_SITE_WETLANDS, REAGENT_1457, TRAINER_FIRSTAID_3181, DOCK_MENETHIL_THERAMORE ...
-47 pieces flagged
+easternkingdoms.wetlands: piece 1, 2077 cells (144236 sq yd) round 60.7, 8.4 on map 1437, cut off from 13 of 14 nodes (reached from 1): TOWN_MENETHIL_HARBOR, TAXI_7, BORDER_WETLANDS_TO_LOCH_MODAN, REAGENT_1463, REAGENT_1457, TRAINER_FIRSTAID_3181, DOCK_MENETHIL_THERAMORE, INSTANCE_EXCAVATION_SITE_WETLANDS ...
+45 pieces flagged
 
 == Kalimdor ==
 kalimdor.ashenvale: nodes on no walkable ground (left out): BORDER_ASHENVALE_TO_THE_BARRENS
@@ -69,37 +67,37 @@ kalimdor.ashenvale: piece 6, 423 cells (29374 sq yd) round 91.8, 62.9 on map 144
 kalimdor.azshara: piece 1, 12517 cells (869236 sq yd) round 49.8, 54.1 on map 1447, cut off from 1 of 5 nodes (reached from 3): TRAINER_LEATHERWORKING_7866
 kalimdor.darkshore: piece 1, 68682 cells (4769583 sq yd) round 41.1, 48.2 on map 1439, cut off from 1 of 13 nodes (reached from 12): INSTANCE_BLACKFATHOM_DEEPS
 kalimdor.desolace: nodes on no walkable ground (left out): BORDER_DESOLACE_TO_SHENDRALAS
-kalimdor.desolace: piece 1, 60378 cells (4192916 sq yd) round 51.4, 49.8 on map 1443, cut off from 4 of 17 nodes (reached from 8): TOWN_NIJELS_POINT, TAXI_37, INN_11103, STABLE_11104
-kalimdor.desolace: piece 2, 500 cells (34722 sq yd) round 66.0, 8.9 on map 1443, cut off from 13 of 17 nodes (reached from 4): STABLE_11105, BOOK_COOKING_12033, BORDER_DESOLACE_TO_MULGORE, TRAINER_SKINNING_12030, TRAINER_FISHING_12032, BORDER_DESOLACE_TO_SHENDRALAS_2, INSTANCE_MARAUDON, BORDER_DESOLACE_TO_STONETALON_MOUNTAINS ...
-kalimdor.durotar: piece 1, 57873 cells (4018958 sq yd) round 55.9, 51.8 on map 1411, cut off from 4 of 33 nodes (reached from 24): TRAINER_ROGUE_3155, TRAINER_WARLOCK_3156, TRAINER_DEMON_12776, ENTRANCE_C1411_355_46
+kalimdor.desolace: piece 1, 15335 cells (1064930 sq yd) round 31.3, 49.4 on map 1443, cut off from 1 of 14 nodes (reached from 5): INSTANCE_MARAUDON
+kalimdor.desolace: piece 2, 1823 cells (126597 sq yd) round 74.0, 51.7 on map 1443, cut off from 1 of 14 nodes (reached from 13): BORDER_DESOLACE_TO_MULGORE
+kalimdor.desolace: piece 3, 522 cells (36249 sq yd) round 49.8, 90.5 on map 1443, cut off from 1 of 14 nodes (reached from 13): BORDER_DESOLACE_TO_FERALAS
+kalimdor.desolace: piece 4, 481 cells (33402 sq yd) round 45.1, 19.3 on map 1443, cut off from 1 of 14 nodes (reached from 13): BORDER_DESOLACE_TO_STONETALON_MOUNTAINS
+kalimdor.durotar: piece 1, 57873 cells (4018958 sq yd) round 55.9, 51.8 on map 1411, cut off from 4 of 33 nodes (reached from 24): TRAINER_ROGUE_3155, TRAINER_DEMON_12776, TRAINER_WARLOCK_3156, ENTRANCE_C1411_355_46
 kalimdor.dustwallow_marsh: piece 1, 69950 cells (4857638 sq yd) round 55.7, 43.4 on map 1445, cut off from 1 of 18 nodes (reached from 17): INSTANCE_ONYXIAS_LAIR
 kalimdor.felwood: piece 1, 28852 cells (2003611 sq yd) round 47.4, 48.0 on map 1448, cut off from 2 of 8 nodes (reached from 4): BORDER_FELWOOD_TO_MOONGLADE, BORDER_FELWOOD_TO_WINTERSPRING
 kalimdor.feralas: piece 1, 94190 cells (6540972 sq yd) round 44.2, 50.4 on map 1444, cut off from 1 of 24 nodes (reached from 19): INSTANCE_DIRE_MAUL
-kalimdor.feralas: piece 2, 1074 cells (74583 sq yd) round 62.2, 30.0 on map 1444, cut off from 23 of 24 nodes (reached from 1): STABLE_10059, TRAINER_ALCHEMY_7948, DOCK_FEATHERMOON, INN_7737, TAXI_41, REAGENT_3500, TRAINER_HERBALISM_8146, BORDER_FERALAS_TO_THOUSAND_NEEDLES ...
-kalimdor.moonglade: piece 1, 5026 cells (349027 sq yd) round 50.9, 58.7 on map 1450, cut off from 6 of 10 nodes (reached from 4): TAXI_63, TRAINER_DRUID_12042, TAXI_62, TELEPORT_MOONGLADE, TRAINER_HERBALISM_12025, STABLE_228176
+kalimdor.feralas: piece 2, 1074 cells (74583 sq yd) round 62.2, 30.0 on map 1444, cut off from 23 of 24 nodes (reached from 1): STABLE_10059, TRAINER_ALCHEMY_7948, DOCK_FEATHERMOON, INN_7737, TAXI_41, REAGENT_3500, BORDER_FERALAS_TO_THOUSAND_NEEDLES, TRAINER_HERBALISM_8146 ...
+kalimdor.moonglade: piece 1, 5026 cells (349027 sq yd) round 50.9, 58.7 on map 1450, cut off from 6 of 10 nodes (reached from 4): TAXI_63, TELEPORT_MOONGLADE, TAXI_62, TRAINER_HERBALISM_12025, TRAINER_DRUID_12042, STABLE_228176
 kalimdor.moonglade: piece 2, 503 cells (34930 sq yd) round 51.1, 40.4 on map 1450, cut off from 1 of 10 nodes (reached from 6): TAXI_49
 kalimdor.mount_hyjal: nodes on no walkable ground (left out): BORDER_MOUNT_HYJAL_TO_WINTERSPRING
 kalimdor.mount_hyjal: piece 1, 7535 cells (523263 sq yd) round 56.4, 76.3 on map 2482, cut off from 1 of 2 nodes (reached from 1): TAXI_559
 kalimdor.mount_hyjal: piece 2, 407 cells (28263 sq yd) round 15.8, 47.0 on map 2482, cut off from 1 of 2 nodes (reached from 1): TAXI_559
-kalimdor.mulgore: nodes on no walkable ground (left out): TRAINER_PALADIN_246344, BATTLEMASTER_12198, TRAINER_MAGE_5957
 kalimdor.silithus: piece 1, 571 cells (39652 sq yd) round 52.6, 24.7 on map 1451, cut off from 1 of 9 nodes (reached from 8): TAXI_73
 kalimdor.tanaris: piece 1, 11094 cells (770416 sq yd) round 41.3, 90.7 on map 1446, cut off from 12 of 14 nodes (reached from 1): TAXI_40, TRAINER_ENGINEERING_8126, INSTANCE_ZULFARRAK, AUCTION_8661, BORDER_TANARIS_TO_UNGORO_CRATER, TAXI_39, TOWN_GADGETZAN, STABLE_9985 ...
 kalimdor.tanaris: piece 2, 2023 cells (140486 sq yd) round 31.4, 49.0 on map 1446, cut off from 1 of 14 nodes (reached from 13): BORDER_TANARIS_TO_UNGORO_CRATER
-kalimdor.teldrassil: nodes on no walkable ground (left out): STABLE_10056
-kalimdor.teldrassil: piece 1, 9634 cells (669027 sq yd) round 41.9, 40.3 on map 1438, cut off from 5 of 22 nodes (reached from 17): TRAINER_ROGUE_3594, TRAINER_HUNTER_3596, TRAINER_WARRIOR_3593, TRAINER_PRIEST_3595, TRAINER_DRUID_3597
+kalimdor.teldrassil: piece 1, 9634 cells (669027 sq yd) round 41.9, 40.3 on map 1438, cut off from 5 of 22 nodes (reached from 17): TRAINER_HUNTER_3596, TRAINER_PRIEST_3595, TRAINER_WARRIOR_3593, TRAINER_ROGUE_3594, TRAINER_DRUID_3597
 kalimdor.teldrassil: piece 2, 2996 cells (208055 sq yd) round 58.7, 39.2 on map 1438, cut off from 3 of 22 nodes (reached from 9): TRAINER_SKINNING_6287, TRAINER_ENCHANTING_3606, TRAINER_LEATHERWORKING_3605
 kalimdor.teldrassil.ruttheran: piece 1, 337 cells (23402 sq yd) round 51.1, 89.4 on map 1438, cut off from 1 of 4 nodes (reached from 2): PORTAL_RUTTHERAN_DARNASSUS
 kalimdor.the_barrens: piece 1, 133092 cells (9242499 sq yd) round 51.1, 38.7 on map 1413, cut off from 2 of 32 nodes (reached from 30): INSTANCE_RAZORFEN_DOWNS, INSTANCE_RAZORFEN_KRAUL
-kalimdor.the_barrens: piece 2, 1665 cells (115624 sq yd) round 52.2, 95.9 on map 1413, cut off from 31 of 32 nodes (reached from 1): STABLE_9981, STABLE_10063, MANKRIKS_WIFE, TRAINER_TAILORING_3704, BORDER_THE_BARRENS_TO_DUSTWALLOW_MARSH, INN_6791, BORDER_THE_BARRENS_TO_ASHENVALE, TRAINER_COOKING_8306 ...
+kalimdor.the_barrens: piece 2, 1665 cells (115624 sq yd) round 52.2, 95.9 on map 1413, cut off from 31 of 32 nodes (reached from 1): STABLE_9981, STABLE_10063, MANKRIKS_WIFE, BORDER_THE_BARRENS_TO_STONETALON_MOUNTAINS, BORDER_THE_BARRENS_TO_ASHENVALE, INSTANCE_RAZORFEN_KRAUL, TRAINER_COOKING_8306, TRAINER_TAILORING_3704 ...
 kalimdor.ungoro_crater: nodes on no walkable ground (left out): BORDER_UNGORO_CRATER_TO_SILITHUS
 kalimdor.winterspring: piece 1, 51246 cells (3558749 sq yd) round 54.9, 40.1 on map 1452, cut off from 1 of 11 nodes (reached from 10): BORDER_WINTERSPRING_TO_MOUNT_HYJAL
-kalimdor.winterspring: piece 2, 359 cells (24930 sq yd) round 52.2, 89.7 on map 1452, cut off from 10 of 11 nodes (reached from 1): AUCTION_9857, BORDER_WINTERSPRING_TO_MOONGLADE, BORDER_WINTERSPRING_TO_FELWOOD, TOWN_EVERLOOK, TAXI_52, STABLE_11119, BANK_13917, REAGENT_16015 ...
-29 pieces flagged
+kalimdor.winterspring: piece 2, 359 cells (24930 sq yd) round 52.2, 89.7 on map 1452, cut off from 10 of 11 nodes (reached from 1): AUCTION_9857, TAXI_52, BORDER_WINTERSPRING_TO_MOONGLADE, BORDER_WINTERSPRING_TO_FELWOOD, TOWN_EVERLOOK, STABLE_11119, INN_11118, REAGENT_16015 ...
+31 pieces flagged
 
 == Zephras Isle ==
 zephras_isle.zephras_isle: piece 1, 9684 cells (672499 sq yd) round 44.2, 39.6 on map 2521, cut off from 1 of 45 nodes (reached from 41): TRAINER_ENGINEERING_C2521_540_389
-zephras_isle.zephras_isle: piece 2, 2319 cells (161041 sq yd) round 56.3, 37.1 on map 2521, cut off from 17 of 45 nodes (reached from 26): TRAINER_SHAMAN_C2521_434_449, TRAINER_ROGUE_C2521_432_433, TRAINER_HERBALISM_C2521_430_435, INN_C2521_430_433, TRAINER_MAGE_C2521_451_459, TRAINER_LEATHERWORKING_C2521_447_445, TRAINER_ENCHANTING_C2521_432_432, TOWN_SHENDAR_VILLAGE ...
+zephras_isle.zephras_isle: piece 2, 2319 cells (161041 sq yd) round 56.3, 37.1 on map 2521, cut off from 17 of 45 nodes (reached from 26): TRAINER_SHAMAN_C2521_434_449, TRAINER_ROGUE_C2521_432_433, TOWN_SHENDAR_VILLAGE, TRAINER_HERBALISM_C2521_430_435, INN_C2521_430_433, TRAINER_MAGE_C2521_451_459, TRAINER_LEATHERWORKING_C2521_447_445, TRAINER_ENCHANTING_C2521_432_432 ...
 zephras_isle.zephras_isle: piece 3, 645 cells (44791 sq yd) round 66.5, 67.8 on map 2521, cut off from 1 of 45 nodes (reached from 40): TRAINER_DRUID_C2521_640_751
-zephras_isle.zephras_isle: piece 4, 605 cells (42013 sq yd) round 51.4, 65.9 on map 2521, cut off from 11 of 45 nodes (reached from 31): BANK_C2521_577_771, TRAINER_HUNTER_C2521_596_726, TRAINER_ENCHANTING_C2521_592_764, TRAINER_HERBALISM_C2521_579_755, TRAINER_WARRIOR_C2521_599_728, TRAINER_ROGUE_C2521_599_725, TRAINER_SKINNING_C2521_596_760, TRAINER_PET_C2521_596_725 ...
+zephras_isle.zephras_isle: piece 4, 605 cells (42013 sq yd) round 51.4, 65.9 on map 2521, cut off from 11 of 45 nodes (reached from 31): BANK_C2521_577_771, TRAINER_ROGUE_C2521_599_725, TRAINER_HUNTER_C2521_596_726, TRAINER_ENCHANTING_C2521_592_764, TRAINER_SKINNING_C2521_596_760, TRAINER_HERBALISM_C2521_579_755, TRAINER_WARRIOR_C2521_599_728, TRAINER_PET_C2521_596_725 ...
 4 pieces flagged
 

@@ -155,6 +155,10 @@ for _, edge in ipairs({
     -- Sorrows) are a part of their own, cut off from the valley by a ridge (Containers.lua): the way between is the
     -- road by Twilight's Shroud, one spot on each side of it. Reverse is generated automatically.
     { from = "PASS_TWILIGHTS_SHROUD_WEST", to = "PASS_TWILIGHTS_SHROUD", method = "walk", cost = 0 },
+    -- The same for Coldridge Valley (its tunnel, priced by its length), Dalaran (its gate) and Nijel's Point (its ramp).
+    { from = "PASS_COLDRIDGE_PASS_VALLEY", to = "PASS_COLDRIDGE_PASS", method = "walk" },
+    { from = "PASS_DALARAN_GATE_INSIDE", to = "PASS_DALARAN_GATE", method = "walk", cost = 0 },
+    { from = "PASS_NIJELS_POINT_INSIDE", to = "PASS_NIJELS_POINT", method = "walk", cost = 0 },
 
     -- Undercity's elevators, between the ruins and the city below (Nodes_EasternKingdoms.lua): about 4 s
     -- moving and 5 s waiting at each end, so 2T + D = 13 s on average. Reverse is generated automatically.

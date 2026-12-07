@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 GRIDS = json.load(open(ROOT / "tools" / "grids.json"))
 FIT = json.load(open(ROOT / "tools" / "worldmap_fit.json"))
 EK_CANVAS_X = 32768          # Wowhead's Eastern Kingdoms starts here on its canvas
+CITY_MAPS = (1453, 1455, 1458, 1454, 1456, 1457)   # Stormwind, Ironforge, Undercity, Orgrimmar, Thunder Bluff, Darnassus
 
 
 def convert(px, py):
@@ -26,6 +27,12 @@ def convert(px, py):
     n = g["n"]
     col, row = min(max(int(cx * n), 0), n - 1), min(max(int(cy * n), 0), n - 1)
     map_id = g["rows"][row][col]
+    # The grid holds zones only: a point inside a capital's own map is on that map (its walls and gates are
+    # TravelGraph's), not its zone's. Stormwind's stable master was landing on Elwynn's map, outside the city.
+    for city in CITY_MAPS:
+        rect = g["maps"].get(str(city), {}).get("rect")
+        if rect and rect[0] <= cx <= rect[1] and rect[2] <= cy <= rect[3]:
+            map_id = city
     info = g["maps"].get(str(map_id))
     if not info or not info.get("rect") or str(map_id) == cont:
         return cont, None, cx, cy, None, None

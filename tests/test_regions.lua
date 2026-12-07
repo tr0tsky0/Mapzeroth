@@ -100,3 +100,38 @@ local shore = { id = "YOU_1438_1120_1860", mapID = TELDRASSIL, x = 0.560, y = 0.
 local dolanaar = { id = "QUEST_1438_1112_1196", mapID = TELDRASSIL, x = 0.556, y = 0.598 }
 plan, via = route(shore, dolanaar)
 check(plan and via:find("PORTAL_RUTTHERAN_DARNASSUS", 1, true), "up by the portal: " .. via)
+
+-- Coldridge Valley, Dalaran and Nijel's Point, found by tools/roads/audit_detours.py and checked on the map
+-- (2026-12-07): each is a region whose nodes walk out only by its one way.
+local DUN_MOROGH, ALTERAC, DESOLACE = 1426, 1416, 1443
+local cold = World:GetContainer("easternkingdoms.dun_morogh.coldridge")
+local dal = World:GetContainer("easternkingdoms.alterac_mountains.dalaran")
+local nijel = World:GetContainer("kalimdor.desolace.nijels_point")
+check(cold and dal and nijel, "the three parts exist")
+for _, id in ipairs({ "TRAINER_WARRIOR_912", "TRAINER_MAGE_944", "PASS_COLDRIDGE_PASS_VALLEY" }) do
+    check(World:GetNodeContainer(id) == cold, id .. " is in Coldridge Valley")
+end
+check(World:GetNodeContainer("PASS_COLDRIDGE_PASS") ~= cold, "the tunnel's far end is in Dun Morogh's main valley")
+for _, id in ipairs({ "CITY_DALARAN", "DOCK_DALARAN", "PORTAL_DALARAN_STORMWIND", "INN_C1416_183_666",
+                      "TRAINER_MAGE_C1416_177_695", "STABLE_C1416_198_702", "INSTANCE_CITY_OF_DALARAN", "PASS_DALARAN_GATE_INSIDE" }) do
+    check(World:GetNodeContainer(id) == dal, id .. " is inside Dalaran's walls")
+end
+for _, id in ipairs({ "PASS_DALARAN_GATE", "BORDER_ALTERAC_MOUNTAINS_TO_HILLSBRAD_FOOTHILLS" }) do
+    check(World:GetNodeContainer(id) ~= dal, id .. " is outside Dalaran's walls")
+end
+for _, id in ipairs({ "TAXI_37", "INN_11103", "STABLE_11104", "TOWN_NIJELS_POINT", "PASS_NIJELS_POINT_INSIDE" }) do
+    check(World:GetNodeContainer(id) == nijel, id .. " is in Nijel's Point")
+end
+check(World:GetNodeContainer("PASS_NIJELS_POINT") ~= nijel, "the foot of the ramp is in Desolace")
+
+local function through(from, to, pass, what)
+    local p, v = route(from, to)
+    check(p and p.raw[#p.raw].to == to.id, what .. ": a route: " .. v)
+    check(p and v:find(pass, 1, true), what .. ": by " .. pass .. ": " .. v)
+end
+through({ id = "YOU_1426_570_1340", mapID = DUN_MOROGH, x = 0.285, y = 0.670 },
+    { id = "QUEST_1426_940_960", mapID = DUN_MOROGH, x = 0.470, y = 0.480 }, "PASS_COLDRIDGE_PASS", "Anvilmar to Kharanos")
+through({ id = "YOU_1416_300_1400", mapID = ALTERAC, x = 0.150, y = 0.700 },
+    { id = "QUEST_1416_800_1400", mapID = ALTERAC, x = 0.400, y = 0.700 }, "PASS_DALARAN_GATE", "Dalaran out to the hills")
+through({ id = "YOU_1443_1100_1100", mapID = DESOLACE, x = 0.550, y = 0.550 },
+    { id = "QUEST_1443_1320_140", mapID = DESOLACE, x = 0.660, y = 0.070 }, "PASS_NIJELS_POINT", "Desolace up to Nijel's Point")
