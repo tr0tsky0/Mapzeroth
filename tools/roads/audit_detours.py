@@ -5,7 +5,7 @@
     python tools/roads/audit_detours.py --ignore-regions    # the drawn regions (Containers.lua) left out: a check
                                                             # that the audit finds the cut-offs already drawn
     python tools/roads/audit_detours.py --only 0            # one continent (instance id)
-    python tools/roads/audit_detours.py --images            # also a picture per flagged zone (audit_cache/, gitignored)
+    python tools/roads/audit_detours.py --images            # also each flagged zone's map art with the pieces marked (audit_cache/, gitignored)
 
 Why: the planner walks straight between any two places in one container (a zone, or a cut-off part of one with a
 region drawn in Containers.lua). Where the terrain makes the real way much longer than the straight line, that is a
@@ -267,6 +267,7 @@ def audit_container(job):
         per_node.append((nid, off))
     lab, sizes = pieces(cut > 0)
     out = []
+    marks = np.zeros(ground.shape, np.int16)          # reported pieces, numbered as listed
     for p in np.nonzero(sizes >= MIN_PIECE)[0]:
         if p == 0:
             continue
@@ -282,8 +283,70 @@ def audit_container(job):
         rr, cc = np.nonzero(cells)
         out.append(dict(size=n, reach=len(reach), r=float(rr.mean()), c=float(cc.mean()),
                         r_lo=int(rr.min()), r_hi=int(rr.max()), c_lo=int(cc.min()), c_hi=int(cc.max()),
-                        nodes=from_nodes, unreached=int(sum(1 for nid, off in per_node if off is not None))))
-    return name, out, [nid for nid, off in per_node if off is None], cut
+                        nodes=from_nodes, unreached=int(sum(1 for nid, off in per_node if off is not None)),
+                        label=int(p)))
+    out.sort(key=lambda d: -d["size"])
+    for i, d in enumerate(out):
+        marks[lab == d["label"]] = i + 1
+    return name, out, [nid for nid, off in per_node if off is None], marks
+
+
+def map_art(mapID):
+    """The map's own world map art (UiMapXMapArt -> UiMapArtTile), 1002 x 668 for its 0-1."""
+    import io as _io
+    from PIL import Image
+    c = Casc()
+    art = [r["vals"][1] for r in wdc5.read(c.read_fdid(1957217)) if r["parent"] == mapID]
+    if not art:
+        return None
+    tiles = [r["vals"] for r in wdc5.read(c.read_fdid(1957210)) if r["parent"] == art[0] and r["vals"][2] == 0]
+    rows, cols = max(t[0] for t in tiles) + 1, max(t[1] for t in tiles) + 1
+    tw, th = Image.open(_io.BytesIO(c.read_fdid(tiles[0][3]))).size
+    mosaic = Image.new("RGB", (cols * tw, rows * th))
+    for row, col, _, fid in tiles:
+        mosaic.paste(Image.open(_io.BytesIO(c.read_fdid(fid))).convert("RGB"), (col * tw, row * th))
+    return mosaic.crop((0, 0, 1002, 668))
+
+
+def picture(path, mapID, bounds, job, marks, found, steep, rabs, cabs, R0, C0):
+    """The zone's map with what the audit saw on it: steep ground darkened, reported pieces in red and numbered as
+    in the report, the container's nodes as blue dots."""
+    from PIL import Image, ImageDraw
+    art = map_art(mapID)
+    if art is None:
+        return
+    W, H = art.size
+    minX, minY, maxX, maxY, _ = bounds[mapID]
+    py, px = np.mgrid[0:H, 0:W]
+    X = maxX - (py + 0.5) / H * (maxX - minX)
+    Y = maxY - (px + 0.5) / W * (maxY - minY)
+    r = np.floor((ORIGIN - X) / CELL).astype(int) - (rabs - R0)
+    c = np.floor((ORIGIN - Y) / CELL).astype(int) - (cabs - C0)
+    a = np.asarray(art).astype(np.float32)
+    ok = (r >= 0) & (r < steep.shape[0]) & (c >= 0) & (c < steep.shape[1])
+    st = np.zeros((H, W), bool)
+    st[ok] = steep[r[ok], c[ok]]
+    a[st] *= 0.55
+    rs, cs = r - R0, c - C0
+    ok2 = (rs >= 0) & (rs < marks.shape[0]) & (cs >= 0) & (cs < marks.shape[1])
+    mk = np.zeros((H, W), np.int16)
+    mk[ok2] = marks[rs[ok2], cs[ok2]]
+    a[mk > 0] = a[mk > 0] * 0.4 + np.array([255, 40, 40]) * 0.6
+    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(img)
+    _, _, _, sources = job
+    for _, (sr, sc) in sources:
+        Xn = ORIGIN - (sr + rabs + 0.5) * CELL
+        Yn = ORIGIN - (sc + cabs + 0.5) * CELL
+        u, v = (maxY - Yn) / (maxY - minY) * W, (maxX - Xn) / (maxX - minX) * H
+        d.ellipse((u - 4, v - 4, u + 4, v + 4), fill=(40, 90, 255), outline=(255, 255, 255))
+    for i in range(len(found)):
+        ys, xs = np.nonzero(mk == i + 1)
+        if len(xs):
+            x, y = float(xs.mean()), float(ys.mean())
+            d.rectangle((x - 9, y - 9, x + 11, y + 11), fill=(0, 0, 0))
+            d.text((x - 4, y - 6), str(i + 1), fill=(255, 255, 0))
+    img.save(os.path.join(CACHE, "detours_%s.png" % path.replace(".", "_")))
 
 
 def in_poly(pts, x, y):
@@ -378,30 +441,22 @@ def main():
             results = pool.map(audit_container, jobs, chunksize=1)
         lines.append("== %s ==" % cname)
         flagged = 0
-        for path, found, unsnapped, cut in sorted(results, key=lambda t: t[0]):
+        for path, found, unsnapped, marks in sorted(results, key=lambda t: t[0]):
             R0, C0, mapID, z = meta[path]
             if unsnapped:
                 lines.append("%s: nodes on no walkable ground (left out): %s" % (path, ", ".join(unsnapped)))
-            for p in sorted(found, key=lambda p: -p["size"]):
+            for i, p in enumerate(found):
                 flagged += 1
                 X = ORIGIN - (p["r"] + R0 + r0 + 0.5) * CELL
                 Y = ORIGIN - (p["c"] + C0 + c0 + 0.5) * CELL
                 u, v = map_xy(bounds, mapID, X, Y)
-                lines.append("%s: piece of %d cells (%d sq yd) round %.1f, %.1f on map %d, cut off from %d of %d nodes (reached from %d): %s"
-                             % (path, p["size"], p["size"] * CELL * CELL, 100 * u, 100 * v, mapID,
+                lines.append("%s: piece %d, %d cells (%d sq yd) round %.1f, %.1f on map %d, cut off from %d of %d nodes (reached from %d): %s"
+                             % (path, i + 1, p["size"], p["size"] * CELL * CELL, 100 * u, 100 * v, mapID,
                                 len(p["nodes"]), p["unreached"], p["reach"], ", ".join(p["nodes"][:8])
                                 + (" ..." if len(p["nodes"]) > 8 else "")))
             if "--images" in sys.argv and found:
-                from PIL import Image
                 job = next(j for j in jobs if j[0] == path)
-                _, sub, free, sources = job
-                img = np.zeros(sub.shape + (3,), np.uint8)
-                img[sub] = (225, 220, 200)
-                img[sub & ~free] = (120, 80, 60)
-                img[cut > 0] = (230, 60, 60)
-                for _, (r, c) in sources:
-                    img[max(r - 2, 0):r + 3, max(c - 2, 0):c + 3] = (40, 40, 220)
-                Image.fromarray(img).save(os.path.join(CACHE, "detours_%s.png" % path.replace(".", "_")))
+                picture(path, mapID, bounds, job, marks, found, steep, R0 + r0, C0 + c0, R0, C0)
         lines.append("%d pieces flagged" % flagged)
         lines.append("")
     with open(REPORT, "w", encoding="utf-8", newline="\n") as f:
