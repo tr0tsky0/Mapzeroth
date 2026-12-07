@@ -876,7 +876,7 @@ do
     for _, edge in ipairs(hearthGraph.adjacency.INN_295 or {}) do if edge.method == "fly" then flies = flies + 1 end end
     check(flies > 0, "the inn the hearthstone lands at flies on to anywhere in range: " .. flies)
 
-    -- The shipped geometry round-trips with inns in it. /mzr dumpgeometry (MapzerothDataTools' Dev.lua, packed the
+    -- The shipped geometry round-trips with inns in it. tools/dump_geometry.py (packed the
     -- same way here) keeps each pair once, whichever way its edge runs; the loader mirrors it, except out of an inn.
     do
         local fresh = addon.TravelGraph:BuildFreshGeometry()
@@ -1076,7 +1076,7 @@ do
     check(r and r.steps[1].method == "teleport", "a mage who knows it teleports to Midnight's Silvermoon")
 end
 
--- The shipped Geometry.lua (dumped in retail with /mzr dumpgeometry): while its node count matches, it is the one in
+-- The shipped Geometry.lua (written by tools/dump_geometry.py --modern): while its node count matches, it is the one in
 -- use, and its fly edges must never join two sides of a phase group. A stale one is ignored by the engine (it computes
 -- the geometry live), so that is a notice to re-dump, not a failure.
 do
@@ -1086,7 +1086,7 @@ do
     local SHIPPED = addon.TravelGraph:ShippedGeometry()
     addon.Geometry, addon.GeometryMeta, addon.GeometryPacked = nil, nil, nil
     if not SHIPPED then
-        print("NOTICE: Data/Modern/Geometry.lua is stale (its node count or an id doesn't match what loaded): re-run /mzr dumpgeometry in retail")
+        print("NOTICE: Data/Modern/Geometry.lua is stale (its node count or an id doesn't match what loaded): re-run python tools/dump_geometry.py --modern")
     else
         local function phaseOf(id) return World:GetPhase(World:GetNodeContainer(id)) end
         local across, reach = 0, 0

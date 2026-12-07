@@ -1,18 +1,21 @@
-"""Writes Data/Forever/Geometry.lua without a trip into the game: the same as /mzr dumpgeometry on a Forever client.
+"""Writes a game's Geometry.lua (the shipped walk/gate/fly geometry, TravelGraph.lua) headless, with no trip into the
+game. Run it after any change to nodes or containers, and for Forever after anything that changes walking: roads
+(gen_roads.py), steep ground (gen_steep.py) or RoadNet.lua.
 
-    python tools/dump_geometry.py           # about 2 minutes; reads D:\\World of Warcraft (product wowf)
+    python tools/dump_geometry.py            # Forever: Data/Forever/Geometry.lua, about 2 minutes; reads
+                                             # D:\\World of Warcraft (product wowf) for the map table
+    python tools/dump_geometry.py --modern   # Retail: Data/Modern/Geometry.lua, from tools/modern_source (no client)
 
-Run it after anything that changes walking: roads (gen_roads.py), steep ground (gen_steep.py), RoadNet.lua, or
-nodes and containers.
+How: the addon is loaded headless (tests/harness.py) and TravelGraph:BuildFreshGeometry prices every walk (along the
+roads, where the game has them), as the old in-game dump did. The one thing the client used to give it is where each
+map lies in the world (C_Map.GetWorldPosFromMapPos); here that comes from the client's own UiMapAssignment table:
+Forever's read from the local game files, Retail's from the wago.tools export in tools/modern_source (the same one the
+--modern tests measure with). Checked against in-game dumps: Forever (2026-11-18) every walk the same, bar a few
+near-ties a fraction of a yard apart that tip a road choice by up to 2%; Retail (2026-12-07) see the commit that added
+--modern.
 
-How: the addon is loaded headless (tests/harness.py) and TravelGraph:BuildFreshGeometry prices every walk along the
-roads, as the dump does in game. The one thing the client gives the dump is where each map lies in the world
-(C_Map.GetWorldPosFromMapPos); here that comes from the client's own UiMapAssignment table, read from the local game
-files, so the positions are the client's. Checked against an in-game dump (2026-11-18): every walk the same, bar a
-few near-ties a fraction of a yard apart that tip a road choice by up to 2%.
-
-The output is written the way MapzerothDataTools' writeGeometry writes it (Dev.lua): ids sorted, each pair once,
-one decimal, and each map's median road / straight-line ratio (5 walks or more) as its mapFactor.
+Output: ids sorted, each pair once, one decimal, and each map's median road / straight-line ratio (5 walks or more)
+as its mapFactor (Forever only: Retail has no roads).
 """
 import os
 import struct
@@ -27,12 +30,15 @@ import harness                  # noqa: E402
 import wdc5                     # noqa: E402
 from casc import Casc           # noqa: E402
 
-OUT = os.path.join(REPO, "Data", "Forever", "Geometry.lua")
+GAMES = {
+    False: ("Forever", os.path.join(REPO, "Data", "Forever", "Geometry.lua")),
+    True: ("Modern", os.path.join(REPO, "Data", "Modern", "Geometry.lua")),
+}
 UI_MAP_ASSIGNMENT = 1957219     # DBFilesClient/UiMapAssignment.db2
 
 
 def map_bounds():
-    """uiMapID -> (minX, minY, maxX, maxY, instance): the first assignment of each map, as the client places it."""
+    """uiMapID -> (minX, minY, maxX, maxY, instance): the first assignment of each map, as the Forever client places it."""
     out = {}
     for r in wdc5.read(Casc().read_fdid(UI_MAP_ASSIGNMENT)):
         if r["parent"] not in out:
@@ -41,13 +47,40 @@ def map_bounds():
     return out
 
 
+def modern_map_bounds():
+    """uiMapID -> [(uiMinX, uiMinY, uiMaxX, uiMaxY, minX, minY, maxX, maxY, instance), ...] for Retail, from
+    tools/modern_source's UiMapAssignment export: every assignment of each map, smallest part of the map first. The
+    client places a spot by the assignment covering it, not always the whole-map one: Blackrock Mountain on the
+    Eastern Kingdoms map (13) is an inset with its own world box, and only that one gave the in-game dump's numbers."""
+    import csv
+    out = {}
+    with harness.UIMAP_ASSIGNMENT.open(encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            ui = tuple(float(row[k]) for k in ("UiMin_0", "UiMin_1", "UiMax_0", "UiMax_1"))
+            region = tuple(float(row[k]) for k in ("Region_0", "Region_1", "Region_3", "Region_4"))
+            out.setdefault(int(row["UiMapID"]), []).append((int(row["OrderIndex"]),) + ui + region + (int(row["MapID"]),))
+    for rows in out.values():
+        rows.sort(key=lambda r: ((r[3] - r[1]) * (r[4] - r[2]), r[0]))
+    return {m: [r[1:] for r in rows] for m, rows in out.items()}
+
+
+def whole_map(bounds):
+    """map_bounds' one box per map, as a single assignment covering the whole map (modern_map_bounds' shape)."""
+    return {m: [(0, 0, 1, 1) + b] for m, b in bounds.items()}
+
+
 LUA = r"""
 local bounds = ...
 C_Map = C_Map or {}
+-- The first (smallest) assignment of the map covering the spot places it: map x runs across world Y, map y across X.
 C_Map.GetWorldPosFromMapPos = function(mapID, v)
-    local b = bounds[mapID]
-    if not b then return nil end
-    return b[5], CreateVector2D(b[3] - v.y * (b[3] - b[1]), b[4] - v.x * (b[4] - b[2]))
+    for _, b in ipairs(bounds[mapID] or {}) do
+        if v.x >= b[1] and v.x <= b[3] and v.y >= b[2] and v.y <= b[4] then
+            local u, w = (v.x - b[1]) / (b[3] - b[1]), (v.y - b[2]) / (b[4] - b[2])
+            return b[9], CreateVector2D(b[7] - w * (b[7] - b[5]), b[8] - u * (b[8] - b[6]))
+        end
+    end
+    return nil
 end
 C_Map.GetMapInfo = C_Map.GetMapInfo or function() return nil end
 C_TaxiMap = C_TaxiMap or { GetTaxiNodesForMap = function() return {} end }
@@ -81,7 +114,7 @@ def median(values):
     return values[(n - 1) // 2] if n % 2 == 1 else (values[n // 2 - 1] + values[n // 2]) / 2
 
 
-def write(node_count, edges, ratios):
+def write(game, out, node_count, edges, ratios):
     ids = sorted({e[0] for e in edges} | {e[1] for e in edges})
     index = {i: n + 1 for n, i in enumerate(ids)}
     by_low = {"walk": {}, "gate": {}, "fly": {}}
@@ -93,7 +126,7 @@ def write(node_count, edges, ratios):
             seen.add((kind, lo, hi))
             by_low[kind].setdefault(lo, []).append((hi, dtf))
     lines = [
-        "-- Geometry.lua (Forever) -- GENERATED by /mzr dumpgeometry, do not hand-edit.",
+        "-- Geometry.lua (%s) -- GENERATED by tools/dump_geometry.py, do not hand-edit." % game,
         "-- Static travel geometry (walk/gate/fly edges), packed: see TravelGraph.lua's own comment for the",
         "-- format and why this is shipped instead of computed live. Regenerate before every version",
         "-- pushed to CurseForge that touches node or container data -- a stale dump is caught (the",
@@ -127,7 +160,7 @@ def write(node_count, edges, ratios):
             lines.append("        " + ", ".join("[%d] = %.2f" % (m, factors[m]) for m in maps[i:i + 6]) + ",")
         lines.append("    },")
     lines.append("}")
-    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
     return len(ids), pairs, len(factors)
 
@@ -159,18 +192,23 @@ def node_points():
 
 
 def main():
+    modern = sys.argv[1:] == ["--modern"]
+    if sys.argv[1:] and not modern:
+        raise SystemExit("usage: python tools/dump_geometry.py [--modern]")
+    game, out = GAMES[modern]
     t0 = time.time()
-    lua = harness.new_runtime()
-    bounds = lua.table_from({m: lua.table_from(list(b)) for m, b in map_bounds().items()})
+    lua = harness.new_runtime(modern=modern)
+    bounds = lua.table_from({m: lua.table_from([lua.table_from(list(r)) for r in rows])
+                             for m, rows in (modern_map_bounds() if modern else whole_map(map_bounds())).items()})
     node_count, flat, flat_ratios = lua.execute(LUA, bounds)
     flat, flat_ratios = list(flat.values()), list(flat_ratios.values())
     edges = [tuple(flat[k:k + 4]) for k in range(0, len(flat), 4)]
     ratios = {}
     for k in range(0, len(flat_ratios), 2):
         ratios.setdefault(int(flat_ratios[k]), []).append(flat_ratios[k + 1])
-    nodes, pairs, maps = write(node_count, edges, ratios)
+    nodes, pairs, maps = write(game, out, node_count, edges, ratios)
     print("wrote %s: %d nodes, %d node pairs, %d map factors (%.0fs)"
-          % (os.path.relpath(OUT, REPO), nodes, pairs, maps, time.time() - t0))
+          % (os.path.relpath(out, REPO), nodes, pairs, maps, time.time() - t0))
 
 
 if __name__ == "__main__":

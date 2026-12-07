@@ -293,12 +293,6 @@ check(roadDtf ~= plain, "not the straight line times a factor")
 local noted = false
 for _, r in ipairs(ratios[a.mapID] or {}) do if near(r, 1.2, 0.01) then noted = true end end
 check(noted, "its ratio is noted for the map")
--- Run as a coroutine, it yields along the way and still finishes.
-local yields = 0
-local co = coroutine.create(function() return TravelGraph:BuildFreshGeometry({ roads = true, yieldEvery = 5 }) end)
-local ok, result = coroutine.resume(co)
-while coroutine.status(co) ~= "dead" do yields = yields + 1; ok, result = coroutine.resume(co) end
-check(ok and type(result) == "table" and yields > 0, "the dump runs across frames: " .. yields .. " yields")
 
 -- Map factors: measured first, then the roads', then the default.
 addon.GeometryPacked = { mapFactors = { [a.mapID] = 1.33, [1453] = 1.2 } }

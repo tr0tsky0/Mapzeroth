@@ -2,7 +2,7 @@
 -- Modern's nodes for this part of the world, in containers by uiMapID (`<group>.map<id>`, `.interior` for
 -- indoor ones, `_art<N>` for a Zidormi phase side). Flight masters are TAXI_<TaxiNodes id> and instances
 -- INSTANCE_<NAME> with their journal id: the client names those. `area = <AreaTable id>` names a node by area.
--- Adding, moving or removing a node changes Geometry.lua: run /mzr dumpgeometry in Retail afterwards.
+-- Adding, moving or removing a node changes Geometry.lua: run python tools/dump_geometry.py --modern afterwards.
 
 local addonName, addon = ...
 

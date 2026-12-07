@@ -5,7 +5,7 @@ local addonName, addon = ...
 -- addon.RoadData (Data/Forever/Roads.lua, generated from the game's own terrain by tools/roads/gen_roads.py) holds
 -- each continent's road centre-lines in world yards. They are a layer beside the travel graph, never part of it:
 -- the pathfinder still walks node to node, and only two things ask for a road:
---   * /mzr dumpgeometry prices each walk between two nodes by its road (TravelGraph's buildStaticGeometry), so the
+--   * tools/dump_geometry.py prices each walk between two nodes by its road (TravelGraph's buildStaticGeometry), so the
 --     shipped Geometry.lua carries real walking distances, at no cost to routing;
 --   * the map draws a walk step along the road (MapRoute).
 --
@@ -19,7 +19,7 @@ local addonName, addon = ...
 -- The player picks OFFROAD on the settings page ("roadPreference", LEVELS below, from across country to roads);
 -- the middle one, 1.8, follows Westfall's road from the Elwynn bridge through Sentinel Hill to Duskwood, 1.57 times
 -- the straight line, where 1.4 walked straight down the river. Walk times shipped in Geometry.lua are always
--- worked out at the middle one, whatever the person running /mzr dumpgeometry has picked.
+-- worked out at the middle one (DefaultOffroad), whatever a player has picked.
 --
 -- Each continent's graph is built the first time it is asked for: vertices joined where polylines share an end, and
 -- a grid of segments for finding road near a point.
