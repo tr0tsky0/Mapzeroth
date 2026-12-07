@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.8.0 (Forever) and 2.5.0 (Retail)
 
 ### Added
-- **Quick search on a key.** Bind a key under Key Bindings > AddOns > Mapzeroth, or type `/mz find`. A small box comes up: type part of a place's name (`reagent iron` finds the Ironforge Reagent Vendor), pick one with the arrow keys, Tab or the mouse, and press Enter or Route. The trip starts straight away. Escape or the key again closes it.
+- **Quick search on a key.** Bind a key under Key Bindings > AddOns > Mapzeroth, or type `/mz find`. A small box comes up: type part of a place's name (`reagent iron` finds the Ironforge Reagent Vendor), pick one with the arrow keys, Tab or the mouse, and press Enter or Route. The trip starts straight away. Escape or the key again closes it. Places in your own zone come first among equal matches.
+
+### Changed
+- **Searches leave out the other faction's NPCs.** An inn, trainer or vendor that only serves the other faction no longer comes up when you search, in the quick search or the Mapzeroth window. The window's lists still show them.
 
 ### Fixed
+- **Forever: profession trainers at the top of your rank.** Once your skill reaches your rank's cap (75, 150 or 225), the profession's trainer pick goes to a trainer who can teach the next rank. A Journeyman enchanter at 150 is sent to Kitta Firewind at the Tower of Azora instead of to Stormwind's enchanters, who can't take them further.
 - **Quests whose spot is over the zone line.** A quest the game files under one zone but places in the next (A King's Tribute, an Alterac Mountains quest out in Hillsbrad Fields) is now routed to in the zone it is really in, instead of by way of the zone border and back.
 - **Walks from northern Hillsbrad.** Standing in Hillsbrad near the Alterac border no longer counts as being in Alterac Mountains, so routes to Southshore and the rest of Hillsbrad no longer go up to the border and back.
 
