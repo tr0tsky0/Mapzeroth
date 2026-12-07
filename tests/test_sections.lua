@@ -276,6 +276,21 @@ check(alchemist["Alchemy Trainer"], "a known profession gets its trainer")
 check(not alchemist["Mining Trainer"], "an unknown one doesn't")
 check(not mage["Alchemy Trainer"], "and a character with no professions has none")
 
+-- At the cap of their rank, the pick goes only to trainers of the next rank: a Journeyman enchanter at 150/150 is
+-- sent to Kitta Firewind (Expert) in Elwynn, not to Stormwind's enchanters, who teach up to Journeyman (reported).
+do
+    local function enchantingPick(skill)
+        local p = picks((sectionsFor({ class = "MAGE", faction = "Alliance", spells = { 7411, 7412 }, skills = { ENCHANTING = skill } })))
+        local ids = {}
+        for _, id in ipairs(p["Enchanting Trainer"] and p["Enchanting Trainer"].nodeIDs or {}) do ids[id] = true end
+        return ids
+    end
+    local atCap = enchantingPick(150)
+    check(atCap.TRAINER_ENCHANTING_11072 and not atCap.TRAINER_ENCHANTING_1317, "at 150/150 the Enchanting Trainer pick is Kitta, not Stormwind")
+    local below = enchantingPick(140)
+    check(below.TRAINER_ENCHANTING_11072 and below.TRAINER_ENCHANTING_1317, "at 140 both still count")
+end
+
 -- Pet trainers for hunters, demon trainers for warlocks.
 check(picks((sectionsFor({ class = "HUNTER", faction = "Alliance" })))["Pet Trainer"], "a hunter has a pet trainer")
 check(picks((sectionsFor({ class = "WARLOCK", faction = "Alliance" })))["Demon Trainer"], "a warlock has a demon trainer")

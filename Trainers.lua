@@ -10,7 +10,9 @@ local addonName, addon = ...
 --     highest) and talks to you, that is its top rank isn't too far above yours
 --     (addon.PROFESSION_TRAINER_REACH): an Artisan trainer won't talk to an Apprentice (gathering
 --     professions' trainers talk to anyone: addon.GatheringProfessions). So it drops
---     out once you have outgrown it, and doesn't show until you are close enough;
+--     out once you have outgrown it, and doesn't show until you are close enough. A titled trainer (`tier`)
+--     counts while your skill is in its recipes' range, but once you are at your rank's cap only one that
+--     teaches the next rank does;
 --   * riding instructor: teaches a riding rank you don't know and are old enough for (RidingSkills' `level`);
 --   * pet trainer: hunters; demon trainer: warlocks.
 -- It works from the spell ids each NPC teaches and from what the player knows.
@@ -100,6 +102,19 @@ local function talksTo(npc, gate)
     return true
 end
 
+-- Is the player's skill at the cap of their rank (75 for Apprentice, 150 Journeyman, 225 Expert)? Then only the next
+-- rank lets them go on, and a trainer that can't teach it has nothing worth the trip.
+local function atRankCap(gate)
+    return gate.known > 0 and gate.skill >= 75 * gate.known
+end
+
+-- Can this titled trainer teach the player's next rank, and will it talk to them? A title's tier is the highest rank
+-- it teaches (a Journeyman Enchanter teaches Apprentice, rank 1; an Artisan Enchanter Expert, rank 3). The title
+-- is read in game; two Wowhead teach lists (Lawrence Schneider, 11042) claim more, so the tier decides here.
+local function teachesNextRank(npc, gate)
+    return npc.tier > gate.known and npc.tier - gate.known <= addon.PROFESSION_TRAINER_REACH
+end
+
 -- Does this NPC train the player's faction? An NPC with no faction on record trains anyone.
 local function serves(npc, ctx)
     return not npc.faction or not ctx.faction or npc.faction == ctx.faction
@@ -138,8 +153,13 @@ function Trainers:RelevantNPCs(node, ctx)
         if not npc.specialty then
             if gate and gate.skill and npc.tier then
                 -- A titled trainer teaches recipes over its tier's skill range: worth a visit while the skill is in it.
+                -- At the cap of their rank, only one that teaches the next rank (and will talk to them): a Journeyman
+                -- enchanter at 150/150 goes to the Expert trainer, not to Stormwind's, who teach up to Journeyman.
                 local range = addon.PROFESSION_TIER_SKILL[npc.tier]
-                if range and gate.skill >= range[1] and gate.skill <= range[2] then result[#result + 1] = npc end
+                if range and gate.skill >= range[1] and gate.skill <= range[2]
+                    and (not atRankCap(gate) or teachesNextRank(npc, gate)) then
+                    result[#result + 1] = npc
+                end
             elseif npc.teaches and #npc.teaches > 0 then
                 if teachesUnknown(npc, ctx, wanted) and talksTo(npc, gate) then result[#result + 1] = npc end
             else

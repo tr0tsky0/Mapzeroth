@@ -67,6 +67,34 @@ local at130 = tailorsAt(130)
 check(at130[5567] and at130[1346] and not at130[1300], "at 130 the Expert and Artisan overlap")
 check(not tailorsAt(160)[5567] and tailorsAt(160)[1346], "at 160 only the Artisan")
 
+-- At the cap of their rank only the next rank lets a player go on, so a trainer that can't teach it isn't worth the
+-- trip even while its recipes' range covers their skill. Reported: a Journeyman enchanter at 150/150 was sent to
+-- Stormwind's enchanters (Lucan Cordell, Expert Enchanter, and Betty Quin, Journeyman: up to Journeyman), who can't
+-- teach Expert; Kitta Firewind (Artisan Enchanter) at the Tower of Azora in Elwynn does.
+local swEnchant = find(function(n) return n.trainer == "ENCHANTING" and n.city == "stormwind" end)
+local kitta, kittaNPC = findNPC(11072)
+check(kitta and kitta.mapID == 1429 and kittaNPC.tier == 3, "Kitta Firewind is the Artisan-titled enchanter in Elwynn")
+local journeymanEnchanter = { 7411, 7412 }
+local function enchanter(skill) return { class = "MAGE", faction = "Alliance", spells = journeymanEnchanter, skills = { ENCHANTING = skill } } end
+check(not relevant(swEnchant, enchanter(150)), "a Journeyman enchanter at 150/150 isn't sent to Stormwind's enchanters")
+check(relevant(kitta, enchanter(150)), "Kitta, who teaches Expert, is")
+check(relevant(swEnchant, enchanter(149)), "below the cap Stormwind's Expert Enchanter still has recipes worth a visit")
+check(relevant(kitta, enchanter(149)), "and so does Kitta")
+check(not relevant(swEnchant, { class = "MAGE", faction = "Alliance", spells = { 7411, 7412, 7413 }, skills = { ENCHANTING = 160 } }),
+    "an Expert enchanter has outgrown Stormwind's")
+-- The same for every crafting profession and rank: an Apprentice tailor at 75/75 needs Journeyman, which Lawrence
+-- (Journeyman Tailor, teaches Apprentice) can't give; Sellandus (Expert Tailor) can.
+local apprenticeAtCap = { class = "MAGE", spells = { 3908 }, skills = { TAILORING = 75 } }
+local apprenticeIDs = relevantIDs(tailor, apprenticeAtCap)
+for id in pairs(relevantIDs(sellandusNode, apprenticeAtCap)) do apprenticeIDs[id] = true end
+check(apprenticeIDs[5567] and not apprenticeIDs[1300], "an Apprentice tailor at 75/75 goes to Sellandus, not Lawrence")
+check(relevantIDs(tailor, { class = "MAGE", spells = { 3908 }, skills = { TAILORING = 74 } })[1300], "at 74 Lawrence still has recipes")
+-- An Expert tailor at 225/225 needs Artisan: Georgio (Artisan Tailor, teaches Expert) can't, Timothy (Master) can.
+local expertAtCap = { class = "MAGE", spells = { 3908, 3909, 3910 }, skills = { TAILORING = 225 } }
+check(not relevantIDs(tailor, expertAtCap)[1346], "an Expert tailor at 225/225 isn't sent to Georgio")
+local timothy = findNPC(11052)
+check(timothy and relevantIDs(timothy, expertAtCap)[11052], "but to Timothy, the Master Tailor")
+
 -- Master-tier trainers teach the last rank, which an Expert hasn't got yet.
 local master = findNPC(11052)   -- Timothy Worthington, Master Tailor: 3908, 3909, 3910, 12180
 check(master and relevant(master, { class = "MAGE", spells = { 3908, 3909, 3910 } }), "an Expert tailor still has Artisan to learn")
