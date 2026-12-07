@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Quests whose spot is over the zone line.** A quest the game files under one zone but places in the next (A King's Tribute, an Alterac Mountains quest out in Hillsbrad Fields) is now routed to in the zone it is really in, instead of by way of the zone border and back.
+
 ## 1.7.1 (Forever) and 2.4.1 (Retail)
 
 ### Changed
