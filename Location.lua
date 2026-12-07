@@ -32,13 +32,27 @@ local function zoneUnder(mapID, x, y)
     if zx >= 0 and zx <= 1 and zy >= 0 and zy <= 1 then return zoneID, zx, zy end
 end
 
+-- Whether `inner` is container `outer` or lies inside it.
+local function within(inner, outer)
+    while inner do
+        if inner == outer then return true end
+        inner = inner.parent
+    end
+    return false
+end
+
 local function knownMap(mapID, x, y)
     local World = addon.World
-    if World:GetContainerForMap(mapID) then
+    local container = World:GetContainerForMap(mapID)
+    if container then
         -- A spot on a zone's map can lie in a city with a map of its own (a quest pin in Ironforge given on Dun
         -- Morogh's map): it goes on the city's map, or it counts as outside the walls and the route goes by the gate.
+        -- Only a city in the zone's own container (Ironforge is in Dun Morogh's): GetMapInfoAtPosition also answers
+        -- with a neighbouring zone whose map reaches over the spot. Alterac's map covers the north of Hillsbrad down
+        -- to Southshore's road, so the player standing at Hillsbrad 48.0, 35.4 was put on Alterac's map and walked
+        -- to Southshore by the Alterac/Hillsbrad crossing at Tarren Mill and back (seen in game 2026-12-07).
         local child = C_Map.GetMapInfoAtPosition and C_Map.GetMapInfoAtPosition(mapID, x, y)
-        if child and child.mapID and child.mapID ~= mapID and World:GetContainerForMap(child.mapID) then
+        if child and child.mapID and child.mapID ~= mapID and within(World:GetContainerForMap(child.mapID), container) then
             local continent, world = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(x, y))
             local pos = continent and select(2, C_Map.GetMapPosFromWorldPos(continent, world, child.mapID))
             if pos then

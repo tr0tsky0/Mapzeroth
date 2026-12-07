@@ -71,6 +71,7 @@ addon.Sections:Price(sections, session)
 check(pick.eta == nil, "not priced in the list")
 
 -- Replanning after a mis-clicked flight keeps the waypoint reachable.
+local realPlayerStart = addon.GetPlayerStart
 addon.GetPlayerStart = function() return start end
 addon.GetPlayerContext = function() return ctx end
 local again = addon.Journey:PlanFromHere(pick)
@@ -188,6 +189,60 @@ do
     check(detour:find("BORDER_HILLSBRAD_FOOTHILLS_TO_ALTERAC_MOUNTAINS", 1, true),
         "left on Alterac's map it went by the crossing (the bug): " .. detour)
     maps[1424], maps[1416], pins[1416] = nil, nil, nil
+end
+C_Map.GetMapInfoAtPosition, C_Map.GetWorldPosFromMapPos, C_Map.GetMapPosFromWorldPos = realAt, realToWorld, realFromWorld
+
+-- The player standing in Hillsbrad where Alterac's map reaches over it stays on Hillsbrad's map. The zone map's
+-- GetMapInfoAtPosition answers with any map drawn over the spot, a neighbouring zone too, and the walled-city rule
+-- took that for a city: at Hillsbrad 48.0, 35.4 the player went on Alterac's map, and the route to Bartolo's Yeti Fur
+-- Cloak at Southshore walked up to the Alterac/Hillsbrad crossing and back down (3m43s, seen in game 2026-12-07).
+-- Each map's world box is the Forever client's own (UiMapAssignment).
+do
+    local boxes = {   -- minX, minY, maxX, maxY: map x runs across world Y, map y across world X
+        [1424] = { -1733.333, -2133.333, 400.0, 1066.667 },
+        [1416] = { -366.667, -2016.667, 1500.0, 783.333 },
+    }
+    maps[1424] = { name = "Hillsbrad Foothills", mapType = 3, parentMapID = 1415 }
+    maps[1416] = { name = "Alterac Mountains", mapType = 3, parentMapID = 1415 }
+    local vec = function(x, y) return { GetXY = function() return x, y end } end
+    local function onMap(mapID, wx, wy)
+        local b = boxes[mapID]
+        return (b[4] - wy) / (b[4] - b[2]), (b[3] - wx) / (b[3] - b[1])
+    end
+    C_Map.GetWorldPosFromMapPos = function(mapID, v)
+        local b = boxes[mapID]
+        if b then return 0, vec(b[3] - v.y * (b[3] - b[1]), b[4] - v.x * (b[4] - b[2])) end
+    end
+    C_Map.GetMapPosFromWorldPos = function(continent, world, mapID)
+        if boxes[mapID] then return 0, vec(onMap(mapID, world:GetXY())) end
+    end
+    C_Map.GetMapInfoAtPosition = function(mapID, x, y)   -- as the client hit-tests a zone map: Alterac's map is over this part
+        if mapID ~= 1424 then return nil end
+        local _, world = C_Map.GetWorldPosFromMapPos(1424, { x = x, y = y })
+        local ax, ay = onMap(1416, world:GetXY())
+        if ax >= 0 and ax <= 1 and ay >= 0 and ay <= 1 then return { mapID = 1416 } end
+        return { mapID = 1424 }
+    end
+    local realBest, realPos = C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition
+    C_Map.GetBestMapForUnit = function() return 1424 end
+    C_Map.GetPlayerMapPosition = function() return vec(0.480, 0.354) end
+    local over = C_Map.GetMapInfoAtPosition(1424, 0.480, 0.354)
+    check(over and over.mapID == 1416, "the stub has Alterac's map over the spot, as the client does")
+
+    local start = realPlayerStart(addon)
+    check(start and start.mapID == 1424 and math.abs(start.x - 0.480) < 1e-9 and math.abs(start.y - 0.354) < 1e-9,
+        "the player in Hillsbrad under Alterac's map stays on Hillsbrad's map: " .. tostring(start and start.id))
+    local southshore = addon:PlaceAt(1424, 0.505, 0.585, "QUEST")
+    local session = addon.Journey:Build(ctx, start, { southshore })
+    local plan = session and addon.Journey:PlanEntry(session, { nodeIDs = { southshore.id } })
+    local via = {}
+    for _, step in ipairs(plan and plan.raw or {}) do via[#via + 1] = step.to end
+    check(plan and #plan.raw == 1 and plan.raw[1].method == "walk" and plan.raw[1].to == southshore.id,
+        "walked straight down to Southshore, not by the crossing: " .. table.concat(via, " > "))
+
+    -- A city is still found: Ironforge's map shares Dun Morogh's container (covered above with its own stubs).
+    C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition = realBest, realPos
+    maps[1424], maps[1416] = nil, nil
 end
 C_Map.GetMapInfoAtPosition, C_Map.GetWorldPosFromMapPos, C_Map.GetMapPosFromWorldPos = realAt, realToWorld, realFromWorld
 GetQuestUiMapID = function() return 1453 end
