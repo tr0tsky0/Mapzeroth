@@ -2,7 +2,7 @@
 -- Container flags: `fly = false` for no-fly zones (ground mounts only), `indoor = true` for interiors, and
 -- `{ phaseGroup, phaseSide, phaseMap }` for the sides of a Zidormi zone, `pastOnly = true` for a map only the past
 -- has. A changed fly flag changes
--- Geometry.lua: run /mzr dumpgeometry in Retail afterwards.
+-- Geometry.lua: run python tools/dump_geometry.py --modern afterwards.
 
 local addonName, addon = ...
 

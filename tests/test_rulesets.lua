@@ -73,7 +73,7 @@ check(addon.RidingSkills and addon.PICKER_LAYOUT == "settlements", "Forever's da
 check(addon.CURRENT_EXPANSION == nil and addon.Instances == nil and addon.HOLIDAYS == nil, "and none of Modern's")
 check(addon.Nodes.EK == nil and addon.Nodes.Pois ~= nil, "no Modern node group")
 
--- Forever's shipped Geometry.lua (dumped in the client with /mzr dumpgeometry): in use while it fits the loaded
+-- Forever's shipped Geometry.lua (written by tools/dump_geometry.py): in use while it fits the loaded
 -- nodes; a stale one is ignored by the engine (computed live), which fails here so a release never ships it.
 do
     addon.World:Build()
@@ -81,5 +81,5 @@ do
     -- Accepted only while its node count and every id in it still match the loaded nodes (a node renamed or added
     -- since the last dump makes it stale, and the engine then ignores it).
     check(addon.TravelGraph:ShippedGeometry(),
-        "the shipped geometry fits the loaded nodes (stale? re-run /mzr dumpgeometry in Forever)")
+        "the shipped geometry fits the loaded nodes (stale? re-run python tools/dump_geometry.py)")
 end

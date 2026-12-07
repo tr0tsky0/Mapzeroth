@@ -55,7 +55,7 @@ end
 
 -- How much longer the real walk is than the straight line, averaged over the
 -- two ends (a city and open country differ a lot). A map's own measured factor (PathFactors.lua) comes first,
--- then the one /mzr dumpgeometry worked out from its roads (Geometry.lua's mapFactors), then the default.
+-- then the one tools/dump_geometry.py worked out from its roads (Geometry.lua's mapFactors), then the default.
 local function mapFactor(mapID)
     local measured = addon.PathFactors and addon.PathFactors[mapID]
     if measured then return measured end
@@ -170,8 +170,8 @@ end
 -- The geometry-only part of the graph: walk edges (container-scoped), city-gate joins and fly
 -- edges (continent-wide). None of it depends on the player (ctx) -- only on node positions --
 -- so it doesn't need computing at all client-side, ideally: node/edge data only ever changes
--- through a new version, so this can be generated once (via /mzr dumpgeometry, MapzerothDataTools'
--- Dev.lua) and shipped as Data/<ruleset>/Geometry.lua, the same way Flights.lua/Pois.lua are
+-- through a new version, so this can be generated once (by tools/dump_geometry.py, headless, after any
+-- change to nodes, containers or roads) and shipped as Data/<ruleset>/Geometry.lua, the same way Flights.lua/Pois.lua are
 -- generated from live client data rather than re-derived at runtime. addon.Geometry (if present
 -- and its addon.GeometryMeta.nodeCount still matches the loaded node count -- a forgotten
 -- regeneration after a data change is caught this way, not served silently) is used as-is, no
@@ -189,12 +189,10 @@ end
 -- speed), or the already-finished cost for a "fly" edge (FLY_SPEED is a flat constant, no
 -- ctx-dependent piece at all).
 --
--- opts (only /mzr dumpgeometry passes it): `roads` prices a walk by its road (RoadNet:Between) when it has one
+-- opts (only tools/dump_geometry.py passes it): `roads` prices a walk by its road (RoadNet:Between) when it has one
 -- worth taking: dtf is then the road's length, with no path factor (the road is the real way), and the road's
 -- length over the straight line is noted per map in opts.ratios (both ends on that map), for the dump's
--- mapFactors. `yieldEvery` yields the running coroutine after that many walk pairs, `yieldMs` once that many
--- milliseconds have gone since the last yield: thousands of A* searches are too long for one frame, and with steep
--- ground one search can take a good part of a frame, so the dump yields on time.
+-- mapFactors.
 local staticGeometry, staticGeneration
 
 TravelGraph.staticBuildCount = 0    -- for tests: how many times the expensive geometry pass actually ran
@@ -203,9 +201,6 @@ local function buildStaticGeometry(opts)
     TravelGraph.staticBuildCount = TravelGraph.staticBuildCount + 1
     opts = opts or {}
     local roads = opts.roads and addon.RoadNet
-    local done = 0
-    local clock = debugprofilestop or function() return os.clock() * 1000 end
-    local sliceStart = clock()
     local World = addon.World
     local geometry = {}
 
@@ -235,12 +230,6 @@ local function buildStaticGeometry(opts)
                                 opts.ratios[a.mapID] = list
                                 list[#list + 1] = road / straight
                             end
-                        end
-                        done = done + 1
-                        if opts.yieldEvery and done % opts.yieldEvery == 0 then coroutine.yield(done) end
-                        if opts.yieldMs and clock() - sliceStart >= opts.yieldMs then
-                            coroutine.yield(done)
-                            sliceStart = clock()
                         end
                     end
                     if not leafA then link(a.id, b.id, dtf, "walk") end
@@ -308,7 +297,7 @@ local function countNodes()
     return n
 end
 
--- addon.GeometryPacked is the shipped file's compact form (see Dev.lua's dumpgeometry): `ids` lists every
+-- addon.GeometryPacked is the shipped file's compact form (written by tools/dump_geometry.py): `ids` lists every
 -- node that has an edge, and `walk` / `gate` / `fly` are rows { from, to, dtf, to, dtf, ... } of 1-based
 -- indexes into `ids`, each pair written once (every edge has an identical reverse, so it's mirrored here).
 -- Unpacking gives the { to, dtf, kind } lists above.
@@ -382,8 +371,8 @@ function TravelGraph:WalkYards(a, b)
 end
 TravelGraph.PathFactor = pathFactor
 
--- For /mzr dumpgeometry: always computes fresh (never the shipped file, even if one is loaded),
--- since the whole point of that command is to regenerate it.
+-- For tools/dump_geometry.py: always computes fresh (never the shipped file, even if one is loaded),
+-- since the whole point of that script is to regenerate it.
 function TravelGraph:BuildFreshGeometry(opts)
     return buildStaticGeometry(opts)
 end
