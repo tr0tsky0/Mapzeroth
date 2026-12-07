@@ -5,6 +5,33 @@ local addonName, addon = ...
 
 -- Our nodes cover zones, not every map (a subzone or a cave has none), so a position on a map
 -- with no nodes is carried up to the nearest parent map that has some.
+-- The zone a spot given on a zone's map really lies in, when that is a neighbour with nodes of its own: mapID, x, y on
+-- that zone's map, or nil. A quest pin is given on the quest's zone's map (GetQuestUiMapID), and a zone map reaches
+-- past its own borders: A King's Tribute (an Alterac Mountains quest) has its spot in Hillsbrad Fields, on Alterac's
+-- map. Placed on Alterac's map it was walked to only from Alterac's nodes, so the route went to the Hillsbrad/Alterac
+-- crossing at Tarren Mill and back down past the player (seen in game, 2026-12-07). The continent's map says which
+-- zone is under the spot (C_Map.GetMapInfoAtPosition), as it does for the waypoint set on the continent map.
+local function zoneUnder(mapID, x, y)
+    local World = addon.World
+    if not (C_Map.GetMapInfoAtPosition and C_Map.GetMapPosFromWorldPos) then return nil end
+    local types = Enum and Enum.UIMapType
+    local zoneType, continentType = types and types.Zone or 3, types and types.Continent or 2
+    local info = C_Map.GetMapInfo(mapID)
+    local parentID = info and info.mapType == zoneType and info.parentMapID
+    local parent = parentID and parentID ~= 0 and C_Map.GetMapInfo(parentID)
+    if not (parent and parent.mapType == continentType) then return nil end   -- a city's or a subzone's: left be
+    local continent, world = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(x, y))
+    local onParent = continent and select(2, C_Map.GetMapPosFromWorldPos(continent, world, parentID))
+    if not onParent then return nil end
+    local under = C_Map.GetMapInfoAtPosition(parentID, onParent:GetXY())
+    local zoneID = under and under.mapID
+    if not zoneID or zoneID == mapID or zoneID == parentID or not World:GetContainerForMap(zoneID) then return nil end
+    local pos = select(2, C_Map.GetMapPosFromWorldPos(continent, world, zoneID))
+    if not pos then return nil end
+    local zx, zy = pos:GetXY()
+    if zx >= 0 and zx <= 1 and zy >= 0 and zy <= 1 then return zoneID, zx, zy end
+end
+
 local function knownMap(mapID, x, y)
     local World = addon.World
     if World:GetContainerForMap(mapID) then
@@ -130,6 +157,11 @@ end
 -- a map we can't place (no nodes on it or any map above it). The id is `prefix` and the spot, rounded, so the same spot
 -- always has the same id (distances are cached by id).
 function addon:PlaceAt(mapID, x, y, prefix)
+    -- Not for the player's own spot: GetBestMapForUnit already knows the zone they stand in.
+    if addon.World:GetContainerForMap(mapID) then
+        local zoneID, zx, zy = zoneUnder(mapID, x, y)
+        if zoneID then mapID, x, y = zoneID, zx, zy end
+    end
     local knownID, kx, ky = knownMap(mapID, x, y)
     if not knownID then return nil end
     local id = ("%s_%d_%d_%d"):format(prefix, knownID, math.floor(kx * 2000 + 0.5), math.floor(ky * 2000 + 0.5))

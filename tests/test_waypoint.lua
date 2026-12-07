@@ -135,6 +135,61 @@ check(inCity and inCity.mapID == 1455 and math.abs(inCity.x - 0.7) < 1e-9 and ma
 local outside = addon:GetQuestTarget(778)
 check(outside and outside.mapID == 1426, "one outside the city stays on the zone's map")
 C_Map.GetMapInfoAtPosition, C_Map.GetWorldPosFromMapPos, C_Map.GetMapPosFromWorldPos = realAt, realToWorld, realFromWorld
+
+-- A pin given on one zone's map over its neighbour goes on the neighbour's map. A King's Tribute is an Alterac
+-- Mountains quest with its spot in Hillsbrad Fields, given on Alterac's map; placed there it was walked to only from
+-- Alterac's nodes, so from just south of Tarren Mill the route went up to the Hillsbrad/Alterac crossing and back
+-- down past the player (3m34s, seen in game 2026-12-07). Each map is a square on the continent's (origin, size): the
+-- two line up at the crossing (Hillsbrad 55.2, 14.1 is Alterac 53.2, 76.6), and the zone line runs along y 0.3282.
+do
+    local rects = { [1415] = { 0, 0, 1 }, [1424] = { 0.40, 0.30, 0.20 }, [1416] = { 0.5104 - 0.532 * 0.12, 0.3282 - 0.766 * 0.12, 0.12 } }
+    maps[1424] = { name = "Hillsbrad Foothills", mapType = 3, parentMapID = 1415 }
+    maps[1416] = { name = "Alterac Mountains", mapType = 3, parentMapID = 1415 }
+    local vec = function(x, y) return { GetXY = function() return x, y end } end
+    C_Map.GetWorldPosFromMapPos = function(mapID, v)
+        local r = rects[mapID]
+        if r then return 0, vec(r[1] + v.x * r[3], r[2] + v.y * r[3]) end
+    end
+    C_Map.GetMapPosFromWorldPos = function(continent, world, mapID)
+        local r, x, y = rects[mapID], world:GetXY()
+        if r then return 0, vec((x - r[1]) / r[3], (y - r[2]) / r[3]) end
+    end
+    C_Map.GetMapInfoAtPosition = function(mapID, x, y)
+        if mapID == 1415 then return { mapID = y < 0.3282 and 1416 or 1424 } end
+    end
+    -- Hillsbrad Fields (Hillsbrad 45.0, 25.0) as Alterac's map has it.
+    local _, world = C_Map.GetWorldPosFromMapPos(1424, { x = 0.45, y = 0.25 })
+    local _, onAlterac = C_Map.GetMapPosFromWorldPos(0, world, 1416)
+    local ax, ay = onAlterac:GetXY()
+    pins[1416] = { { questID = 686, x = ax, y = ay }, { questID = 687, x = 0.40, y = 0.50 } }
+    GetQuestUiMapID = function() return 1416 end
+    local tribute = addon:GetQuestTarget(686)
+    check(tribute and tribute.mapID == 1424 and math.abs(tribute.x - 0.45) < 1e-9 and math.abs(tribute.y - 0.25) < 1e-9,
+        "a pin on Alterac's map over Hillsbrad Fields is placed on Hillsbrad's map: " .. tostring(tribute and tribute.id))
+    local inAlterac = addon:GetQuestTarget(687)
+    check(inAlterac and inAlterac.mapID == 1416, "one in Alterac itself stays on Alterac's map")
+    local waypointOn = addon:PlaceAt(1416, ax, ay, "WAYPOINT")
+    check(waypointOn and waypointOn.mapID == 1424, "a waypoint or TomTom point there goes on Hillsbrad's map too")
+
+    -- The route from where the player stood (Hillsbrad 61.1, 28.9): straight there, not by the crossing. Planned to
+    -- the spot left on Alterac's map, it is the detour seen in game.
+    local function route(target)
+        local from = { id = "YOU_hillsbrad", mapID = 1424, x = 0.611, y = 0.289 }
+        local session = addon.Journey:Build(ctx, from, { target })
+        local plan = session and addon.Journey:PlanEntry(session, { nodeIDs = { target.id } })
+        local via = {}
+        for _, step in ipairs(plan and plan.raw or {}) do via[#via + 1] = step.to end
+        return plan, table.concat(via, " > ")
+    end
+    local plan, via = route(tribute)
+    check(plan and #plan.raw == 1 and plan.raw[1].method == "walk" and plan.raw[1].to == tribute.id,
+        "walked straight to the quest: " .. via)
+    local _, detour = route({ id = "QUEST_ALTERAC_686", mapID = 1416, x = ax, y = ay })
+    check(detour:find("BORDER_HILLSBRAD_FOOTHILLS_TO_ALTERAC_MOUNTAINS", 1, true),
+        "left on Alterac's map it went by the crossing (the bug): " .. detour)
+    maps[1424], maps[1416], pins[1416] = nil, nil, nil
+end
+C_Map.GetMapInfoAtPosition, C_Map.GetWorldPosFromMapPos, C_Map.GetMapPosFromWorldPos = realAt, realToWorld, realFromWorld
 GetQuestUiMapID = function() return 1453 end
 q = addon:GetQuestTarget()
 local withQuest = addon.Sections:Build(entries, ctx, dest, nil, q)
