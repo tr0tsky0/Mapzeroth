@@ -2367,3 +2367,115 @@ do
     end
     C_Timer, RouteLines.Redraw = realTimer, realRedraw
 end
+
+-- Quick search (UI/QuickSearch.lua): the key's box searches every place, picks with the keys or the mouse, and routes
+-- the pick through the panel, which starts the trip.
+do
+    local QS = addon.QuickSearch
+    check(type(MapzerothQuickSearch_Toggle) == "function" and BINDING_NAME_MAPZEROTH_QUICKSEARCH == "Mapzeroth: Quick search",
+        "the key binding's action and name are defined")
+    MapzerothQuickSearch_Toggle()
+    local qs, w = QS:GetState(), QS.widgets
+    check(QS:IsShown() and #qs.entries > 100, "the key brings the box up with every place: " .. #qs.entries)
+    check(#qs.results == 0 and qs.selected == 0 and not w.status:IsShown(), "empty, it lists nothing and says nothing")
+
+    w.search:SetText("reagent")
+    w.search._scripts.OnTextChanged(w.search)
+    check(#qs.results > 1 and qs.selected == 1, "typing lists the matches and picks the first: " .. #qs.results)
+    for _, r in ipairs(qs.results) do
+        check(addon.Search:Fold(r.name):find("reagent", 1, true), "each match is a reagent place: " .. r.name)
+    end
+    w.search:SetText("reagent iron")
+    w.search._scripts.OnTextChanged(w.search)
+    check(#qs.results >= 1 and qs.results[1].name:lower():find("reagent", 1, true)
+        and (qs.results[1].name .. " " .. (qs.results[1].zone or "")):lower():find("iron", 1, true),
+        "a second word narrows it to Ironforge's: " .. tostring(qs.results[1] and qs.results[1].name))
+    check(qs.results[1].name == "Ironforge Reagent Vendor", "the top hit is Ironforge's reagent vendor: " .. qs.results[1].name)
+    check(w.rows[1]:IsShown() and w.rows[1].name:GetText() == qs.results[1].name, "the matches drop down under the box")
+
+    w.search:SetText("iron")
+    w.search._scripts.OnTextChanged(w.search)
+    local n = #qs.results
+    check(n > 2, "several places match 'iron': " .. n)
+    w.search._scripts.OnArrowPressed(w.search, "DOWN")
+    check(qs.selected == 2, "Down moves the pick")
+    w.search._scripts.OnArrowPressed(w.search, "UP")
+    w.search._scripts.OnArrowPressed(w.search, "UP")
+    check(qs.selected == 1, "Up stops at the top")
+    w.search._scripts.OnTabPressed(w.search)
+    check(qs.selected == 2, "Tab moves down too")
+    w.rows[3]._scripts.OnClick(w.rows[3])
+    check(qs.selected == 3, "a click picks a row")
+    for _ = 1, n + 5 do QS:Move(1) end
+    check(qs.selected == n and qs.offset == math.max(0, n - 8), "the list scrolls to keep the pick in view: " .. qs.offset)
+
+    w.search:SetText("zzzzqq")
+    w.search._scripts.OnTextChanged(w.search)
+    check(#qs.results == 0 and w.status:IsShown(), "nonsense matches nothing and it says so")
+    check(QS:Route() == false and QS:IsShown(), "and Enter with nothing picked does nothing")
+
+    -- Enter routes the pick: the box goes and the panel shows the route to it.
+    w.search:SetText("ironforge")
+    w.search._scripts.OnTextChanged(w.search)
+    local picked = qs.results[qs.selected]
+    local routed
+    local real = addon.Panel.RouteToEntry
+    addon.Panel.RouteToEntry = function(_, entry) routed = entry; return real(addon.Panel, entry) end
+    w.search._scripts.OnEnterPressed(w.search)
+    addon.Panel.RouteToEntry = real
+    check(routed == picked and not QS:IsShown(), "Enter routes the picked place and the box goes: " .. picked.name)
+    check(state.entry == picked and state.view == "route", "the panel has the route to it")
+    if addon.Navigation:IsActive() then addon.Navigator:Stop() end
+
+    -- The key again closes it; /mz find opens it with the words in it.
+    QS:Show()
+    MapzerothQuickSearch_Toggle()
+    check(not QS:IsShown(), "the key again closes it")
+    -- With the cursor in the box the game runs no bindings: the box closes on the bound key itself.
+    local realKeys, realCtrl, realShift = GetBindingKey, IsControlKeyDown, IsShiftKeyDown
+    GetBindingKey = function(action) if action == "MAPZEROTH_QUICKSEARCH" then return "CTRL-F", "F8" end end
+    IsControlKeyDown, IsShiftKeyDown = function() return false end, function() return false end
+    QS:Show()
+    w.search._scripts.OnKeyDown(w.search, "F")
+    check(QS:IsShown(), "a plain F is typing, not the key")
+    w.search._scripts.OnKeyDown(w.search, "F8")
+    check(not QS:IsShown(), "the bound key closes it from inside the box")
+    QS:Show()
+    IsControlKeyDown = function() return true end
+    w.search._scripts.OnKeyDown(w.search, "LCTRL")
+    check(QS:IsShown(), "holding the modifier alone doesn't")
+    w.search._scripts.OnKeyDown(w.search, "F")
+    check(not QS:IsShown(), "Ctrl-F, as bound, does")
+    GetBindingKey, IsControlKeyDown, IsShiftKeyDown = realKeys, realCtrl, realShift
+    SlashCmdList["MAPZEROTH"]("find  reagent iron ")
+    check(QS:IsShown() and w.search:GetText() == "reagent iron" and #qs.results >= 1, "/mz find opens it with the words searched")
+    w.search._scripts.OnEscapePressed(w.search)
+    check(not QS:IsShown(), "Escape closes it")
+end
+
+-- Quick search: among equal matches, places in the player's zone come first.
+do
+    local QS = addon.QuickSearch
+    local realStart = addon.GetPlayerStart
+    local function topIn(mapID, text)
+        addon.GetPlayerStart = function() return { mapID = mapID } end
+        QS:Show(text)
+        local qs = QS:GetState()
+        local first = qs.results[1]
+        QS:Hide()
+        return qs.zone, first
+    end
+    for _, mapID in ipairs({ 1455, 1453 }) do
+        local zone, first = topIn(mapID, "reagent")
+        check(zone == maps[mapID].name, "the box knows the player's zone: " .. tostring(zone))
+        check(first and first.zone == zone, "in " .. zone .. ", its reagent vendor is on top: " .. tostring(first and first.name))
+    end
+    local _, first = topIn(1453, "ironforge")
+    check(first and first.name == "Ironforge", "a better match elsewhere still beats the zone: " .. tostring(first and first.name))
+    addon.GetPlayerStart = function() return nil end
+    C_Map.GetBestMapForUnit = function() return nil end
+    local zone = topIn(nil, "reagent")
+    check(zone == nil, "nowhere known (an instance), no zone is preferred")
+    C_Map.GetBestMapForUnit = function() return 1453 end
+    addon.GetPlayerStart = realStart
+end

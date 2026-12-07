@@ -95,6 +95,7 @@ UI\MinimapLines.lua
 UI\LinkPopup.lua
 AboutPage.lua
 UI\Panel.lua
+UI\QuickSearch.lua
 UI\MinimapButton.lua
 UI\MapButton.lua
 UI\Navigator.lua

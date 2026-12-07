@@ -11,8 +11,8 @@ local addonName, addon = ...
 -- Every word the player types must match, and each is scored by where it hits: the start
 -- of the name best, the start of a word in it next, anywhere in it after that, then one of
 -- the place's details (the weapons a weapon master teaches), and the zone last. An entry
--- that was matched through details says which in .detailHit. Results sort by score, then relevant places first,
--- then shorter names.
+-- that was matched through details says which in .detailHit. Results sort by score, then places in the zone asked
+-- for (the player's, say) first, then relevant places, then shorter names.
 
 local Search = {}
 addon.Search = Search
@@ -98,9 +98,11 @@ function Search:Prepare(entries)
     return entries
 end
 
--- The best `limit` entries for what was typed, best first; each gets a .score.
--- An empty query matches nothing.
-function Search:Query(entries, text, limit)
+-- The best `limit` entries for what was typed, best first; each gets a .score. An NPC place of the other faction
+-- (.hostile, from Destinations) is never a result: its NPCs won't serve the player. `zone` (optional, a zone name as
+-- entries carry it): among equal scores, places there come first. An empty query matches nothing.
+local NONE = {}
+function Search:Query(entries, text, limit, zone)
     local tokens = {}
     for token in self:Fold(text or ""):gmatch("%S+") do tokens[#tokens + 1] = token end
     if #tokens == 0 then return {} end
@@ -109,7 +111,7 @@ function Search:Query(entries, text, limit)
     for _, entry in ipairs(entries) do
         local score = 0
         local matched                                    -- the details a word hit, by position
-        for _, token in ipairs(tokens) do
+        for _, token in ipairs(entry.hostile and NONE or tokens) do       -- no words: a score of 0, left out
             local best = hit(entry.key, token)
             if best == 0 then
                 -- What the place offers counts for less than a hit in the name, more than the zone.
@@ -144,6 +146,10 @@ function Search:Query(entries, text, limit)
 
     table.sort(results, function(a, b)
         if a.score ~= b.score then return a.score > b.score end
+        if zone then
+            local aHere, bHere = a.zone == zone, b.zone == zone
+            if aHere ~= bHere then return aHere end
+        end
         if a.relevant ~= b.relevant then return a.relevant and not b.relevant end
         if #a.name ~= #b.name then return #a.name < #b.name end
         return a.name < b.name

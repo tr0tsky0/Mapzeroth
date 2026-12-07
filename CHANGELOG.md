@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Quick search on a key.** Bind a key under Key Bindings > AddOns > Mapzeroth, or type `/mz find`. A small box comes up: type part of a place's name (`reagent iron` finds the Ironforge Reagent Vendor), pick one with the arrow keys, Tab or the mouse, and press Enter or Route. The trip starts straight away. Escape or the key again closes it.
+
 ## 1.7.1 (Forever) and 2.4.1 (Retail)
 
 ### Changed
