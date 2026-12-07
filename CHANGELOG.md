@@ -4,6 +4,7 @@
 
 ### Fixed
 - **Forever: Riverglades' western highlands.** The road from the Redridge and Burning Steppes crossings down to the Swamp of Sorrows is walled off from the Riverglades valley by a ridge. Routes from there into the valley (to The Lost Scout, say) now go round by Twilight's Shroud instead of straight over the mountains.
+- **Forever: Redridge's east strip and Rut'theran Village.** Standing on the road down Redridge's east side, routes no longer walk straight over the mountains to Lakeshire, and from Rut'theran's shore they go up by the portal to Darnassus instead of up the tree. Redridge's skinning trainer and Rut'theran's fishing trainer are now reached the way they really are.
 
 ## 1.8.0 (Forever) and 2.5.0 (Retail)
 

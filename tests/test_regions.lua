@@ -1,3 +1,6 @@
+-- Parts of a zone cut off from the rest by terrain: a spot inside one walks only among its nodes and leaves by its
+-- way out.
+--
 -- Riverglades' western highlands (the road from the Burning Steppes and Redridge crossings down to the Swamp of
 -- Sorrows) are cut off from the valley by a ridge, and the way between is the pass by Twilight's Shroud. The player at
 -- Riverglades 25.4, 71.6 was walked straight over the ridge to The Lost Scout at 39.5, 75.5 (2m35s, seen in game
@@ -67,3 +70,33 @@ local road = { id = "QUEST_2548_480_1500", mapID = RIVERGLADES, x = 0.240, y = 0
 plan, via = route(valley, road)
 check(plan and via:find("PASS_TWILIGHTS_SHROUD > walk:PASS_TWILIGHTS_SHROUD_WEST", 1, true),
     "from the valley into the highlands by the pass: " .. via)
+
+-- Redridge's east strip (the road from the second Riverglades crossing to the Swamp of Sorrows) and Rut'theran Village
+-- under Teldrassil are cut off the same way, and drawn as regions too. A spot there, and a node the generated data put
+-- in the zone (their skinning and fishing trainers), is in the cut-off part.
+local REDRIDGE, TELDRASSIL = 1433, 1438
+local east = World:GetContainer("easternkingdoms.redridge_mountains.east")
+local rut = World:GetContainer("kalimdor.teldrassil.ruttheran")
+check(World:GetContainerForMap(REDRIDGE, nil, 0.870, 0.450) == east, "the road down Redridge's east side is in the strip")
+check(World:GetContainerForMap(REDRIDGE, nil, 0.664, 0.143) == east, "so is the road below the Riverglades crossing")
+check(World:GetContainerForMap(REDRIDGE, nil, 0.268, 0.445) ~= east, "Lakeshire isn't")
+check(World:GetContainerForMap(REDRIDGE, nil, 0.750, 0.490) ~= east, "nor the Tower of Ilgalar")
+check(World:GetNodeContainer("TRAINER_SKINNING_6295") == east, "Redridge's skinning trainer, on the road to the Swamp, is in the strip")
+check(World:GetContainerForMap(TELDRASSIL, nil, 0.560, 0.930) == rut, "Rut'theran's shore is Rut'theran")
+check(World:GetContainerForMap(TELDRASSIL, nil, 0.556, 0.598) ~= rut, "Dolanaar isn't")
+check(World:GetNodeContainer("TRAINER_FISHING_3607") == rut, "the fishing trainer in Rut'theran is in Rut'theran")
+check(World:GetContainerForMap(REDRIDGE) ~= east and World:GetContainerForMap(TELDRASSIL) ~= rut,
+    "neither is its map's own container")
+
+-- From the road in the strip, Lakeshire's inn isn't a straight walk over the mountains.
+local strip = { id = "YOU_1433_1740_900", mapID = REDRIDGE, x = 0.870, y = 0.450 }
+local inn = { id = "QUEST_1433_536_890", mapID = REDRIDGE, x = 0.268, y = 0.445 }
+plan, via = route(strip, inn)
+check(plan and not (#plan.raw == 1 and plan.raw[1].from == strip.id), "out of the strip by a crossing: " .. via)
+check(via:find("BORDER_REDRIDGE_MOUNTAINS_TO_", 1, true), "by one of the strip's crossings: " .. via)
+
+-- From Rut'theran's shore to Dolanaar: up by the portal to Darnassus, not a walk up the tree.
+local shore = { id = "YOU_1438_1120_1860", mapID = TELDRASSIL, x = 0.560, y = 0.930 }
+local dolanaar = { id = "QUEST_1438_1112_1196", mapID = TELDRASSIL, x = 0.556, y = 0.598 }
+plan, via = route(shore, dolanaar)
+check(plan and via:find("PORTAL_RUTTHERAN_DARNASSUS", 1, true), "up by the portal: " .. via)

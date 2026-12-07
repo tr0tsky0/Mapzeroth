@@ -30,3 +30,20 @@ addon.Containers["easternkingdoms.riverglades.west"] = {
         0.000, 0.540,   0.305, 0.540,   0.335, 0.620,   0.345, 0.700,   0.360, 0.750,
         0.375, 0.800,   0.420, 0.860,   0.500, 0.880,   0.500, 1.000,   0.000, 1.000 },
 }
+
+-- Redridge's east strip: the road from the second Riverglades crossing east along the north rim and down the east
+-- side to the Swamp of Sorrows, behind the mountains that ring the Lakeshire valley. Its only ways out are those two
+-- crossings. The region follows the road's side of the mountains, drawn from the in-game map; the skinning trainer
+-- at 88.8, 71.0, below the road's last bend, falls inside it.
+addon.Containers["easternkingdoms.redridge_mountains.east"] = {
+    region = { mapID = 1433,
+        0.600, 0.000,   1.000, 0.000,   1.000, 1.000,   0.830, 1.000,   0.830, 0.360,
+        0.780, 0.310,   0.600, 0.240 },
+}
+
+-- Rut'theran Village, on the shore under Teldrassil's branches: the way up is the portal to Darnassus (Edges.lua),
+-- never a walk. Its fishing trainer (generated in Pois.lua as Teldrassil's) stands there too.
+addon.Containers["kalimdor.teldrassil.ruttheran"] = {
+    region = { mapID = 1438,
+        0.400, 0.850,   0.750, 0.850,   0.750, 1.000,   0.400, 1.000 },
+}

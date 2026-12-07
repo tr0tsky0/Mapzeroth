@@ -46,6 +46,26 @@ local function ensureContainer(path)
     return c
 end
 
+-- A cut-off part of a zone (Containers.lua's `region`: a polygon on one map, x, y pairs 0-1) holds the spots inside
+-- it: the player's, a quest pin's, and every node its zone's data puts on that ground.
+local function inRegion(region, x, y)
+    local inside, n = false, #region
+    local jx, jy = region[n - 1], region[n]
+    for i = 1, n - 1, 2 do
+        local ix, iy = region[i], region[i + 1]
+        if (iy > y) ~= (jy > y) and x < (jx - ix) * (y - iy) / (jy - iy) + ix then inside = not inside end
+        jx, jy = ix, iy
+    end
+    return inside
+end
+
+-- The cut-off part of a zone, if any, whose region on map `mapID` holds the spot; only one inside `within` when given.
+local function regionAt(mapID, x, y, within)
+    for _, region in ipairs(mapRegions[mapID] or {}) do
+        if (not within or region.parent == within) and inRegion(region.own.region, x, y) then return region end
+    end
+end
+
 -- Rebuilds the tree from addon.Nodes / addon.Containers. Safe to call again. Bumps
 -- World.generation, so anything caching work derived from the tree (TravelGraph's geometry
 -- pass) knows to redo it rather than serve a stale cache.
@@ -60,6 +80,14 @@ function World:Build()
     for path in pairs(addon.Containers or {}) do
         ensureContainer(path)
     end
+    for _, c in pairs(containers) do
+        local region = c.own and c.own.region
+        if region then
+            local list = mapRegions[region.mapID] or {}
+            mapRegions[region.mapID] = list
+            list[#list + 1] = c
+        end
+    end
 
     for _, list in pairs(addon.Nodes or {}) do
         for _, node in ipairs(list) do
@@ -68,6 +96,9 @@ function World:Build()
             else
                 nodes[node.id] = node
                 local c = ensureContainer(node.container or ROOT)
+                -- A node its data puts in the zone that stands in a cut-off part of it is in that part: generated
+                -- places (Pois.lua) know only their map, and Redridge's skinning trainer is on the road to the Swamp.
+                if node.mapID and node.x and node.y then c = regionAt(node.mapID, node.x, node.y, c) or c end
                 c.nodes[#c.nodes + 1] = node
                 nodeContainer[node.id] = c
                 if node.mapID then
@@ -107,15 +138,6 @@ function World:Build()
     -- { phaseGroup, phaseSide = the map art id of that side, phaseMap = the map whose art shows it }. A side no art
     -- tells (Arathi before the war, and its present) has no phaseMap; its phaseSide is then just a number for it.
     for _, c in pairs(containers) do
-        local region = c.own and c.own.region
-        if region then
-            local list = mapRegions[region.mapID] or {}
-            mapRegions[region.mapID] = list
-            list[#list + 1] = c
-        end
-    end
-
-    for _, c in pairs(containers) do
         local own = c.own
         if own and own.phaseGroup then
             phaseGroups[own.phaseGroup] = phaseGroups[own.phaseGroup] or {}
@@ -138,23 +160,9 @@ end
 -- player's live phases) when it names one. With a spot on the map (x, y, 0-1), a cut-off part of a zone whose region
 -- holds the spot is given instead (Containers.lua's `region`): the player in Riverglades' western highlands walks among
 -- that part's nodes and leaves it by its pass, not straight over the ridge into the valley.
-local function inRegion(region, x, y)
-    local inside, n = false, #region
-    local jx, jy = region[n - 1], region[n]
-    for i = 1, n - 1, 2 do
-        local ix, iy = region[i], region[i + 1]
-        if (iy > y) ~= (jy > y) and x < (jx - ix) * (y - iy) / (jy - iy) + ix then inside = not inside end
-        jx, jy = ix, iy
-    end
-    return inside
-end
-
 function World:GetContainerForMap(mapID, phases, x, y)
-    if x and y then
-        for _, region in ipairs(mapRegions[mapID] or {}) do
-            if inRegion(region.own.region, x, y) then return region end
-        end
-    end
+    local region = x and y and regionAt(mapID, x, y)
+    if region then return region end
     local c = mapContainer[mapID]
     local group, side = self:GetPhase(c)
     if phases and group and phases[group] ~= nil and phases[group] ~= side then

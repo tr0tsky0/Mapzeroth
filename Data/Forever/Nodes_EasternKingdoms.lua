@@ -58,10 +58,10 @@ addon.Nodes.EasternKingdoms = {
     { id = "TAXI_3276", container = "easternkingdoms.riverglades",      mapID = 2548, x = 0.6059, y = 0.8157 }, -- Farholde Keep (flown from in game 2026-10-18)
     -- No flight master at Powderfuse Port (checked in game 2026-10-18), though a slot for one shows on the Alliance flight map.
     -- The pass between Riverglades' western highlands and its valley, at the pools by Twilight's Shroud (area 16685,
-    -- a part of Riverglades in the game's AreaTable): one spot on each side, joined in Edges.lua. Placed from the
-    -- zone's map art, not yet captured in game.
+    -- a part of Riverglades in the game's AreaTable): one spot on each side of the highlands' region line
+    -- (Containers.lua), 30 yd apart, joined in Edges.lua. Placed from the zone's map art, not yet captured in game.
     { id = "PASS_TWILIGHTS_SHROUD_WEST", container = "easternkingdoms.riverglades.west", mapID = 2548, x = 0.3000, y = 0.5450, area = 16685 },
-    { id = "PASS_TWILIGHTS_SHROUD",      container = "easternkingdoms.riverglades",      mapID = 2548, x = 0.3000, y = 0.5450, area = 16685 },
+    { id = "PASS_TWILIGHTS_SHROUD",      container = "easternkingdoms.riverglades",      mapID = 2548, x = 0.3000, y = 0.5350, area = 16685 },
 
     -- Docks / zeppelin towers — estimated the same way as Nodes_Kalimdor.lua's
     -- (Atlas map calibration + /mzdump resolve). VERIFY IN-GAME.
