@@ -415,6 +415,23 @@ do
     check(#by == 3, "a spot that isn't a node stays")
     by = RoadNet:Waypoints({ arathi, alterac, over })
     check(#by == 3, "and so does a border")
+
+    -- In a capital with drawn streets the same: Stormwind's bank, passed on the way from the Trade District to the
+    -- Mage Quarter's tailoring trainer, isn't walked to and back up its alley. Its gate, where the map changes, stays.
+    local bank = World:GetNode("BANK_C1453_638_808")
+    local tailor = World:GetNode("TRAINER_TAILORING_1300")
+    local you = { id = "YOU_sw", mapID = 1453, x = 0.669, y = 0.805 }
+    check(bank and tailor, "Stormwind's bank and tailoring trainer are there")
+    by = RoadNet:Waypoints({ you, bank, tailor })
+    check(#by == 2 and by[1] == you and by[2] == tailor, "the bank it only passes is left out")
+    local inner, outer
+    World:ForEachNode(function(node)
+        if node.kind == "entrance" and node.city == "stormwind" then
+            if node.mapID == 1453 then inner = node else outer = node end
+        end
+    end)
+    by = RoadNet:Waypoints({ bank, inner, outer })
+    check(#by == 3, "the city's gate stays: the walk leaves the city's map there")
 end
 
 -- Hops: two pieces of road that don't join, x 0 to 1000 and x 1300 to 3000 along y = 0. A walk from beside the

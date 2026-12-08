@@ -959,18 +959,26 @@ end
 -- after them). The route search picks such a node when two separately worked-out ways through it come a few yards
 -- under the one way past it (Hillsbrad's herbalism trainer, between the Arathi and Alterac borders); walked through,
 -- it is a dog-leg on the map. Kept: the ends, and any place where the ground changes (a border, a gate, indoors, a
--- spot that isn't a node).
+-- spot that isn't a node). A capital with drawn streets counts as open ground between two places on its own map: the
+-- player at Stormwind's Trade District, routed to the Mage Quarter's tailoring trainer by way of the bank (a few yards
+-- under the way past it), was drawn up the main street, down the bank's dead-end alley and back (2026-12-08).
 function RoadNet:Waypoints(path)
     if not (path and #path > 2) then return path end
     local out = { path[1] }
     for i = 2, #path - 1 do
         local c = containerOf(path[i])
-        local open = c and not addon.World:GetFlag(c, "indoor") and not offRoads(path[i])
+        local p = path[i]
+        local streets = addon.CityPaths and addon.CityPaths[p.mapID] and not skipsStreets(p)
+            and out[#out].mapID == p.mapID and path[i + 1].mapID == p.mapID
+        local open = c and not addon.World:GetFlag(c, "indoor") and (streets or not offRoads(p))
         -- The walk's end may be a spot that isn't a node (a waypoint): a walk only reaches one from a node of the
         -- container it lies in, so it counts as in this one (Light's Hope's flight master, on the way to a waypoint).
+        -- Its start likewise (where the player stands): a walk from a spot only goes to nodes of the spot's container.
         local after = containerOf(path[i + 1])
         if after == nil and i + 1 == #path then after = c end
-        if not (open and containerOf(out[#out]) == c and after == c) then out[#out + 1] = path[i] end
+        local before = containerOf(out[#out])
+        if before == nil and #out == 1 and not addon.World:GetNode(out[1].id or "") then before = c end
+        if not (open and before == c and after == c) then out[#out + 1] = path[i] end
     end
     out[#out + 1] = path[#path]
     return out
