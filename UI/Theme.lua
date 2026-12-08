@@ -70,6 +70,7 @@ local BUTTON_ICONS = {
 }
 local STEP_ICONS = {
     walk        = { ICONS .. "Ability_Rogue_Sprint" },
+    ride        = { ICONS .. "Ability_Mount_RidingHorse" },             -- a walk on the player's own mount
     taxi        = { "Interface\\Minimap\\Tracking\\FlightMaster", ICONS .. "Spell_Nature_RavenForm" },   -- the flight master's winged boot
     fly         = { ICONS .. "Ability_Mount_Gryphon_01", ICONS .. "Spell_Nature_RavenForm" },
     ship        = { ICONS .. "INV_Misc_Anchor", ICONS .. "Spell_Frost_WindWalkOn" },
@@ -81,8 +82,9 @@ local STEP_ICONS = {
     equip       = { ICONS .. "INV_Misc_Bag_08", ICONS .. "Spell_Arcane_TeleportStormWind" },
 }
 STEP_ICONS.transition, STEP_ICONS.phaseswitch = STEP_ICONS.walk, STEP_ICONS.walk
--- Flying yourself: the Horde flies wyverns, not gryphons.
+-- The Horde rides wolves, not horses, and flies wyverns, not gryphons.
 local HORDE_ICONS = {
+    ride = { ICONS .. "Ability_Mount_BlackDireWolf", ICONS .. "Ability_Mount_RidingHorse" },
     fly = { ICONS .. "Ability_Mount_Wyvern_01", ICONS .. "Spell_Nature_RavenForm" },
 }
 
@@ -209,6 +211,7 @@ function Theme:StepIcon(method, source)
     local icon = sourceIcon(source)
     if icon then return icon end
     method = method or "walk"
+    if type(source) == "table" and source.mounted and method == "walk" then method = "ride" end
     local horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde"
     local key = (current and current.id or "") .. ":" .. method .. (horde and ":horde" or "")
     if resolved[key] == nil then

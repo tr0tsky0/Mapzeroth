@@ -37,6 +37,7 @@ addon:RegisterLocale("ruRU", {
     TRAINER_DEMON      = "демоны",
 
     STEP_WALK        = "Пешком: %s",
+    STEP_RIDE        = "Верхом: %s",
     STEP_TAXI        = "Полет: %s",
     STEP_TAXI_VIA   = "Полет: %s (через %s)",
     STEP_SHIP        = "Корабль: %s",

@@ -36,6 +36,7 @@ local strings = {
     TRAINER_DEMON      = "demonios",
 
     STEP_WALK        = "Camina hasta %s",
+    STEP_RIDE        = "Cabalga hasta %s",
     STEP_TAXI        = "Vuela hasta %s",
     STEP_TAXI_VIA   = "Vuela hasta %s (por %s)",
     STEP_SHIP        = "Toma el barco a %s",

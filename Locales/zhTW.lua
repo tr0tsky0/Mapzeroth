@@ -35,6 +35,7 @@ addon:RegisterLocale("zhTW", {
     TRAINER_DEMON      = "惡魔",
 
     STEP_WALK        = "步行前往%s",
+    STEP_RIDE        = "騎乘前往%s",
     STEP_TAXI        = "飛往%s",
     STEP_TAXI_VIA   = "飛往%s（途經%s）",
     STEP_SHIP        = "搭船前往%s",

@@ -26,6 +26,7 @@ frame:RegisterEvent("TAXIMAP_CLOSED")
 frame:RegisterEvent("FACTION_STANDING_CHANGED")
 frame:RegisterEvent("SPELLS_CHANGED")
 frame:RegisterEvent("UI_INFO_MESSAGE")
+pcall(frame.RegisterEvent, frame, "PLAYER_MOUNT_DISPLAY_CHANGED")
 pcall(frame.RegisterEvent, frame, "USER_WAYPOINT_UPDATED")
 pcall(frame.RegisterEvent, frame, "SUPER_TRACKING_CHANGED")
 frame:RegisterEvent("QUEST_LOG_UPDATE")
@@ -47,6 +48,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
         -- A standing tier crossing can change vendor/flight discounts; see FlightKnowledge's
         -- own doc comment for why this forgets rather than tries to guess which one changed.
         addon.FlightKnowledge:OnFactionChanged()
+        return
+    elseif event == "PLAYER_MOUNT_DISPLAY_CHANGED" then
+        -- Mounted (or off): the run speed reads the mount's a moment after the event, so look then.
+        if C_Timer and C_Timer.After then C_Timer.After(1, function() addon:NoteRidingSpeed() end) end
         return
     elseif event == "SPELLS_CHANGED" then
         -- Frequent Flier unlocked (or gone): fares learned on the other side of it are off by half.

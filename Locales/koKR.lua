@@ -36,6 +36,7 @@ addon:RegisterLocale("koKR", {
     TRAINER_DEMON      = "악마",
 
     STEP_WALK        = "도보 이동: %s",
+    STEP_RIDE        = "탈것 이동: %s",
     STEP_TAXI        = "비행: %s",
     STEP_TAXI_VIA   = "비행: %s (경유: %s)",
     STEP_SHIP        = "배 탑승: %s",

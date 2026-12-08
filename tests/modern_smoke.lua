@@ -348,7 +348,8 @@ local function texts(faction, from, to)
     return table.concat(list, " / ")
 end
 local toStormwind = texts("Alliance", { 2393, 0.45, 0.60 }, { 84, 0.60, 0.70 })
-check(toStormwind:find("^Go to Stormwind City Portal / Walk to Stormwind City Portal / Take the portal to Stormwind City"),
+-- Modern counts every character mounted outdoors (Data/Modern/Movement.lua), so the way to the portal is ridden.
+check(toStormwind:find("^Go to Stormwind City Portal / Ride to Stormwind City Portal / Take the portal to Stormwind City"),
     "Silvermoon to the Stormwind portal: " .. toStormwind)
 local toHyjal = texts("Alliance", { 2239, 0.50, 0.60 }, { 198, 0.60, 0.30 })
 check(toHyjal:find("Go to Mount Hyjal Portal / Take the portal to Mount Hyjal", 1, true), "Bel'ameth to the Hyjal portal: " .. toHyjal)

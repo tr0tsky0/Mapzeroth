@@ -480,7 +480,8 @@ local function readableSteps(result, session)
                 clickPortal = game and true or nil,     -- a portal with a tooltip (its game name) is clicked, not walked into
                 text = (step.method == "portal" and not ownName)
                     and L["STEP_PORTAL_TO"]:format(name)
-                    or stepText(ownName and "portal" or step.method, name, via, step.source),
+                    or stepText(ownName and "portal" or (step.iconSource and step.iconSource.mounted and "ride") or step.method,
+                                name, via, step.source),
                 approx = step.method == "walk",     -- a walk is an estimate
             }
         end

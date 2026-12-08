@@ -26,6 +26,42 @@ check(math.abs(addon:GetGroundSpeed("kalimdor.mulgore",
     makeCtx({ spells = { 768, 783 }, talents = { [17002] = 2 } })) - 7 * 1.4) < 1e-9, "Travel Form outdoors beats Cat Form")
 
 check(math.abs(speed({ 5118 }) - 7 * 1.3) < 1e-9, "Aspect of the Cheetah +30%")
+
+-- On a mount the walk is ridden: the second answer says so (a "Ride to" step with a mount for its picture). On foot,
+-- indoors, or when a form is faster, it doesn't.
+local function source(ctxArgs, container)
+    return select(2, addon:GetGroundSpeed(container or "kalimdor.mulgore", makeCtx(ctxArgs)))
+end
+check(source({ spells = { 33388 } }) and source({ spells = { 33388 } }).mounted, "apprentice riding: the walk is ridden")
+check(source({}) == nil, "on foot: nothing behind the walk")
+check(source({ spells = { 33388 } }, "kalimdor.testhall") == nil, "indoors: walked, not ridden")
+check(source({ spells = { 783 } }).spellID == 783, "Travel Form faster than no mount: the form's own picture")
+
+-- A rank seen ridden at counts as known, for when the client won't say the spell is (Forever, 2026-12-08).
+check(math.abs(speed({}) - 7) < 1e-9 and math.abs(addon:GetGroundSpeed("kalimdor.mulgore",
+    makeCtx({ ridingBonus = 0.60 })) - 7 * 1.6) < 1e-9, "apprentice seen ridden: +60%")
+check(math.abs(addon:GetGroundSpeed("kalimdor.mulgore", makeCtx({ ridingBonus = 0.60, spells = { 33391 } })) - 7 * 2.0) < 1e-9,
+      "a known skill better than the one seen wins")
+
+-- The rank a mounted run speed shows: snapped down, so a buff on top isn't taken for the next rank.
+check(addon:RidingBonusForSpeed(7) == nil, "on foot speed: no rank")
+check(addon:RidingBonusForSpeed(7 * 1.6) == 0.60, "+60%: apprentice")
+check(addon:RidingBonusForSpeed(7 * 1.6 * 1.03) == 0.60, "+60% with a carrot: still apprentice")
+check(addon:RidingBonusForSpeed(7 * 2.0) == 1.00, "+100%: journeyman")
+check(addon:RidingBonusForSpeed(7 * 1.59999) == 0.60, "float noise at +60%: apprentice")
+
+-- Mounted in game: the rank is remembered for this character, and a later context carries it.
+MapzerothRebuildDB = nil
+local savedUnitName = UnitName
+UnitName = UnitName or function() return "Rider" end
+IsMounted, GetUnitSpeed = function() return true end, function() return 11.2, 11.2, 11.2, 4.7 end
+addon:NoteRidingSpeed()
+check(addon:GetPlayerContext().ridingBonus == 0.60, "seen riding at +60%: the context knows apprentice")
+GetUnitSpeed = function() return 0, 7, 7, 4.7 end
+IsMounted = function() return false end
+addon:NoteRidingSpeed()
+check(addon:GetPlayerContext().ridingBonus == 0.60, "getting off the mount doesn't forget it")
+IsMounted, GetUnitSpeed, MapzerothRebuildDB, UnitName = nil, nil, nil, savedUnitName
 check(math.abs(speed({ 5118 }, "kalimdor.testhall") - 7 * 1.3) < 1e-9, "and indoors")
 
 -- Frequent Flier: +20% flight-path mount speed, nothing without it.

@@ -35,6 +35,7 @@ addon:RegisterLocale("ptBR", {
     TRAINER_DEMON      = "demônios",
 
     STEP_WALK        = "Caminhe até %s",
+    STEP_RIDE        = "Cavalgue até %s",
     STEP_TAXI        = "Voe até %s",
     STEP_TAXI_VIA   = "Voe até %s (via %s)",
     STEP_SHIP        = "Pegue o barco para %s",

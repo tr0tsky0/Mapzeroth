@@ -58,6 +58,7 @@ function makeCtx(overrides)
         raceID = overrides.raceID or 1,
         level = overrides.level or 20,
         knowsSpell = function(id) return known[id] or false end,
+        ridingBonus = overrides.ridingBonus,       -- the riding rank seen ridden at (PlayerAbilities' ridingSeen)
         professionSkill = function(token) return (overrides.skills or {})[token] end,   -- skills = { TAILORING = 76 }; absent: unknown
         talentRank = function(id) return (overrides.talents or {})[id] or 0 end,   -- talents = { [spellID] = points }
         hasItem = function(id) return items[id] or false end,

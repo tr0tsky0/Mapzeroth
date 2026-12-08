@@ -547,8 +547,9 @@ end
 -- walkOnly (a ghost): no fly edges.
 local function edgesFor(outdoorSpeed, outdoorIcon, indoorSpeed, indoorIcon, walkOnly)
     local mode = routeMode()
+    local function iconKey(icon) return icon and (icon.spellID or (icon.mounted and "mount")) or "" end
     local key = ("%d|%.6f|%s|%.6f|%s|%s|%s"):format(addon.World.generation, outdoorSpeed,
-        outdoorIcon and outdoorIcon.spellID or "", indoorSpeed or 0, indoorIcon and indoorIcon.spellID or "",
+        iconKey(outdoorIcon), indoorSpeed or 0, iconKey(indoorIcon),
         walkOnly and "w" or "", mode)
     local cached = edgeCaches[key]
     if cached then return cached end

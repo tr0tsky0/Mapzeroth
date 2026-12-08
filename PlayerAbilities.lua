@@ -6,16 +6,39 @@ local addonName, addon = ...
 -- character (a Horde druid, a level 10 mage...) by handing it a different
 -- context. Tests build contexts by hand.
 
+-- Any of the client's ways of asking says yes. IsPlayerSpell alone missed Apprentice Riding on Forever (a level 40
+-- who had learned it was still routed on foot, 2026-12-08), so the older spellbook check is asked as well.
 local function isSpellKnown(spellID)
-    if IsPlayerSpell then
-        return IsPlayerSpell(spellID) and true or false
-    end
-    if C_SpellBook and C_SpellBook.IsSpellKnown then
-        return C_SpellBook.IsSpellKnown(spellID) and true or false
-    end
+    if IsPlayerSpell and IsPlayerSpell(spellID) then return true end
+    if IsSpellKnown and IsSpellKnown(spellID) then return true end
+    if C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(spellID) then return true end
     return false
 end
 addon.IsSpellKnown = isSpellKnown
+
+-- The riding rank this character has been seen riding at (a RidingSkills `bonus`), or nil. Kept per character
+-- (MapzerothRebuildDB.ridingSeen): sitting on a mount is proof of the skill whatever the spell checks above say, and
+-- the skill is never lost, so the best one seen stays.
+local function ridingSeen()
+    local db = MapzerothRebuildDB
+    return db and db.ridingSeen and db.ridingSeen[addon:CharacterKey()] or nil
+end
+
+-- If the player is on a ground mount, remember the riding rank its speed shows. Called when a mount is summoned and
+-- whenever a context is made, so a route asked for in the saddle is ridden. Not on a flight path (the gryphon's
+-- speed isn't the player's), and a secret speed (stats restricted) says nothing.
+function addon:NoteRidingSpeed()
+    if not addon.RidingSkills or type(IsMounted) ~= "function" or not IsMounted() then return end
+    if type(UnitOnTaxi) == "function" and UnitOnTaxi("player") then return end
+    if type(GetUnitSpeed) ~= "function" then return end
+    local ok, _, run = pcall(GetUnitSpeed, "player")
+    if not ok or type(run) ~= "number" or (issecretvalue ~= nil and issecretvalue(run)) then return end
+    local bonus = addon:RidingBonusForSpeed(run)
+    if not bonus or bonus <= (ridingSeen() or 0) then return end
+    MapzerothRebuildDB = MapzerothRebuildDB or {}
+    MapzerothRebuildDB.ridingSeen = MapzerothRebuildDB.ridingSeen or {}
+    MapzerothRebuildDB.ridingSeen[addon:CharacterKey()] = bonus
+end
 
 local function knowsAny(spellIDs)
     for _, id in ipairs(spellIDs or {}) do
@@ -210,6 +233,7 @@ end
 
 function addon:GetPlayerContext()
     local ghost = type(UnitIsGhost) == "function" and UnitIsGhost("player") and true or false
+    addon:NoteRidingSpeed()
     local _, classToken = UnitClass("player")
     local _, raceToken, raceID = UnitRace("player")
     local inn = addon:GetBoundInnNode()
@@ -221,6 +245,7 @@ function addon:GetPlayerContext()
         raceID = raceID,          -- for abilities only some races learn (ClassSpells' race masks)
         level = UnitLevel("player"),
         knowsSpell = isSpellKnown,
+        ridingBonus = ridingSeen(),       -- the riding rank seen ridden at; MovementSpeed takes it or a known skill, the better
         professionSkill = professionSkill,    -- current skill points, nil if unknown (no gate then)
         talentRank = talentRank,
         hasItem = hasItem,

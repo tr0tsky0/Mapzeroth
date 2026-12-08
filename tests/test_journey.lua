@@ -48,6 +48,12 @@ check(plan.steps[1].text == "Walk to Stormwind Flight Master", "walking to the f
 check(plan.hint == nil, "no hint when there's no flight rule in play")
 check(plan.steps[1].iconSource == nil, "on foot: no form behind the walk's icon")
 
+-- With a riding skill the same walk is ridden, and says so.
+local rider = J:Plan(J:Build(makeCtx({ faction = "Alliance", spells = { 33388 } }), start), "TAXI_6")
+check(rider.steps[1].text == "Ride to Stormwind Flight Master", "riding to the flight master: " .. rider.steps[1].text)
+check(rider.steps[1].iconSource and rider.steps[1].iconSource.mounted, "the ride's picture is a mount")
+check(rider.steps[1].seconds < plan.steps[1].seconds, "and it's quicker than walking")
+
 -- A form that sets the speed lends its spell to the walking step's icon; a flight keeps its own.
 local druid = makeCtx({ faction = "Alliance", spells = { 768, 17002 }, talents = { [17002] = 2 } })
 local druidPlan = J:Plan(J:Build(druid, start), "TAXI_6")

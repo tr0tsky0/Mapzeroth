@@ -6,6 +6,7 @@ local addonName, addon = ...
 addon:RegisterLocale("enUS", {
     -- One step of a route. %s is the place the step goes to.
     STEP_WALK        = "Walk to %s",
+    STEP_RIDE        = "Ride to %s",          -- a walk on the player's own mount
     STEP_TAXI        = "Fly to %s",
     STEP_TAXI_VIA   = "Fly to %s (via %s)",
     STEP_SHIP        = "Take the boat to %s",
