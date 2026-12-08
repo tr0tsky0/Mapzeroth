@@ -428,7 +428,7 @@ local function spotWalkYards(a, b, dist)
         local ax, ay, ac = worldPos(a)
         local bx, by, bc = worldPos(b)
         if ax and bx and ac ~= nil and ac == bc and roads:Crosses(ac, ax, ay, bx, by) then
-            local yards, _, _, _, drawOnly, noWay = roads:Between(a, b, roads:Offroad())
+            local yards, _, _, _, drawOnly, noWay = roads:Between(a, b, roads:Offroad(), true)   -- near: see spotWalks
             if noWay then return nil end
             if yards and not drawOnly then return yards end
         end
@@ -436,6 +436,53 @@ local function spotWalkYards(a, b, dist)
     return dist * pathFactor(a, b)
 end
 TravelGraph.SpotWalkYards = spotWalkYards
+
+-- A spot's walks to (or, fromSpot false, from) the nodes of its container: { { node, yards }, ... }. A straight line
+-- that blocked ground doesn't cross is cheap; one it does is a road search each (tens of ms, ~7x that in the client,
+-- most for the searches that find no way). So those are tried nearest first, and only until ROUND_FOUND have a way or
+-- ROUND_TRIES have been tried: the route goes on from those nodes by the geometry's own walks. A re-plan on every
+-- quest update was a noticeable hitch with every node searched (Elwynn: 53 searches, 2.3 s headless, 2026-12-08).
+-- With no way to any node, the nearest node's straight line (as for a node, buildStaticGeometry).
+TravelGraph.ROUND_FOUND = 3
+TravelGraph.ROUND_TRIES = 6
+
+local function spotWalks(spot, nodes, fromSpot)
+    local out, blocked = {}, {}
+    local roads = addon.RoadNet
+    local walls = roads and addon.RoadBlocked
+    local sx, sy, sc = worldPos(spot)
+    local closest, closestDist
+    for _, node in ipairs(nodes) do
+        local dist = TravelGraph.DistanceProvider(spot, node)
+        if dist then
+            if not closestDist or dist < closestDist then closest, closestDist = node, dist end
+            local nx, ny, nc
+            if walls and sx then nx, ny, nc = worldPos(node) end
+            if nx and sc ~= nil and nc == sc and roads:Crosses(sc, sx, sy, nx, ny) then
+                blocked[#blocked + 1] = { node, dist }
+            else
+                out[#out + 1] = { node, dist * pathFactor(spot, node) }
+            end
+        end
+    end
+    if #blocked > 0 then
+        table.sort(blocked, function(p, q) return p[2] < q[2] end)
+        local found, k = 0, roads:Offroad()
+        for i = 1, math.min(#blocked, TravelGraph.ROUND_TRIES) do
+            if found >= TravelGraph.ROUND_FOUND then break end
+            local node, dist = blocked[i][1], blocked[i][2]
+            local a, b = spot, node
+            if not fromSpot then a, b = node, spot end
+            local yards, _, _, _, drawOnly, noWay = roads:Between(a, b, k, true)
+            if not noWay then
+                found = found + 1
+                out[#out + 1] = { node, (yards and not drawOnly) and yards or dist * pathFactor(spot, node) }
+            end
+        end
+    end
+    if #out == 0 and closest then out[1] = { closest, closestDist * pathFactor(spot, closest) } end
+    return out
+end
 
 -- The yards a walk between two places was priced at: the geometry's own figure for two nodes it joins (the road's
 -- way, in a road-priced dump, in the player's route mode), else as a walk from the player's spot is (spotWalkYards).
@@ -716,22 +763,16 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
 
     if not container then return flew end
     local speed, icon = addon:GetGroundSpeed(container, ctx)
-    -- With no way round blocked ground from any node, the nearest node's straight line (as for a node, buildStaticGeometry).
-    local walked, closest, closestDist = false, nil, nil
-    local function walk(from, isNode)
+    local function walk(from)
         local dist = TravelGraph.DistanceProvider(from, dest)
         local yards = dist and spotWalkYards(from, dest, dist)
-        if yards then
-            add(from, yards / speed, "walk", icon)
-            if isNode then walked = true end
-        elseif dist and isNode and (not closestDist or dist < closestDist) then
-            closest, closestDist = from, dist
-        end
+        if yards then add(from, yards / speed, "walk", icon) end
     end
+    local nodes = {}
     for _, node in ipairs(container.nodes) do
-        if insideCity(node) == insideCity(dest) then walk(node, true) end
+        if insideCity(node) == insideCity(dest) and node.id ~= dest.id then nodes[#nodes + 1] = node end
     end
-    if not walked and closest then add(closest, closestDist * pathFactor(closest, dest) / speed, "walk", icon) end
+    for _, w in ipairs(spotWalks(dest, nodes, false)) do add(w[1], w[2] / speed, "walk", icon) end
     local function nearby(place)
         return place.id ~= dest.id and World:GetContainerForMap(place.mapID, graph.phase, place.x, place.y) == container and insideCity(place) == insideCity(dest)
     end
@@ -757,25 +798,14 @@ departure = function(adjacency, ctx, start, container)
     local speed, icon = addon:GetGroundSpeed(container, ctx)
     local list = adjacency[start.id]
     if not list then list = {}; adjacency[start.id] = list end
-    local walked, closest, closestDist = false, nil, nil
+    local nodes = {}
     for _, node in ipairs(container.nodes) do
-        local dist = node.id ~= start.id and insideCity(node) == insideCity(start) and TravelGraph.DistanceProvider(start, node)
-        local yards = dist and spotWalkYards(start, node, dist)
-        if yards then
-            walked = true
-            list[#list + 1] = {
-                from = start.id, to = node.id, method = "walk",
-                cost = yards / speed, iconSource = icon,
-            }
-        elseif dist and (not closestDist or dist < closestDist) then
-            closest, closestDist = node, dist
-        end
+        if node.id ~= start.id and insideCity(node) == insideCity(start) then nodes[#nodes + 1] = node end
     end
-    -- Blocked ground all round (a pier over deep water, a spot the cells got wrong): the nearest node, straight.
-    if not walked and closest then
+    for _, w in ipairs(spotWalks(start, nodes, true)) do
         list[#list + 1] = {
-            from = start.id, to = closest.id, method = "walk",
-            cost = closestDist * pathFactor(start, closest) / speed, iconSource = icon,
+            from = start.id, to = w[1].id, method = "walk",
+            cost = w[2] / speed, iconSource = icon,
         }
     end
 

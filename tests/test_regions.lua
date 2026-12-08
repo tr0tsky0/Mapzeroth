@@ -100,3 +100,23 @@ local onPier = { id = "YOU_1438_pier", mapID = TELDRASSIL, x = dock.x, y = dock.
 plan, via = route(onPier, dolanaar)
 check(plan and plan.raw[#plan.raw].to == dolanaar.id and via:find("PORTAL_RUTTHERAN_DARNASSUS", 1, true),
     "from the pier: a route, by the portal: " .. via)
+
+-- A re-plan (every quest update) searches round blocked ground for only a few of the spot's nodes, nearest first, and
+-- each search only nearby: searching them all was a noticeable hitch (Elwynn, 53 road searches, 2026-12-08).
+do
+    local R = addon.RoadNet
+    local real, searches = R.Between, 0
+    R.Between = function(self, a, b, k, near)
+        searches = searches + 1
+        check(near == true or not (a.id and a.id:find("^YOU_")), "a spot's walk is a near search")
+        return real(self, a, b, k, near)
+    end
+    local from = { id = "YOU_2548_reroute", mapID = RIVERGLADES, x = 0.256, y = 0.716 }
+    local container = World:GetContainerForMap(RIVERGLADES, nil, from.x, from.y)
+    local graph = { adjacency = {} }
+    addon.TravelGraph:AddStart(graph, ctx, from)
+    R.Between = real
+    check(searches <= addon.TravelGraph.ROUND_TRIES and searches < #container.nodes,
+        ("at most %d searches from the spot, of %d nodes: %d"):format(addon.TravelGraph.ROUND_TRIES, #container.nodes, searches))
+    check(graph.adjacency[from.id] and #graph.adjacency[from.id] > 0, "and it still walks somewhere")
+end

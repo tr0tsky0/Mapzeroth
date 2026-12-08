@@ -692,15 +692,17 @@ end
 local routes, routeCount = {}, 0
 local MAX_ROUTES = 4000
 local route
-function RoadNet:Route(continent, ax, ay, bx, by, k)
+-- `near` (optional): look only for a way round within NEAR_DETOUR straight lines and NEAR_EXTRA yards (a walk from the
+-- player's spot to a nearby node, TravelGraph's spotWalks: the route goes on from another node if this one is far round).
+function RoadNet:Route(continent, ax, ay, bx, by, k, near)
     k = k or self:Offroad()
-    local key = table.concat({ tostring(continent), ax, ay, bx, by, k }, ",")
+    local key = table.concat({ tostring(continent), ax, ay, bx, by, k, near and "n" or "" }, ",")
     local hit = routes[key]
     if hit then
         if not hit[1] then return nil, hit[2], nil, hit[4] end
         return hit[1], hit[2], hit[3]
     end
-    local length, straight, points, noWay = route(self, continent, ax, ay, bx, by, k)
+    local length, straight, points, noWay = route(self, continent, ax, ay, bx, by, k, near)
     if routeCount >= MAX_ROUTES then routes, routeCount = {}, 0 end
     routes[key] = { length or false, straight, points, noWay }
     routeCount = routeCount + 1
@@ -714,8 +716,12 @@ function RoadNet:ClearRoutes() routes, routeCount = {}, 0 end
 -- (a valley ringed by mountains, a ledge), which would otherwise go over the whole continent's roads and trails.
 RoadNet.MAX_DETOUR = 3
 RoadNet.DETOUR_EXTRA = 1500
+RoadNet.NEAR_DETOUR = 2
+RoadNet.NEAR_EXTRA = 400
+RoadNet.NEAR_SNAP = 200
+RoadNet.NEAR_EXIT = 300
 
-route = function(self, continent, ax, ay, bx, by, k)
+route = function(self, continent, ax, ay, bx, by, k, near)
     local straight = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
     local blocked = blockedFor(continent)
     if straight < self.MIN_WALK then return nil, straight end
@@ -738,7 +744,9 @@ route = function(self, continent, ax, ay, bx, by, k)
         return water and extra * wetYards(water, x1, y1, x2, y2) or 0
     end
     local direct = clear and (k * straight + (water and extra * wetYards(water, ax, ay, bx, by) or 0)) or INF
-    local limit = math.min(direct, k * (self.MAX_DETOUR * straight + self.DETOUR_EXTRA))
+    local limit = near and k * (self.NEAR_DETOUR * straight + self.NEAR_EXTRA)
+        or k * (self.MAX_DETOUR * straight + self.DETOUR_EXTRA)
+    limit = math.min(direct, limit)
     local best, bestPoints, bestVia, bestExit = limit, nil, nil, nil
 
     -- Onto the road: every segment near A, joined towards each of its ends. A segment can also be joined and left
@@ -752,7 +760,10 @@ route = function(self, continent, ax, ay, bx, by, k)
             push(heap, cost + h(v), v)
         end
     end
-    local radius = clear and math.min(self.MAX_SNAP, straight) or self.MAX_SNAP
+    -- A near search (a spot's walk) joins only road and trail this close: trails run through all open ground, and every
+    -- segment near costs a line test or two (hundreds of segments within MAX_SNAP, most of a search's time).
+    local radius = near and self.NEAR_SNAP or self.MAX_SNAP
+    if clear then radius = math.min(radius, straight) end
     for _, s in ipairs(segmentsNear(g, ax, ay, radius)) do
         local i, j = sa[s], sb[s]
         if trail[i] and trail[j] then
@@ -795,13 +806,17 @@ route = function(self, continent, ax, ay, bx, by, k)
     end
 
     -- Along the road, A*: at each vertex, and part way along each road segment out of it, the way off to B is tried.
+    -- A near search leaves the road or trail for B only this close to it: each try is a line test, and a near walk's
+    -- last stretch across open ground is short anyway.
+    local reach = near and self.NEAR_EXIT or INF
     while #heap > 0 do
         local f, u = pop(heap)
         if f >= best or f >= limit then break end
         if not closed[u] then
             closed[u] = true
             local du = dist[u]
-            local off = du + k * h(u)
+            local hu = h(u)
+            local off = hu <= reach and du + k * hu or INF
             if off < best then off = off + open(vx[u], vy[u], bx, by) end
             if off < best then best, bestVia, bestExit, bestPoints = off, u, nil, nil end
             local list = adj[u]
@@ -813,6 +828,7 @@ route = function(self, continent, ax, ay, bx, by, k)
                 else
                     -- Leaving part way along the road u -> v.
                     local ox, oy, cost = join(k, bx, by, vx[v], vy[v], vx[u], vy[u])
+                    if reach < INF and (ox - bx) ^ 2 + (oy - by) ^ 2 > reach * reach then cost = INF end
                     if du + cost < best then cost = cost + open(ox, oy, bx, by) end
                     if du + cost < best then best, bestVia, bestExit, bestPoints = du + cost, u, { x = ox, y = oy }, nil end
                 end
@@ -902,7 +918,7 @@ end
 -- streets (when drawn); one with an end in a city, otherwise, or indoors, has none. Returns the way's length, the
 -- straight line's, the points to draw, the continent, and drawOnly: true when the way is only to draw (a measured
 -- city's streets), not to time the walk by.
-function RoadNet:Between(a, b, k)
+function RoadNet:Between(a, b, k, near)
     if indoors(a) or indoors(b) then return nil end
     local key
     local streets = a.mapID and a.mapID == b.mapID and addon.CityPaths and addon.CityPaths[a.mapID]
@@ -925,7 +941,7 @@ function RoadNet:Between(a, b, k)
     local ax, ay, ac = addon.TravelGraph.WorldPosition(a)
     local bx, by, bc = addon.TravelGraph.WorldPosition(b)
     if not (ax and bx) or ac == nil or ac ~= bc then return nil end
-    local cost, straight, points, noWay = self:Route(key or ac, ax, ay, bx, by, k)
+    local cost, straight, points, noWay = self:Route(key or ac, ax, ay, bx, by, k, near)
     -- A city whose walking was measured in game (PathFactors.lua) keeps that for its walking times: its streets are
     -- flat lines, and real city walking (stairs, ramps, corners) measured well above their length. They are drawn.
     local drawOnly = key ~= nil and addon.PathFactors and addon.PathFactors[a.mapID] ~= nil or false
