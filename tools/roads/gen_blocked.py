@@ -12,7 +12,7 @@ blocked ground rings are filled (a hilltop or a ledge no walk reaches).
 Trails: the middle lines of the open ground (Zhang-Suen thinning of the open cells, traced into a graph, spurs under
 MIN_SPUR and loops under LOOP pruned, Douglas-Peucker with DP_EPS) and roads' hops, kept only where they keep at
 least CLEAR yd from blocked ground... RoadNet adds them to the continent's roads: the way round a ridge where no
-road goes. In choosing the way a yard of trail scores as a yard of open ground does.
+road goes. Piers, bridges and tunnels (decks.py: walkable model surfaces) go in as trails too. In choosing the way a yard of trail scores as a yard of open ground does.
 
 Output: addon.RoadBlocked = { cell, origin, [instance] = { r0 = first row, "row", ... } } in the same run format
 as Steep.lua was (gen_steep.encode), and addon.RoadTrails = { [instance] = { "trail", ... } }: each trail's cells,
@@ -65,6 +65,12 @@ def cells(instance, log):
     gen_parts.NODE_CLEAR = NODE_CLEAR
     q, free = gen_parts.walkable(instance, gen_parts.LIMIT, rc, log)
     b = ~free
+    # Piers and bridges (decks.py) are open ground on the flat map: nothing stands over them. Tunnels aren't cleared:
+    # that would open the mountain over them (their trails are the way through).
+    import decks
+    _, _, _, deck = decks.load(instance, log)
+    kind = decks.KINDS.get(instance)
+    b &= ~(deck & ((kind & decks.UNDERGROUND) == 0))
     H, W = b.shape
     H2, W2 = H // 2 * 2, W // 2 * 2
     n = b[:H2, :W2].reshape(H2 // 2, 2, W2 // 2, 2).sum(axis=(1, 3))
@@ -110,6 +116,17 @@ def trails(blocked, deep, r0, c0, log):
         if len(q) >= 2:
             out.append(q)
     log("  trails: %d lines, %d points (%.0fs)" % (len(out), sum(len(p) for p in out), time.time() - t0))
+    return out
+
+
+def deck_lines(instance, log):
+    """Piers, bridges and tunnels (decks.py) as more trails: the ways over deep water, a gorge or through a ridge
+    that the flat blocked map can't show. They go in as trails, not roads, so the blocked map isn't cleared along them
+    (a tunnel would open the mountain over it)."""
+    import decks
+    q, _, _, deck = decks.load(instance, log)
+    out = decks.lines(deck, q, log)
+    log("  decks: %d lines, %d points" % (len(out), sum(len(p) for p in out)))
     return out
 
 
@@ -218,6 +235,7 @@ def main():
             L.append("        " + " ".join('"%s",' % s for s in rows[k:k + 8]))
         L.append("    },")
         polys = trails(blocked, deep, r0, c0, log)
+        polys += deck_lines(instance, log)
         T.append("    [%d] = {   -- %s" % (instance, name))
         enc = [encode_trail(p) for p in polys]
         for k in range(0, len(enc), 6):

@@ -57,20 +57,6 @@ addon.Nodes.EasternKingdoms = {
     { id = "TAXI_3203", container = "easternkingdoms.riverglades",      mapID = 2548, x = 0.5961, y = 0.4506 }, -- Rog'mar (VERIFY in-game once level cap allows)
     { id = "TAXI_3276", container = "easternkingdoms.riverglades",      mapID = 2548, x = 0.6059, y = 0.8157 }, -- Farholde Keep (flown from in game 2026-10-18)
     -- No flight master at Powderfuse Port (checked in game 2026-10-18), though a slot for one shows on the Alliance flight map.
-    -- The pass between Riverglades' western highlands and its valley, at the pools by Twilight's Shroud (area 16685,
-    -- a part of Riverglades in the game's AreaTable): one spot on each side of the highlands' region line
-    -- (Containers.lua), 30 yd apart, joined in Edges.lua. Placed from the zone's map art, not yet captured in game.
-    { id = "PASS_TWILIGHTS_SHROUD_WEST", container = "easternkingdoms.riverglades", mapID = 2548, x = 0.3000, y = 0.5450, area = 16685 },
-    { id = "PASS_TWILIGHTS_SHROUD",      container = "easternkingdoms.riverglades",      mapID = 2548, x = 0.3000, y = 0.5350, area = 16685 },
-    -- Coldridge Pass, the tunnel out of Coldridge Valley (Containers.lua): one end in the valley's northeast corner,
-    -- the other where it comes out into Dun Morogh's main valley, both from the extent of the tunnel's area (800) in the
-    -- terrain files. Not yet captured in game.
-    { id = "PASS_COLDRIDGE_PASS_VALLEY", container = "easternkingdoms.dun_morogh", mapID = 1426, x = 0.3200, y = 0.7300, area = 800 },
-    { id = "PASS_COLDRIDGE_PASS",        container = "easternkingdoms.dun_morogh",           mapID = 1426, x = 0.3520, y = 0.6050, area = 800 },
-    -- Dalaran's gate, on the south side of its walls (Shaun, 2026-12-07): one spot each side of the city's region line
-    -- (Containers.lua). Horde can walk in too, at their own risk.
-    { id = "PASS_DALARAN_GATE_INSIDE", container = "easternkingdoms.alterac_mountains", mapID = 1416, x = 0.2180, y = 0.8150, area = 279 },
-    { id = "PASS_DALARAN_GATE",        container = "easternkingdoms.alterac_mountains",         mapID = 1416, x = 0.2190, y = 0.8350, area = 279 },
 
     -- Docks / zeppelin towers — estimated the same way as Nodes_Kalimdor.lua's
     -- (Atlas map calibration + /mzdump resolve). VERIFY IN-GAME.

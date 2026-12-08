@@ -30,8 +30,6 @@ local World = addon.World
 local RIVERGLADES, REDRIDGE, TELDRASSIL = 2548, 1433, 1438
 check(World:GetContainer("easternkingdoms.riverglades.west") == nil and World:GetContainer("kalimdor.teldrassil.ruttheran") == nil,
     "the drawn parts are gone")
-check(World:GetNodeContainer("PASS_TWILIGHTS_SHROUD_WEST") == World:GetContainer("easternkingdoms.riverglades"),
-    "their nodes are in the zone")
 check(addon.TravelGraph:ShippedGeometry(), "the shipped geometry fits the nodes")
 
 local ctx = makeCtx({ faction = "Alliance", level = 37 })
@@ -80,11 +78,20 @@ local inn = { id = "QUEST_1433_536_890", mapID = REDRIDGE, x = 0.268, y = 0.445 
 plan, via = route(strip, inn)
 check(plan and not straight(plan, strip), "out of the strip another way: " .. via)
 
--- Coldridge Valley's way out is its tunnel (an edge of its own: the terrain shows no way through the mountain).
+-- Coldridge Valley's way out is its tunnel: the terrain shows no way through the mountain, and the tunnel is a deck
+-- (tools/roads/decks.py: a walkable model surface under the terrain), one of the trails. The walk goes through it, at
+-- world -6137, 79 to -6062, 46 (until 2026-12-08 two hand-placed pass nodes and an edge of their own).
 local DUN_MOROGH, ALTERAC, DESOLACE = 1426, 1416, 1443
-plan, via = route({ id = "YOU_1426_570_1340", mapID = DUN_MOROGH, x = 0.285, y = 0.670 },
-    { id = "QUEST_1426_940_960", mapID = DUN_MOROGH, x = 0.470, y = 0.480 })
-check(plan and via:find("PASS_COLDRIDGE_PASS", 1, true), "Anvilmar to Kharanos by the tunnel: " .. via)
+local anvilmar = { id = "YOU_1426_570_1340", mapID = DUN_MOROGH, x = 0.285, y = 0.670 }
+local kharanos = { id = "QUEST_1426_940_960", mapID = DUN_MOROGH, x = 0.470, y = 0.480 }
+plan, via = route(anvilmar, kharanos)
+check(plan and plan.raw[#plan.raw].to == kharanos.id, "Anvilmar to Kharanos: " .. via)
+local _, _, points = addon.RoadNet:Between(anvilmar, kharanos)
+local inTunnel = false
+for _, p in ipairs(points or {}) do
+    if math.sqrt((p.x + 6100) ^ 2 + (p.y - 60) ^ 2) < 40 then inTunnel = true end
+end
+check(inTunnel, "the walk goes through the tunnel")
 
 -- Out of Dalaran's walls, and up to Nijel's Point: a route each, not over the wall or the cliff.
 local inside = { id = "YOU_1416_300_1400", mapID = ALTERAC, x = 0.150, y = 0.700 }

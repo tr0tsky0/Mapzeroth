@@ -488,10 +488,11 @@ do
     check(wet < 10, ("and swims none of the lake: %.0f yd of %s"):format(wet, tostring(len)))
 end
 
--- Auberdine's piers (tools/roads/links/darkshore.json): one long pier out from the harbour, crossed by a second one
--- out over deep water, which counts as blocked ground. Before they were drawn, a walk from the town to a ship's pier
--- had no way and was drawn as one straight line. Now, in both modes, it goes along the piers, the Rut'theran and
--- Menethil piers by way of the crossing, and no stretch of it crosses blocked ground.
+-- Auberdine's piers: one long pier out from the harbour, crossed by a second one out over deep water, which counts as
+-- blocked ground. Before they were drawn (by hand, then from the models: tools/roads/decks.py, 2026-12-08), a walk from
+-- the town to a ship's pier had no way and was drawn as one straight line. Now, in both modes, it goes along the piers,
+-- the Rut'theran and Menethil piers by way of the crossing (near world 6500, 794), and no stretch of it crosses blocked
+-- ground.
 do
     addon.RoadData = shipped
     RoadNet:Reset()
@@ -508,7 +509,7 @@ do
             local px, py, wall, crossing = tx, ty, false, false
             for _, p in ipairs(points or {}) do
                 if RoadNet:Crosses(1, px, py, p.x, p.y) then wall = true end
-                if math.abs(p.x - 6500) < 3 and math.abs(p.y - 794) < 3 then crossing = true end
+                if math.abs(p.x - 6500) < 12 and math.abs(p.y - 794) < 12 then crossing = true end
                 px, py = p.x, p.y
             end
             if RoadNet:Crosses(1, px, py, dx, dy) then wall = true end

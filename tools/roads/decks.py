@@ -357,9 +357,11 @@ def load(instance, log=print):
         z = np.load(path)
         if int(z["version"]) == VERSION and int(z["up"]) == UP:
             q = quads.load(instance, log=log)
+            KINDS[instance] = z["kind"]
             return q, z["cand"], z["deep"], z["deck"]
     q, cand, deep, deck = build(instance, log)
-    np.savez_compressed(path, version=VERSION, up=UP, cand=cand, deep=deep, deck=deck, kind=KIND[instance] * deck)
+    KINDS[instance] = KIND[instance] * deck
+    np.savez_compressed(path, version=VERSION, up=UP, cand=cand, deep=deep, deck=deck, kind=KINDS[instance])
     return q, cand, deep, deck
 
 
@@ -372,6 +374,8 @@ def to_cells(m):
 NODES = {}
 MOUTH = {}
 KIND = {}
+KINDS = {}       # instance -> per quad, the kinds of deck it is (bits: 1 deep water, 2 span, 4 underground, 8 steep)
+UNDERGROUND = 4
 
 # Sites to draw: (file name, uiMap, x, y (0..100), half-width in yd)
 SITES = [

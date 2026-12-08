@@ -36,8 +36,8 @@ addon.Nodes.Kalimdor = {
     { id = "TAXI_33", container = "kalimdor.stonetalon_mountains", mapID = 1442, x = 0.3654, y = 0.0723 }, -- Stonetalon Peak
     { id = "TAXI_37", container = "kalimdor.desolace",             mapID = 1443, x = 0.6467, y = 0.1044 }, -- Nijel's Point
     { id = "TAXI_38", container = "kalimdor.desolace",             mapID = 1443, x = 0.2156, y = 0.7404 }, -- Shadowprey Village
-    -- Nijel's Point's one way in, at 64.8, 13.4 (Shaun, 2026-12-07): one spot each side of the town's region line
-    -- (Containers.lua), joined in Edges.lua.
+    -- Nijel's Point's one way in, its ramp at 64.8, 13.4 (Shaun, 2026-12-07): one spot each side of it, joined in
+    -- Edges.lua. The terrain data doesn't find the ramp (without these, Desolace up to Nijel's Point has no walk).
     { id = "PASS_NIJELS_POINT_INSIDE", container = "kalimdor.desolace", mapID = 1443, x = 0.6480, y = 0.1250, area = 608 },
     { id = "PASS_NIJELS_POINT",        container = "kalimdor.desolace",              mapID = 1443, x = 0.6480, y = 0.1400, area = 608 },
     { id = "TAXI_39", container = "kalimdor.tanaris",              mapID = 1446, x = 0.5095, y = 0.2933 }, -- Gadgetzan
