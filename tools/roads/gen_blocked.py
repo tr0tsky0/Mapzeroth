@@ -65,12 +65,14 @@ def cells(instance, log):
     gen_parts.NODE_CLEAR = NODE_CLEAR
     q, free = gen_parts.walkable(instance, gen_parts.LIMIT, rc, log)
     b = ~free
-    # Piers and bridges (decks.py) are open ground on the flat map: nothing stands over them. Tunnels aren't cleared:
-    # that would open the mountain over them (their trails are the way through).
+    # Piers (decks.py) are open ground on the flat map: nothing stands over them. Tunnels aren't cleared: that would
+    # open the mountain over them (their trails are the way through).
     import decks
     _, _, _, deck = decks.load(instance, log)
     kind = decks.KINDS.get(instance)
-    b &= ~(deck & ((kind & decks.UNDERGROUND) == 0))
+    # Only a deck over deep water (a pier) is cleared: Dalaran's floor over its steep ramparts is a deck too, and
+    # clearing that opened the city's wall all round. A bridge over a gorge needs no clearing: its trail is the way.
+    b &= ~(deck & ((kind & 1) != 0) & ((kind & decks.UNDERGROUND) == 0))
     H, W = b.shape
     H2, W2 = H // 2 * 2, W // 2 * 2
     n = b[:H2, :W2].reshape(H2 // 2, 2, W2 // 2, 2).sum(axis=(1, 3))

@@ -15,7 +15,8 @@ triangles as models.py), per terrain quad (~4.17 yd):
     under the terrain (a tunnel), or on blocked steep ground (a bridge's ends, a ramp). A floor at ground level and a
     roof (nothing steps up onto it) aren't;
   * pieces of deck over deep water are kept (piers); any other piece only where two of its mouths are DETOUR times
-    further apart over open ground, or not joined at all (bridges, tunnels; not caves, mines or rock tops).
+    further apart over open ground, or not joined at all, and no wider on average than MAX_WIDTH (bridges, tunnels;
+    not caves, mines, rock tops or a town's raised floor: Dalaran's, reached over its ramparts, crossed its wall).
 
 Each piece's middle lines (cells, as gen_blocked's trails) are what the planner would use: roads over the decks,
 added without clearing the blocked map, so a tunnel can't open the mountain above it. Cached in
@@ -52,9 +53,11 @@ DEEP = 1.5          # yd of water: swum
 UNDER = 1.0         # yd under the terrain: inside the ground (a tunnel, or a buried rock)
 DETOUR = 2.0        # a crossing's mouths are this many times further apart over open ground (or not joined)
 MARGIN = 60         # quads round a piece searched for the way over open ground
+WET = 0.2           # of a piece's quads over deep water: a pier, kept whatever its shape
+MAX_WIDTH = 10      # quads (~42 yd): a crossing is a bridge or a tunnel, long and narrow (area over length)
 APART = 10          # quads (~42 yd) between two mouths of a crossing
 MIN_DECK = 8        # quads: smaller pieces of deck go (a rock's top on a slope)
-VERSION = 6
+VERSION = 9
 UP = 1              # +1 / -1: which winding faces up (picked by checking the sites; see main)
 
 
@@ -294,13 +297,19 @@ def crossings(deck, kind, opn, mouth, log):
     H, W = deck.shape
     keep = np.zeros(n + 1, bool)
     wet = np.zeros(n + 1, bool)
-    wet[lab[((kind & 1) > 0) & deck]] = True
+    # a pier: a good part of it over deep water (Dalaran's floor has one quad over its fountain)
+    wet_n = np.bincount(lab[((kind & 1) > 0) & deck], minlength=n + 1)
+    wet[:] = (wet_n > 0) & (wet_n >= WET * np.bincount(lab.ravel(), minlength=n + 1))
+    wet[0] = False
     sl = ndfind(lab, n)
+    size = np.bincount(lab.ravel(), minlength=n + 1)
     for p in range(1, n + 1):
         if wet[p] or sl[p] is None:
             continue
         r0, r1, c0, c1 = sl[p]
         if (r1 - r0) + (c1 - c0) < APART:
+            continue
+        if size[p] / np.hypot(r1 - r0, c1 - c0) > MAX_WIDTH:     # a town's floor (Dalaran), a cave's chambers
             continue
         R0, R1, C0, C1 = max(r0 - MARGIN, 0), min(r1 + MARGIN, H), max(c0 - MARGIN, 0), min(c1 + MARGIN, W)
         piece = lab[R0:R1, C0:C1] == p
