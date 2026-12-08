@@ -40,6 +40,9 @@ ZONES = {
                  "tiles": (35, 48, 39, 50), "px": 192},
     "silithus": {"title": "Silithus", "wdt": 782779, "instance": 1, "ui_map": 1451,
                  "tiles": (27, 43, 33, 47), "px": 192},
+    # Auberdine's piers (one WMO, "auberdine", out over deep water) aren't painted ground: traced from the minimap.
+    "darkshore": {"title": "Darkshore", "wdt": 782779, "instance": 1, "ui_map": 1439,
+                  "tiles": (26, 16, 38, 24), "px": 160},
 }
 
 SNAP_YD = 25            # a drawn line's end this near a road joins it there

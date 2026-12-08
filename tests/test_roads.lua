@@ -487,3 +487,33 @@ do
     wet = wet + RoadNet:WetYards(0, px, py, bx, by)
     check(wet < 10, ("and swims none of the lake: %.0f yd of %s"):format(wet, tostring(len)))
 end
+
+-- Auberdine's piers (tools/roads/links/darkshore.json): one long pier out from the harbour, crossed by a second one
+-- out over deep water, which counts as blocked ground. Before they were drawn, a walk from the town to a ship's pier
+-- had no way and was drawn as one straight line. Now, in both modes, it goes along the piers, the Rut'theran and
+-- Menethil piers by way of the crossing, and no stretch of it crosses blocked ground.
+do
+    addon.RoadData = shipped
+    RoadNet:Reset()
+    local tx, ty = 6412, 518                                  -- TOWN_AUBERDINE (Darkshore 37.0, 44.0)
+    local docks = {                                           -- each dock node's spot, as Darkshore's map places it
+        DOCK_AUBERDINE_STORMWIND = { 6543, 926 }, DOCK_AUBERDINE_RUTTHERAN = { 6581, 768 },
+        DOCK_AUBERDINE_MENETHIL = { 6420, 821 },
+    }
+    for _, mode in ipairs({ "safest", "fastest" }) do
+        for _, id in ipairs({ "DOCK_AUBERDINE_STORMWIND", "DOCK_AUBERDINE_RUTTHERAN", "DOCK_AUBERDINE_MENETHIL" }) do
+            local dx, dy = docks[id][1], docks[id][2]
+            local len, _, points, noWay = RoadNet:Route(1, tx, ty, dx, dy, RoadNet.MODES[mode])
+            check(len and points and not noWay, mode .. ": a way from Auberdine to " .. id .. ": " .. tostring(len))
+            local px, py, wall, crossing = tx, ty, false, false
+            for _, p in ipairs(points or {}) do
+                if RoadNet:Crosses(1, px, py, p.x, p.y) then wall = true end
+                if math.abs(p.x - 6500) < 3 and math.abs(p.y - 794) < 3 then crossing = true end
+                px, py = p.x, p.y
+            end
+            if RoadNet:Crosses(1, px, py, dx, dy) then wall = true end
+            check(not wall, mode .. ": and it crosses no blocked ground to " .. id)
+            check(crossing or id == "DOCK_AUBERDINE_STORMWIND", mode .. ": by way of the piers' crossing to " .. id)
+        end
+    end
+end
