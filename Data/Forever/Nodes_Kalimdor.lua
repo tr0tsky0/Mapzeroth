@@ -80,8 +80,10 @@ addon.Nodes.Kalimdor = {
     { id = "DOCK_RATCHET",      container = "kalimdor.the_barrens",          mapID = 1413, x = 0.6370, y = 0.3870 }, -- Ratchet Harbor (user, in game 2026-11-21; the estimate was 64.5, 50.8)
     { id = "DOCK_THERAMORE",    container = "kalimdor.dustwallow_marsh",     mapID = 1445, x = 0.7150, y = 0.5635 }, -- Theramore Isle Harbor (captured live; the earlier estimate was ~16% off in y)
     { id = "DOCK_STEAMWHEEDLE", container = "kalimdor.tanaris",              mapID = 1446, x = 0.6836, y = 0.2302, area = 977 }, -- Steamwheedle Port (captured live; the boat to Powderfuse Port)
-    { id = "DOCK_FEATHERMOON",  container = "kalimdor.feralas",              mapID = 1444, x = 0.2780, y = 0.3171 }, -- Feathermoon Stronghold Harbor (ESTIMATED)
-    { id = "DOCK_FORGOTTENCOAST", container = "kalimdor.feralas",           mapID = 1444, x = 0.3542, y = 0.5040 }, -- Forgotten Coast Harbor (ESTIMATED)
+    -- The Feathermoon ferry's two piers, from the models placed in Forever's map files (2026-12-08; not yet captured
+    -- live). The old estimates (27.8, 31.7 and 35.4, 50.4) were both out at sea, with no walk to either shore.
+    { id = "DOCK_FEATHERMOON",  container = "kalimdor.feralas",              mapID = 1444, x = 0.3102, y = 0.4110 }, -- Feathermoon Stronghold Harbor: the pier north of the stronghold, Sardor Isle
+    { id = "DOCK_FORGOTTENCOAST", container = "kalimdor.feralas",           mapID = 1444, x = 0.4420, y = 0.4276 }, -- Forgotten Coast Harbor: the mainland pier's landward end
     { id = "ZEPPELIN_ORGRIMMAR_GROMGOL", container = "kalimdor.durotar", mapID = 1411, x = 0.5070, y = 0.1280 }, -- Orgrimmar Zeppelin Tower, the Grom'gol platform (captured live)
     { id = "ZEPPELIN_ORGRIMMAR_TIRISFAL", container = "kalimdor.durotar", mapID = 1411, x = 0.5080, y = 0.1370 }, -- Orgrimmar Zeppelin Tower, the Undercity platform (captured live)
 

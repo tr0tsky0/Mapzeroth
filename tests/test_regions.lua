@@ -15,6 +15,7 @@ local BOUNDS = {
     [1426] = { -7160.417, -3122.917, -3877.083, 1802.083, 0 },    -- Dun Morogh
     [1416] = { -366.667, -2016.667, 1500.0, 783.333, 0 },         -- Alterac Mountains
     [1443] = { -2545.833, -262.5, 452.083, 4233.333, 1 },         -- Desolace
+    [1444] = { -7000.0, -1508.333, -2366.667, 5441.667, 1 },      -- Feralas
 }
 C_Map = C_Map or {}
 C_Map.GetMapInfo = C_Map.GetMapInfo or function() return nil end
@@ -92,6 +93,22 @@ check(plan and plan.raw[#plan.raw].to == "QUEST_1416_800_1400", "Dalaran out to 
 local below = { id = "YOU_1443_1100_1100", mapID = DESOLACE, x = 0.550, y = 0.550 }
 plan, via = route(below, { id = "QUEST_1443_1320_140", mapID = DESOLACE, x = 0.660, y = 0.070 })
 check(plan and plan.raw[#plan.raw].to == "QUEST_1443_1320_140", "Desolace up to Nijel's Point: " .. via)
+
+-- Feathermoon Stronghold is on an island: from the mainland, without its flight point, the way over is the ferry from
+-- the Forgotten Coast. Both piers were once placed out at sea, with no walk to either, and there was no route at all
+-- (seen in game 2026-12-08).
+do
+    local FERALAS = 1444
+    local fctx = makeCtx({ faction = "Alliance", level = 45, flights = function(id) return id ~= "TAXI_41" end })
+    local session = addon.Journey:Build(fctx, { id = "YOU_1444_1000_900", mapID = FERALAS, x = 0.500, y = 0.450 },
+        { { id = "QUEST_1444_620_900", mapID = FERALAS, x = 0.310, y = 0.450 } })
+    local p = session and addon.Journey:PlanEntry(session, { nodeIDs = { "QUEST_1444_620_900" } })
+    local steps = {}
+    for _, step in ipairs(p and p.raw or {}) do steps[#steps + 1] = step.method .. ":" .. step.to end
+    local v = table.concat(steps, " > ")
+    check(p and p.raw[#p.raw].to == "QUEST_1444_620_900" and v:find("ship:DOCK_FEATHERMOON", 1, true),
+        "the mainland to Feathermoon by the ferry: " .. v)
+end
 
 -- A spot blocked ground leaves no way out of (Rut'theran's dock, a pier over deep water): it still walks to its nearest
 -- node, so a route starts.

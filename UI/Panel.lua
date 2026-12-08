@@ -1724,6 +1724,18 @@ local function onScreen()
     return ui and ui.frame:IsVisible() and true or false
 end
 
+-- A route asked for from outside the window (a quest's arrow, a map waypoint, the quick search, another addon) is
+-- started once it is planned. When there is none, the window says so, but it may not be on screen: docked to a closed
+-- map it stays "shown" and unseen, so the player saw nothing at all (Feathermoon, 2026-12-08). Then the screen's error
+-- line says it.
+local function startPlanned(plan)
+    if plan then
+        Panel:StartRoute()
+    elseif not onScreen() and UIErrorsFrame then
+        UIErrorsFrame:AddMessage(L["ROUTE_NONE"], 1, 0.1, 0.1)
+    end
+end
+
 -- The player set or cleared their map waypoint, or followed another quest. Only while the window is up: a closed one
 -- is filled afresh when it opens (Refresh), and pricing an open section here plans routes no one sees (the quest
 -- followed changes on every accept and turn-in, in the middle of questing).
@@ -1737,9 +1749,7 @@ function Panel:RouteToWaypoint()
     local waypoint = addon:GetWaypoint()
     if not waypoint then return false end
     if not (ui and ui.frame:IsShown()) then self:Toggle() end      -- not up: Toggle brings it up
-    self:ShowRoute(addon.Sections.WaypointPick(waypoint), function(plan)
-        if plan then Panel:StartRoute() end
-    end)
+    self:ShowRoute(addon.Sections.WaypointPick(waypoint), startPlanned)
     return true
 end
 
@@ -1749,9 +1759,7 @@ function Panel:RouteToQuest(questID)
     local quest = addon:GetQuestTarget(questID)
     if not quest then return false end
     if not (ui and ui.frame:IsShown()) then self:Toggle() end
-    self:ShowRoute(addon.Sections.QuestPick(quest), function(plan)
-        if plan then Panel:StartRoute() end
-    end)
+    self:ShowRoute(addon.Sections.QuestPick(quest), startPlanned)
     return true
 end
 
@@ -1761,9 +1769,7 @@ function Panel:RouteToCorpse()
     local corpse = addon:GetCorpseTarget()
     if not corpse then return false end
     if not (ui and ui.frame:IsShown()) then self:Toggle() end
-    self:ShowRoute(addon.Sections.CorpsePick(corpse), function(plan)
-        if plan then Panel:StartRoute() end
-    end)
+    self:ShowRoute(addon.Sections.CorpsePick(corpse), startPlanned)
     return true
 end
 
@@ -1772,9 +1778,7 @@ end
 function Panel:RouteToEntry(entry)
     if not entry then return false end
     if not (ui and ui.frame:IsShown()) then self:Toggle() end
-    self:ShowRoute(entry, function(plan)
-        if plan then Panel:StartRoute() end
-    end)
+    self:ShowRoute(entry, startPlanned)
     return true
 end
 
@@ -1784,9 +1788,7 @@ function Panel:RouteToPoints(name, points, start, onArrive)
     if not (ui and ui.frame:IsShown()) then self:Toggle() end
     local entry = addon.MultiRoute:Entry(name, points)
     entry.onArrive = onArrive                         -- called by Navigation when this trip ends there
-    self:ShowRoute(entry, start and function(plan)
-        if plan then Panel:StartRoute() end
-    end or nil)
+    self:ShowRoute(entry, start and startPlanned or nil)
 end
 
 -- The quest log changed (an objective done can move the quest's spot): only looked at while the window is up, since

@@ -267,8 +267,14 @@ local function restart(entry, plan)
     return true
 end
 
+-- No route from here to go on with: the trip stops, and the screen's error line says why (it used to just vanish).
+local function noRoute(self)
+    self:Stop()
+    if UIErrorsFrame then UIErrorsFrame:AddMessage(L["ROUTE_NONE"], 1, 0.1, 0.1) end
+end
+
 function Navigator:Replan(entry, returnTo)
-    if not restart(entry, Journey:PlanFromHere(entry, returnTo)) then self:Stop() end
+    if not restart(entry, Journey:PlanFromHere(entry, returnTo)) then noRoute(self) end
 end
 
 -- A trip put aside (the run back to the corpse, UI/Corpse.lua) taken up again: planned from here over several frames
@@ -277,7 +283,7 @@ function Navigator:Resume(entry, returnTo)
     local before = Navigation:CurrentPlan()
     addon.MultiRoute:Run(function(yield) return Journey:PlanFromHere(entry, returnTo, yield) end, function(plan)
         if Navigation:CurrentPlan() ~= before then return end          -- another trip started (or this one stopped)
-        if not restart(entry, plan) then self:Stop() end
+        if not restart(entry, plan) then noRoute(self) end
     end)
 end
 

@@ -124,7 +124,7 @@ for _, edge in ipairs({
     { from = "DOCK_MENETHIL_THERAMORE", to = "DOCK_THERAMORE", method = "ship", cost = 370, ride = 155, loadingScreens = 1, requirements = { faction = "Alliance" } }, -- Classic
     { from = "DOCK_AUBERDINE_RUTTHERAN", to = "DOCK_RUTTHERAN", method = "ship", cost = 190, ride = 65, loadingScreens = 0, requirements = { faction = "Alliance" } }, -- Classic, Teldrassil ferry; T = 65, D = 60 -> 2T + D = 190, same continent so no loading screen
     { from = "DOCK_BOOTYBAY", to = "DOCK_RATCHET", method = "ship", cost = 250, ride = 95, loadingScreens = 1 }, -- Classic, both factions, Steamwheedle Cartel; Eastern Kingdoms <-> Kalimdor so it has a loading screen; MEASURED live Ratchet -> Booty Bay: T = 95, D = 60 -> 2T + D = 250 (taken as the same both ways)
-    { from = "DOCK_FEATHERMOON", to = "DOCK_FORGOTTENCOAST", method = "ship", cost = 60, loadingScreens = 0, requirements = { faction = "Alliance" } }, -- Classic ferry to Sardor Isle; same continent, no loading screen (cost still a PLACEHOLDER)
+    { from = "DOCK_FEATHERMOON", to = "DOCK_FORGOTTENCOAST", method = "ship", cost = 180, ride = 75, loadingScreens = 0, requirements = { faction = "Alliance" } }, -- Classic ferry to Sardor Isle; same continent, no loading screen. ESTIMATED: ~870 yd between the piers, T = 75, D = 30 -> 2T + D = 180; to be timed live
 
     -- Skyborne starting-island ships. Shuttle-boat cost model (T = transit,
     -- D = dock time): best case T (boarding as it leaves), worst case 3T + 2D
