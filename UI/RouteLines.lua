@@ -539,7 +539,7 @@ end
 function RouteLines:Init()
     if state.hooked or not WorldMapFrame then return end
     state.hooked = true
-    addon.Options:OnChange(function(key) if key == "showRouteOnMap" or key == "roadPreference" then RouteLines:Redraw() end end)
+    addon.Options:OnChange(function(key) if key == "showRouteOnMap" or key == "routeMode" then RouteLines:Redraw() end end)
     WorldMapFrame:HookScript("OnShow", function() RouteLines:Redraw() end)
     if WorldMapFrame.OnMapChanged then
         hooksecurefunc(WorldMapFrame, "OnMapChanged", function() RouteLines:Redraw() end)

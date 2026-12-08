@@ -1054,8 +1054,16 @@ do
     check(w.roundTrip:GetChecked() and state.plan == planned, "ticking the chosen one again keeps it, without planning again")
     w.oneWay._scripts.OnClick(w.oneWay)
     check(not addon.Options:Get("roundTrip") and state.plan and not state.plan.back and state.planned == nil, "and back to one way")
+    -- Forever: safest or fastest walking, the same kind of pair.
+    check(w.safest._shown and w.fastest._shown and w.safest:GetChecked() and not w.fastest:GetChecked(),
+        "Forever: the route offers safest or fastest, safest to start with")
+    w.fastest._scripts.OnClick(w.fastest)
+    check(addon.Options:Get("routeMode") == "fastest" and w.fastest:GetChecked() and not w.safest:GetChecked() and state.plan,
+        "ticking fastest swaps the choice and plans again")
+    w.safest._scripts.OnClick(w.safest)
+    check(addon.Options:Get("routeMode") == "safest" and w.safest:GetChecked(), "and back to safest")
     addon.Panel:Query("")
-    check(not w.oneWay._shown and not w.roundTrip._shown, "the choice goes with the route")
+    check(not w.oneWay._shown and not w.roundTrip._shown and not w.safest._shown, "the choice goes with the route")
 end
 
 -- Searching still works, and lists everything.
@@ -1349,7 +1357,7 @@ pw.assumeFlights:Select(false)
 local sharing = subPages[addon.L["OPT_SHARING_TITLE"]]
 check(sharing and sharing.parent:GetID() == 42 and sharing.frame == addon.OptionsPanel.sharingFrame,
       "Forever: a Ley line sharing page is registered under Mapzeroth's")
-check(pw.showNavigator and pw.dropTomTom and pw.hideMinimap and pw.roads, "every main-page setting is built")
+check(pw.showNavigator and pw.dropTomTom and pw.hideMinimap, "every main-page setting is built")
 -- Forever's mage teleports use up a rune: the least saving to spend one, beside the longest cooldown.
 check(pw.reagentSaving and pw.reagentSaving.value._text == "2m 00s", "Forever: the reagent saving row shows 2 minutes: "
     .. tostring(pw.reagentSaving and pw.reagentSaving.value._text))

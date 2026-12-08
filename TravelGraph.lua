@@ -192,7 +192,9 @@ end
 -- opts (only tools/dump_geometry.py passes it): `roads` prices a walk by its road (RoadNet:Between) when it has one
 -- worth taking: dtf is then the road's length, with no path factor (the road is the real way), and the road's
 -- length over the straight line is noted per map in opts.ratios (both ends on that map), for the dump's
--- mapFactors.
+-- mapFactors. Each walk is priced in both route modes (RoadNet.MODES): dtf is Safest's, and a 4th field
+-- Fastest's where it differs. Either is false where blocked ground (Blocked.lua) leaves that mode no way between
+-- them; a walk with no way in either mode isn't an edge.
 local staticGeometry, staticGeneration
 
 TravelGraph.staticBuildCount = 0    -- for tests: how many times the expensive geometry pass actually ran
@@ -204,13 +206,14 @@ local function buildStaticGeometry(opts)
     local World = addon.World
     local geometry = {}
 
-    local function link(from, to, dtf, kind)
+    local function link(from, to, dtf, kind, fast)
         local list = geometry[from]
         if not list then list = {}; geometry[from] = list end
-        list[#list + 1] = { to, dtf, kind }
+        list[#list + 1] = { to, dtf, kind, fast }
     end
 
     -- Walking: every pair of nodes in one container (into an inn only, never out of one or between two).
+    local cutOff = {}           -- pairs blocked ground leaves no way between: { a, b, straight yards, leafA, leafB }
     World:ForEachContainer(function(container)
         local list = container.nodes
         if #list < 2 then return end
@@ -220,10 +223,12 @@ local function buildStaticGeometry(opts)
                 local leafA, leafB = isLeaf(a), isLeaf(b)
                 local dist = not (leafA and leafB) and insideCity(a) == insideCity(b) and TravelGraph.DistanceProvider(a, b)
                 if dist then
-                    local dtf = dist * pathFactor(a, b)
+                    local dtf, fast = dist * pathFactor(a, b), nil
                     if roads then
-                        local road, straight, _, _, drawOnly = roads:Between(a, b, roads:DefaultOffroad())
-                        if road and not drawOnly then
+                        local road, straight, _, _, drawOnly, noWay = roads:Between(a, b, roads:Offroad("safest"))
+                        if noWay then
+                            dtf = false
+                        elseif road and not drawOnly then
                             dtf = road
                             if a.mapID == b.mapID and opts.ratios then
                                 local list = opts.ratios[a.mapID] or {}
@@ -231,13 +236,51 @@ local function buildStaticGeometry(opts)
                                 list[#list + 1] = road / straight
                             end
                         end
+                        local froad, _, _, _, fdraw, fnoWay = roads:Between(a, b, roads:Offroad("fastest"))
+                        if fnoWay then
+                            fast = false
+                        else
+                            fast = froad and not fdraw and froad or dist * pathFactor(a, b)
+                        end
+                        if fast == dtf then fast = nil end
                     end
-                    if not leafA then link(a.id, b.id, dtf, "walk") end
-                    if not leafB then link(b.id, a.id, dtf, "walk") end
+                    if dtf or fast then
+                        if not leafA then link(a.id, b.id, dtf, "walk", fast) end
+                        if not leafB then link(b.id, a.id, dtf, "walk", fast) end
+                    else
+                        cutOff[#cutOff + 1] = { a, b, dist * pathFactor(a, b), leafA, leafB }
+                    end
                 end
             end
         end
     end)
+
+    -- A node blocked ground leaves with no walk at all (a pier over deep water, a spot the cells got wrong) keeps one:
+    -- the straight line to its nearest node, as before there was blocked ground. Better a walk over a wall than a
+    -- place no route reaches; the nearest only, so it isn't a way past the wall for everything else (Rut'theran's dock
+    -- to Dolanaar, up the tree).
+    local walks = {}
+    for from, list in pairs(geometry) do
+        for _, e in ipairs(list) do
+            if e[3] == "walk" then walks[from] = true; walks[e[1]] = true end
+        end
+    end
+    local nearest = {}
+    for _, pair in ipairs(cutOff) do
+        for side = 1, 2 do
+            local node = pair[side]
+            if not walks[node.id] and (not nearest[node.id] or pair[3] < nearest[node.id][3]) then nearest[node.id] = pair end
+        end
+    end
+    local added = {}
+    for _, pair in pairs(nearest) do
+        if not added[pair] then
+            added[pair] = true
+            local a, b, yards, leafA, leafB = pair[1], pair[2], pair[3], pair[4], pair[5]
+            if not leafA then link(a.id, b.id, yards, "walk") end
+            if not leafB then link(b.id, a.id, yards, "walk") end
+        end
+    end
 
     -- The two sides of each city gate: a step through it takes no time of its own, at any speed.
     for _, wall in pairs(cityWalls()) do
@@ -300,15 +343,22 @@ end
 -- addon.GeometryPacked is the shipped file's compact form (written by tools/dump_geometry.py): `ids` lists every
 -- node that has an edge, and `walk` / `gate` / `fly` are rows { from, to, dtf, to, dtf, ... } of 1-based
 -- indexes into `ids`, each pair written once (every edge has an identical reverse, so it's mirrored here).
--- Unpacking gives the { to, dtf, kind } lists above.
+-- `walkFast` (Forever) has the same rows for the walks Fastest prices differently from Safest, and a dtf of -1 in
+-- either is no way in that mode. Unpacking gives the { to, dtf, kind, fast } lists above.
 local PACKED_KINDS = { "walk", "gate", "fly" }
 
 local function unpackGeometry(packed)
     local ids, geometry = packed.ids, {}
-    local function link(from, to, dtf, kind)
+    local function link(from, to, dtf, kind, fast)
         local list = geometry[from]
         if not list then list = {}; geometry[from] = list end
-        list[#list + 1] = { to, dtf, kind }
+        list[#list + 1] = { to, dtf, kind, fast }
+    end
+    local fasts = {}
+    for _, row in ipairs(packed.walkFast or {}) do
+        for i = 2, #row, 2 do
+            fasts[row[1] .. ":" .. row[i]] = row[i + 1] >= 0 and row[i + 1] or false
+        end
     end
     -- Each pair is stored once and mirrored here, except out of an inn: the geometry only leads into one (isLeaf).
     local World = addon.World
@@ -318,9 +368,13 @@ local function unpackGeometry(packed)
         for _, row in ipairs(packed[kind] or {}) do
             local from = ids[row[1]]
             for i = 2, #row, 2 do
-                local to, dtf = ids[row[i]], row[i + 1]
-                if not leaf[from] then link(from, to, dtf, kind) end
-                if not leaf[to] then link(to, from, dtf, kind) end
+                local to, dtf, fast = ids[row[i]], row[i + 1], nil
+                if kind == "walk" then
+                    fast = fasts[row[1] .. ":" .. row[i]]
+                    if dtf < 0 then dtf = false end
+                end
+                if not leaf[from] then link(from, to, dtf, kind, fast) end
+                if not leaf[to] then link(to, from, dtf, kind, fast) end
             end
         end
     end
@@ -354,20 +408,50 @@ local function staticGeometryFor()
     return staticGeometry
 end
 
+-- The route mode walks are priced in (RoadNet.MODES): the player's choice in the route picker.
+local function routeMode()
+    return addon.RoadNet and addon.RoadNet:Mode() or "safest"
+end
+
+-- A walk's yards in a mode, from a geometry entry: false where that mode has no way.
+local function entryYards(e, mode)
+    if mode == "fastest" and e[4] ~= nil then return e[4] end
+    return e[2]
+end
+
+-- A walk from a place that isn't a node (the player's spot, a waypoint, a tour's stop): the straight line times the
+-- path factor, unless blocked ground (Forever's Blocked.lua) is in the way: then the way RoadNet finds round it, in
+-- the player's mode. nil when there is no way round.
+local function spotWalkYards(a, b, dist)
+    local roads = addon.RoadNet
+    if roads and addon.RoadBlocked then
+        local ax, ay, ac = worldPos(a)
+        local bx, by, bc = worldPos(b)
+        if ax and bx and ac ~= nil and ac == bc and roads:Crosses(ac, ax, ay, bx, by) then
+            local yards, _, _, _, drawOnly, noWay = roads:Between(a, b, roads:Offroad())
+            if noWay then return nil end
+            if yards and not drawOnly then return yards end
+        end
+    end
+    return dist * pathFactor(a, b)
+end
+TravelGraph.SpotWalkYards = spotWalkYards
+
 -- The yards a walk between two places was priced at: the geometry's own figure for two nodes it joins (the road's
--- way, in a road-priced dump), else the straight line times the path factor (as a walk from the player's spot is).
+-- way, in a road-priced dump, in the player's route mode), else as a walk from the player's spot is (spotWalkYards).
 -- `a` and `b` are nodes or route points ({ id, mapID, x, y }). nil when they can't be measured.
 function TravelGraph:WalkYards(a, b)
     local geometry = a.id and b.id and staticGeometryFor()
     if geometry then
+        local mode = routeMode()
         for _, pair in ipairs({ { a.id, b.id }, { b.id, a.id } }) do
             for _, e in ipairs(geometry[pair[1]] or {}) do
-                if e[1] == pair[2] and e[3] == "walk" then return e[2] end
+                if e[1] == pair[2] and e[3] == "walk" then return entryYards(e, mode) or nil end
             end
         end
     end
     local dist = TravelGraph.DistanceProvider(a, b)
-    return dist and dist * pathFactor(a, b)
+    return dist and spotWalkYards(a, b, dist)
 end
 TravelGraph.PathFactor = pathFactor
 
@@ -415,9 +499,10 @@ end
 -- two caches.
 -- walkOnly (a ghost): no fly edges.
 local function edgesFor(outdoorSpeed, outdoorIcon, indoorSpeed, indoorIcon, walkOnly)
-    local key = ("%d|%.6f|%s|%.6f|%s|%s"):format(addon.World.generation, outdoorSpeed,
+    local mode = routeMode()
+    local key = ("%d|%.6f|%s|%.6f|%s|%s|%s"):format(addon.World.generation, outdoorSpeed,
         outdoorIcon and outdoorIcon.spellID or "", indoorSpeed or 0, indoorIcon and indoorIcon.spellID or "",
-        walkOnly and "w" or "")
+        walkOnly and "w" or "", mode)
     local cached = edgeCaches[key]
     if cached then return cached end
 
@@ -429,7 +514,10 @@ local function edgesFor(outdoorSpeed, outdoorIcon, indoorSpeed, indoorIcon, walk
         local speed, icon
         for _, e in ipairs(list) do
             local to, dtf, kind = e[1], e[2], e[3]
-            if kind == "fly" then
+            if kind == "walk" then dtf = entryYards(e, mode) end
+            if kind == "walk" and not dtf then
+                -- no way on foot in this mode
+            elseif kind == "fly" then
                 if not walkOnly then edges[#edges + 1] = { from = from, to = to, cost = dtf, method = "fly" } end
             elseif kind == "gate" then
                 edges[#edges + 1] = { from = from, to = to, cost = 0, method = "walk" }
@@ -628,13 +716,22 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
 
     if not container then return flew end
     local speed, icon = addon:GetGroundSpeed(container, ctx)
-    local function walk(from)
+    -- With no way round blocked ground from any node, the nearest node's straight line (as for a node, buildStaticGeometry).
+    local walked, closest, closestDist = false, nil, nil
+    local function walk(from, isNode)
         local dist = TravelGraph.DistanceProvider(from, dest)
-        if dist then add(from, dist * pathFactor(from, dest) / speed, "walk", icon) end
+        local yards = dist and spotWalkYards(from, dest, dist)
+        if yards then
+            add(from, yards / speed, "walk", icon)
+            if isNode then walked = true end
+        elseif dist and isNode and (not closestDist or dist < closestDist) then
+            closest, closestDist = from, dist
+        end
     end
     for _, node in ipairs(container.nodes) do
-        if insideCity(node) == insideCity(dest) then walk(node) end
+        if insideCity(node) == insideCity(dest) then walk(node, true) end
     end
+    if not walked and closest then add(closest, closestDist * pathFactor(closest, dest) / speed, "walk", icon) end
     local function nearby(place)
         return place.id ~= dest.id and World:GetContainerForMap(place.mapID, graph.phase, place.x, place.y) == container and insideCity(place) == insideCity(dest)
     end
@@ -660,14 +757,26 @@ departure = function(adjacency, ctx, start, container)
     local speed, icon = addon:GetGroundSpeed(container, ctx)
     local list = adjacency[start.id]
     if not list then list = {}; adjacency[start.id] = list end
+    local walked, closest, closestDist = false, nil, nil
     for _, node in ipairs(container.nodes) do
         local dist = node.id ~= start.id and insideCity(node) == insideCity(start) and TravelGraph.DistanceProvider(start, node)
-        if dist then
+        local yards = dist and spotWalkYards(start, node, dist)
+        if yards then
+            walked = true
             list[#list + 1] = {
                 from = start.id, to = node.id, method = "walk",
-                cost = dist * pathFactor(start, node) / speed, iconSource = icon,
+                cost = yards / speed, iconSource = icon,
             }
+        elseif dist and (not closestDist or dist < closestDist) then
+            closest, closestDist = node, dist
         end
+    end
+    -- Blocked ground all round (a pier over deep water, a spot the cells got wrong): the nearest node, straight.
+    if not walked and closest then
+        list[#list + 1] = {
+            from = start.id, to = closest.id, method = "walk",
+            cost = closestDist * pathFactor(start, closest) / speed, iconSource = icon,
+        }
     end
 
     -- In the open where flying is allowed the player can also mount up and fly to any outdoor node in range, the

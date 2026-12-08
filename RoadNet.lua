@@ -16,10 +16,14 @@ local addonName, addon = ...
 -- straight there. So a goal off the road is walked to along the road as far as it goes the right way, then across.
 -- What the walk costs in time is its real length, road and open ground alike: OFFROAD only picks the way. Water
 -- (addon.RoadWater) is the exception: it scores WATER times open ground, and a swum yard counts SWIM yards of time.
--- The player picks OFFROAD on the settings page ("roadPreference", LEVELS below, from across country to roads);
--- the middle one, 1.8, follows Westfall's road from the Elwynn bridge through Sentinel Hill to Duskwood, 1.57 times
--- the straight line, where 1.4 walked straight down the river. Walk times shipped in Geometry.lua are always
--- worked out at the middle one (DefaultOffroad), whatever a player has picked.
+--
+-- Blocked ground (addon.RoadBlocked, Data/Forever/Blocked.lua, from the game's own terrain and models: slopes too
+-- steep to climb, walls, buildings, big rocks) is a wall: no stretch across open ground goes through it. Where no road
+-- goes round, trails do (addon.RoadTrails, the middle lines of the open ground): they join the road graph, and a yard
+-- of trail scores as a yard of open ground. When nothing gets round, the walk has no way (Route's fourth answer).
+--
+-- The player picks OFFROAD in the route picker ("routeMode", MODES below): Safest keeps to roads, Fastest goes as
+-- straight as the walls allow. Walk times shipped in Geometry.lua are worked out for both (dump_geometry).
 --
 -- Each continent's graph is built the first time it is asked for: vertices joined where polylines share an end, and
 -- a grid of segments for finding road near a point.
@@ -27,9 +31,10 @@ local addonName, addon = ...
 local RoadNet = {}
 addon.RoadNet = RoadNet
 
--- In choosing the way, a yard of open ground scores this many yards of road, by the "roadPreference" setting.
-RoadNet.LEVELS = { 1.25, 1.5, 1.8, 2.4, 3.5 }
-RoadNet.DEFAULT_LEVEL = 3
+-- In choosing the way, a yard of open ground scores this many yards of road, by the "routeMode" setting. 2.4 keeps a
+-- walk on the road unless leaving it saves a good deal; 1.1 leaves it wherever that is shorter.
+RoadNet.MODES = { safest = 2.4, fastest = 1.1 }
+RoadNet.DEFAULT_MODE = "safest"
 RoadNet.MIN_WALK = 60        -- yards: a shorter walk is a straight line
 RoadNet.MAX_SNAP = 600       -- yards: road farther than this from either end isn't joined
 -- Water: a big lake (addon.RoadWater, hand-drawn shores) is swum, not run across. In choosing the way a yard of it
@@ -38,17 +43,57 @@ RoadNet.MAX_SNAP = 600       -- yards: road farther than this from either end is
 -- crossed in a moment.
 RoadNet.WATER = 3
 RoadNet.SWIM = 1.5
--- Steep ground (addon.RoadSteep, from the terrain's heights: over 50 degrees, a hilltop ringed by it filled in) can't
--- be walked up: a yard of it scores STEEP times open ground, so a walk goes round by road or valley. Not forbidden
--- outright: a line that clips a corner, or a goal on a slope, still gets a way. Time is still the walk's length.
-RoadNet.STEEP = 10
-RoadNet.MAX_DETOUR = 4       -- a way round steep ground longer than this many straight lines isn't taken (Route)
+-- Blocked ground at either end of a stretch is let through for this many yards: a place on a slope, or a road's edge
+-- the cells round it caught. (Buildings round a node are kept open in the data itself: gen_blocked's NODE_CLEAR. A
+-- wider slack here let Rut'theran walk off the cliff below Teldrassil's top.)
+RoadNet.END_SLACK = 12
+-- Trails join roads where a junction or end of one comes this near a vertex of the other, by a clear line.
+RoadNet.CONNECT = 120
 
 local CELL = 250             -- grid cell, yards
 
 local graphs = {}
 
 local function cellKey(cx, cy) return (cx + 20000) * 40000 + (cy + 20000) end
+
+-- The generated files' numbers (Blocked.lua's rows and trails): base 32, low digit first, "0-9A-V" a last digit and
+-- "W-Za-z-_" one with more to come.
+local DIGIT = {}
+do
+    local digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+    for i = 1, #digits do DIGIT[digits:byte(i)] = i - 1 end
+end
+
+local function numbers(str)
+    local nums, k, pos, n = {}, 0, 1, #str
+    while pos <= n do
+        local v, mul = 0, 1
+        while true do
+            local d = DIGIT[str:byte(pos)]
+            pos = pos + 1
+            if d >= 32 then v = v + (d - 32) * mul; mul = mul * 32
+            else v = v + d * mul; break end
+        end
+        k = k + 1
+        nums[k] = v
+    end
+    return nums, k
+end
+
+-- A trail (Blocked.lua's RoadTrails) as cells: the first (row, column), then each step zigzagged (2v, or -2v - 1).
+local function trailCells(str)
+    local nums, k = numbers(str)
+    local cells = { nums[1], nums[2] }
+    local r, c = nums[1], nums[2]
+    for i = 3, k - 1, 2 do
+        local dr, dc = nums[i], nums[i + 1]
+        r = r + (dr % 2 == 0 and dr / 2 or -(dr + 1) / 2)
+        c = c + (dc % 2 == 0 and dc / 2 or -(dc + 1) / 2)
+        cells[#cells + 1] = r
+        cells[#cells + 1] = c
+    end
+    return cells
+end
 
 -- A graph's key is a continent (the terrain's roads, addon.RoadData) or "city:<mapID>" (a capital's own streets,
 -- addon.CityPaths, in its map's coordinates: each point is put into the world through its map, so a city's streets
@@ -69,10 +114,10 @@ local function build(key)
     end
     if not data then return false end
     local vx, vy, adj, index = {}, {}, {}, {}
-    local sa, sb, grid = {}, {}, {}
+    local sa, sb, grid, trail = {}, {}, {}, {}
     local failed = false
-    local function vertex(x, y)
-        local id = x .. ":" .. y                     -- the same point as given joins, before any placing
+    local function vertex(x, y, id)
+        id = id or (x .. ":" .. y)                   -- the same point as given joins, before any placing
         local i = index[id]
         if not i then
             i = #vx + 1
@@ -86,10 +131,36 @@ local function build(key)
         end
         return i
     end
-    for _, line in ipairs(data) do
-        local prev = vertex(line[1], line[2])
-        for k = 3, #line - 1, 2 do
-            local cur = vertex(line[k], line[k + 1])
+    -- A continent's trails go in after its roads, as lines of world points; their vertices are their own ("t" ids),
+    -- never joined to a road's by sharing a point (hopsFor joins them).
+    local lines = data
+    local trails = not mapID and addon.RoadTrails and addon.RoadTrails[key]
+    local blocked = addon.RoadBlocked
+    if trails and blocked then
+        lines = {}
+        for _, line in ipairs(data) do lines[#lines + 1] = line end
+        local cell, origin = blocked.cell, blocked.origin
+        for _, str in ipairs(trails) do
+            local cells = trailCells(str)
+            local line = { trail = true }
+            for k = 1, #cells - 1, 2 do
+                line[k] = origin - (cells[k] + 0.5) * cell
+                line[k + 1] = origin - (cells[k + 1] + 0.5) * cell
+                line[#cells + (k + 1) / 2] = "t" .. cells[k] .. ":" .. cells[k + 1]
+            end
+            lines[#lines + 1] = line
+        end
+    end
+    for _, line in ipairs(lines) do
+        local n = line.trail and #line * 2 / 3 or #line     -- a trail's ids follow its points
+        local function at(k)
+            local v = vertex(line[k], line[k + 1], line.trail and line[n + (k + 1) / 2] or nil)
+            if line.trail then trail[v] = true end
+            return v
+        end
+        local prev = at(1)
+        for k = 3, n - 1, 2 do
+            local cur = at(k)
             if cur ~= prev then
                 local d = math.sqrt((vx[cur] - vx[prev]) ^ 2 + (vy[cur] - vy[prev]) ^ 2)
                 local a, b = adj[prev], adj[cur]
@@ -112,7 +183,7 @@ local function build(key)
         end
     end
     if failed then return false end                  -- a city the client can't place (yet): no streets
-    return { vx = vx, vy = vy, adj = adj, sa = sa, sb = sb, grid = grid }
+    return { vx = vx, vy = vy, adj = adj, sa = sa, sb = sb, grid = grid, trail = trail }
 end
 
 local function graphFor(key)
@@ -125,13 +196,15 @@ local function graphFor(key)
     return g or nil
 end
 
--- OFFROAD as the player has set it (or the middle level), and the shipped one.
-function RoadNet:Offroad()
-    local level = addon.Options and addon.Options:Get("roadPreference")
-    return self.LEVELS[level] or self.LEVELS[self.DEFAULT_LEVEL]
+-- OFFROAD as the player has set it ("routeMode", Safest when unset), and for a mode by name.
+function RoadNet:Mode()
+    local mode = addon.Options and addon.Options:Get("routeMode")
+    return self.MODES[mode] and mode or self.DEFAULT_MODE
 end
 
-function RoadNet:DefaultOffroad() return self.LEVELS[self.DEFAULT_LEVEL] end
+function RoadNet:Offroad(mode) return self.MODES[mode or self:Mode()] end
+
+function RoadNet:DefaultOffroad() return self.MODES[self.DEFAULT_MODE] end
 
 -- Each continent's water shapes, with their boxes, the first time they are asked for (false: none).
 local waters = {}
@@ -206,48 +279,32 @@ function RoadNet:WetYards(continent, ax, ay, bx, by)
     return wetYards(waterFor(continent), ax, ay, bx, by)
 end
 
--- Steep ground (addon.RoadSteep, Data/Forever/Steep.lua): rows of cells, each row its steep runs, decoded the first
--- time a walk crosses it. See tools/roads/gen_steep.py for the format.
-local steeps = {}
-local DIGIT = {}
-do
-    local digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
-    for i = 1, #digits do DIGIT[digits:byte(i)] = i - 1 end
-end
+-- Blocked ground (addon.RoadBlocked, Data/Forever/Blocked.lua): rows of cells, each row its blocked runs, decoded the
+-- first time a walk crosses it. See tools/roads/gen_blocked.py for the format.
+local blocks = {}
 
-local function steepFor(continent)
-    local s = steeps[continent]
+local function blockedFor(continent)
+    local s = blocks[continent]
     if s == nil then
         s = false
-        local all = addon.RoadSteep
+        local all = addon.RoadBlocked
         local data = all and all[continent]
         if data then s = { rows = data, r0 = data.r0, cell = all.cell, origin = all.origin, decoded = {} } end
-        steeps[continent] = s
+        blocks[continent] = s
     end
     return s
 end
 
 -- Row r's runs as { start1, end1, start2, end2, ... } (columns, end exclusive), or false.
-local function steepRow(s, r)
+local function blockedRow(s, r)
     local row = s.decoded[r]
     if row ~= nil then return row end
     local str = s.rows[r - s.r0 + 1]
     row = false
     if str and str ~= "" then
         row = {}
-        local col, pos, n, k = 0, 1, #str, 0
-        local nums = {}
-        while pos <= n do
-            local v, mul = 0, 1
-            while true do
-                local d = DIGIT[str:byte(pos)]
-                pos = pos + 1
-                if d >= 32 then v = v + (d - 32) * mul; mul = mul * 32
-                else v = v + d * mul; break end
-            end
-            k = k + 1
-            nums[k] = v
-        end
+        local nums, k = numbers(str)
+        local col = 0
         for i = 1, k - 1, 2 do
             col = col + nums[i]
             row[#row + 1] = col
@@ -259,68 +316,97 @@ local function steepRow(s, r)
     return row
 end
 
--- Yards of the straight line from (ax, ay) to (bx, by) over steep ground: sampled every cell, and on a long line at
--- most STEEP_SAMPLES times (a thin cliff band can slip between them, a mountain can't). The road search asks this
--- for a line from every road point it reaches, so it is written as one loop: a sample's row (its runs, decoded once)
--- is kept while the next samples fall in it, and the cell is found in the row by halving. `atMost` (optional): the
--- search only needs to know whether the line has more steep yards than that, so it stops counting once it has (the
--- answer is then more than atMost, not the full count).
-local STEEP_SAMPLES = 100
 local floor = math.floor
-local function steepYards(s, ax, ay, bx, by, atMost)
-    if not s then return 0 end
+
+-- Whether the cell (row r, column c) is blocked.
+local function blockedCell(s, r, c)
+    local row = s.decoded[r]
+    if row == nil then row = blockedRow(s, r) end
+    if not row or c < row[1] then return false end
+    local lo, hi = 1, #row / 2                    -- the last run starting at or before c
+    while lo < hi do
+        local mid = floor((lo + hi + 1) / 2)
+        if row[2 * mid - 1] <= c then lo = mid else hi = mid - 1 end
+    end
+    return c < row[2 * lo]
+end
+
+-- Whether the straight line from (ax, ay) to (bx, by) crosses blocked ground, leaving out END_SLACK yd at each end:
+-- sampled every STEP cells along it, so a wall a cell thick can't slip between samples. Only blocked ground with open
+-- ground (or an open end) on both sides of it counts: an end that stands on blocked ground (a spot on a slope, a
+-- roof, a ledge) gets off it the way the line goes. The road search asks this for a line from every road point it reaches, so it stops
+-- as soon as it is sure, keeps a sample's row while the next ones fall in it, and finds the cell in the row by halving.
+local STEP = 0.6
+local function crosses(s, ax, ay, bx, by)
+    if not s then return false end
     local len = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+    local slack = RoadNet.END_SLACK
+    if len <= 2 * slack then return false end
     local cell, origin, decoded = s.cell, s.origin, s.decoded
-    local n = math.min(math.ceil(len / cell), STEEP_SAMPLES)
-    if n < 1 then return 0 end
-    local enough = atMost and atMost * n / len or n     -- hits past this many say "more than atMost"
-    local hits = 0
-    local dx, dy = (bx - ax) / n, (by - ay) / n
+    local n = math.ceil((len - 2 * slack) / (STEP * cell))
+    local t0, dt = slack / len, (len - 2 * slack) / len / n
+    local dx, dy = bx - ax, by - ay
     local lastR, row, runs
-    for i = 0, n - 1 do
-        local r = floor((origin - (ax + dx * (i + 0.5))) / cell)
+    -- Open ground seen yet (an end on open ground counts); blocked ground seen after it.
+    local open, walled = not blockedCell(s, floor((origin - ax) / cell), floor((origin - ay) / cell)), false
+    for i = 0, n do
+        local t = t0 + dt * i
+        local r = floor((origin - (ax + dx * t)) / cell)
         if r ~= lastR then
             lastR, row = r, decoded[r]
-            if row == nil then row = steepRow(s, r) end
+            if row == nil then row = blockedRow(s, r) end
             runs = row and #row / 2
         end
+        local hit = false
         if row then
-            local c = floor((origin - (ay + dy * (i + 0.5))) / cell)
+            local c = floor((origin - (ay + dy * t)) / cell)
             if c >= row[1] then
-                local lo, hi = 1, runs                   -- the last run starting at or before c
+                local lo, hi = 1, runs
                 while lo < hi do
                     local mid = floor((lo + hi + 1) / 2)
                     if row[2 * mid - 1] <= c then lo = mid else hi = mid - 1 end
                 end
-                if c < row[2 * lo] then
-                    hits = hits + 1
-                    if hits > enough then break end
-                end
+                hit = c < row[2 * lo]
             end
         end
+        if hit then
+            if open then walled = true end
+        elseif walled then
+            return true
+        else
+            open = true
+        end
     end
-    return hits / n * len
+    -- Blocked up to the far end: a wall in the way unless that end stands on blocked ground itself.
+    return walled and not blockedCell(s, floor((origin - bx) / cell), floor((origin - by) / cell))
 end
 
--- Yards of steep ground between two world points on a continent (for tests and /mzr).
-function RoadNet:SteepYards(continent, ax, ay, bx, by)
-    return steepYards(steepFor(continent), ax, ay, bx, by)
+-- Whether the line between two world points on a continent crosses blocked ground, and whether a point is on it
+-- (for tests and /mzr).
+function RoadNet:Crosses(continent, ax, ay, bx, by)
+    return crosses(blockedFor(continent), ax, ay, bx, by)
+end
+
+function RoadNet:BlockedAt(continent, x, y)
+    local s = blockedFor(continent)
+    return s and blockedCell(s, floor((s.origin - x) / s.cell), floor((s.origin - y) / s.cell)) or false
 end
 
 -- Hops: open ground between two pieces of road that don't join. The terrain's roads come in pieces (a road painted
 -- with a texture that isn't on the list, a town's tangle, a bridge that is a model), and a walk can only follow
--- road that joins up: it would leave one piece for its goal and never reach the next. So from each dead end, the
--- nearest crossings onto every other piece within HOP yards become hops, at most HOP_PER_PAIR between two pieces,
--- worked out once per continent with the steep and water yards on them. In the search a hop scores as open ground
--- does (OFFROAD a yard, more over steep ground and water), so it is only taken where it pays. Its time is its
--- length (a swim on it isn't timed slower).
+-- road that joins up: it would leave one piece for its goal and never reach the next. So from each dead end of a road,
+-- the nearest crossings onto every other piece within HOP yards become hops, at most HOP_PER_PAIR between two pieces.
+-- Trails join roads the same way: from each junction or end of a trail, the nearest road vertex within CONNECT yards,
+-- and from each junction or end of a road, the nearest trail vertex. Worked out once per continent; a hop never crosses
+-- blocked ground. In the search a hop scores as open ground does (OFFROAD a yard, more over water), so it is only taken
+-- where it pays. Its time is its length (a swim on it isn't timed slower).
 RoadNet.HOP = 400
 local HOP_PER_PAIR = 3
 local EMPTY = {}
 
 local function hopsFor(g, continent)
     if g.hops ~= nil then return g.hops end
-    local vx, vy, adj = g.vx, g.vy, g.adj
+    local vx, vy, adj, trail = g.vx, g.vy, g.adj, g.trail
     local n = #vx
     local piece, count = {}, 0
     for i = 1, n do
@@ -341,23 +427,43 @@ local function hopsFor(g, continent)
     local hops = {}
     g.hops = hops
     if count < 2 then return hops end
-    local HOP = RoadNet.HOP
-    local cells = {}
-    for i = 1, n do
-        local key = cellKey(math.floor(vx[i] / HOP), math.floor(vy[i] / HOP))
-        local list = cells[key]
-        if not list then list = {}; cells[key] = list end
-        list[#list + 1] = i
+    local blocked, water = blockedFor(continent), waterFor(continent)
+    local made = {}
+    local function hop(i, j, d)
+        local key = math.min(i, j) * (n + 1) + math.max(i, j)
+        if made[key] then return true end
+        if crosses(blocked, vx[i], vy[i], vx[j], vy[j]) then return false end
+        made[key] = true
+        local w = wetYards(water, vx[i], vy[i], vx[j], vy[j])
+        hops[i] = hops[i] or {}
+        hops[j] = hops[j] or {}
+        table.insert(hops[i], { j, d, w })
+        table.insert(hops[j], { i, d, w })
+        return true
     end
-    -- From each dead end, the nearest vertex of every other piece in reach.
+    local function grid(size, keep)
+        local cells = {}
+        for i = 1, n do
+            if keep(i) then
+                local key = cellKey(math.floor(vx[i] / size), math.floor(vy[i] / size))
+                local list = cells[key]
+                if not list then list = {}; cells[key] = list end
+                list[#list + 1] = i
+            end
+        end
+        return cells
+    end
+    -- From each dead end of a road, the nearest vertex of every other road piece in reach.
+    local HOP = RoadNet.HOP
+    local roads = grid(HOP, function(i) return not trail[i] end)
     local candidates = {}                            -- piece pair -> { { d, i, j }, ... }
     for i = 1, n do
-        if #adj[i] == 2 then
+        if #adj[i] == 2 and not trail[i] then
             local cx, cy = math.floor(vx[i] / HOP), math.floor(vy[i] / HOP)
             local nearestOf = {}
             for dx = -1, 1 do
                 for dy = -1, 1 do
-                    for _, j in ipairs(cells[cellKey(cx + dx, cy + dy)] or {}) do
+                    for _, j in ipairs(roads[cellKey(cx + dx, cy + dy)] or EMPTY) do
                         if piece[j] ~= piece[i] then
                             local d = math.sqrt((vx[i] - vx[j]) ^ 2 + (vy[i] - vy[j]) ^ 2)
                             local was = nearestOf[piece[j]]
@@ -375,23 +481,33 @@ local function hopsFor(g, continent)
             end
         end
     end
-    local steep, water = steepFor(continent), waterFor(continent)
     for _, list in pairs(candidates) do
         table.sort(list, function(p, q) return p[1] < q[1] end)
-        local taken, made = {}, 0
+        local taken = 0
         for m = 1, #list do
-            if made >= HOP_PER_PAIR then break end
-            local d, i, j = list[m][1], list[m][2], list[m][3]
-            local key = math.min(i, j) * (n + 1) + math.max(i, j)     -- two dead ends facing: one hop, not two
-            if not taken[key] then
-            taken[key] = true
-            made = made + 1
-            local s = steepYards(steep, vx[i], vy[i], vx[j], vy[j])
-            local w = wetYards(water, vx[i], vy[i], vx[j], vy[j])
-            hops[i] = hops[i] or {}
-            hops[j] = hops[j] or {}
-            table.insert(hops[i], { j, d, s, w })
-            table.insert(hops[j], { i, d, s, w })
+            if taken >= HOP_PER_PAIR then break end
+            if hop(list[m][2], list[m][3], list[m][1]) then taken = taken + 1 end
+        end
+    end
+    -- Trails to roads and roads to trails: from each junction or end of one, the nearest clear vertex of the other.
+    local C = RoadNet.CONNECT
+    local byKind = { [true] = grid(C, function(i) return trail[i] end), [false] = grid(C, function(i) return not trail[i] end) }
+    for i = 1, n do
+        if #adj[i] ~= 4 then
+            local others = byKind[not trail[i]]
+            local cx, cy = math.floor(vx[i] / C), math.floor(vy[i] / C)
+            local near = {}
+            for dx = -1, 1 do
+                for dy = -1, 1 do
+                    for _, j in ipairs(others[cellKey(cx + dx, cy + dy)] or EMPTY) do
+                        local d = math.sqrt((vx[i] - vx[j]) ^ 2 + (vy[i] - vy[j]) ^ 2)
+                        if d <= C then near[#near + 1] = { d, j } end
+                    end
+                end
+            end
+            table.sort(near, function(p, q) return p[1] < q[1] end)
+            for m = 1, math.min(#near, 4) do
+                if hop(i, near[m][2], near[m][1]) then break end
             end
         end
     end
@@ -407,8 +523,8 @@ function RoadNet:HopCount(continent)
     return total / 2
 end
 
--- For tests (a different RoadData, RoadWater or RoadSteep): forget the built graphs.
-function RoadNet:Reset() graphs = {}; waters = {}; steeps = {}; self:ClearRoutes() end
+-- For tests (a different RoadData, RoadTrails, RoadWater or RoadBlocked): forget the built graphs.
+function RoadNet:Reset() graphs = {}; waters = {}; blocks = {}; self:ClearRoutes() end
 
 -- Every segment with some part within `radius` of (x, y) (by grid cell: a few more, never fewer).
 local function segmentsNear(g, x, y, radius)
@@ -568,122 +684,148 @@ end
 
 -- The way from world point A to B on one continent when some road scores better than straight across: its length in
 -- yards (A onto the road, along it, off it to B), the straight line's length, and the points to draw between A and
--- B ({ x, y } each: where it joins the road, along it, where it leaves). nil when no road helps.
+-- B ({ x, y } each: where it joins the road, along it, where it leaves). nil when no road helps. When the straight line
+-- crosses blocked ground and nothing gets round it either, nil with a fourth answer, true: there is no way.
 -- `continent`: which graph, a continent or "city:<mapID>" (a city's walk keeps to its streets: streetsOnly).
--- Each answer is kept (by its ends, k and flat) until Reset: a plan times its walks along the road and the map then
+-- Each answer is kept (by its ends and k) until Reset: a plan times its walks along the road and the map then
 -- draws the same walks, and a long one can take a tenth of a second. Callers must not change the points they get.
 local routes, routeCount = {}, 0
 local MAX_ROUTES = 4000
 local route
-function RoadNet:Route(continent, ax, ay, bx, by, k, flat)
+function RoadNet:Route(continent, ax, ay, bx, by, k)
     k = k or self:Offroad()
-    local key = table.concat({ tostring(continent), ax, ay, bx, by, k, flat and 1 or 0 }, ",")
+    local key = table.concat({ tostring(continent), ax, ay, bx, by, k }, ",")
     local hit = routes[key]
     if hit then
-        if not hit[1] then return nil end
+        if not hit[1] then return nil, hit[2], nil, hit[4] end
         return hit[1], hit[2], hit[3]
     end
-    local length, straight, points = route(self, continent, ax, ay, bx, by, k, flat)
+    local length, straight, points, noWay = route(self, continent, ax, ay, bx, by, k)
     if routeCount >= MAX_ROUTES then routes, routeCount = {}, 0 end
-    routes[key] = { length or false, straight, points }
+    routes[key] = { length or false, straight, points, noWay }
     routeCount = routeCount + 1
-    return length, straight, points
+    return length, straight, points, noWay
 end
 
 function RoadNet:ClearRoutes() routes, routeCount = {}, 0 end
 
-route = function(self, continent, ax, ay, bx, by, k, flat)
+-- A way round blocked ground longer than this (in what it scores: MAX_DETOUR straight lines and DETOUR_EXTRA yards
+-- more, at OFFROAD) isn't looked for: the walk has no way. It bounds the search when the goal can't be reached at all
+-- (a valley ringed by mountains, a ledge), which would otherwise go over the whole continent's roads and trails.
+RoadNet.MAX_DETOUR = 3
+RoadNet.DETOUR_EXTRA = 1500
+
+route = function(self, continent, ax, ay, bx, by, k)
     local straight = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
-    if straight < self.MIN_WALK then return nil end
+    local blocked = blockedFor(continent)
+    if straight < self.MIN_WALK then return nil, straight end
     local g = graphFor(continent)
-    if not g then return nil end
-    if type(continent) == "string" then return streetsOnly(g, ax, ay, bx, by, straight) end
-    local vx, vy, adj, sa, sb = g.vx, g.vy, g.adj, g.sa, g.sb
-    local hops = hopsFor(g, continent)
-    -- Open ground through water scores WATER times more, and over steep ground STEEP times more: the extra for a
-    -- stretch across country.
-    local water, steep = waterFor(continent), not flat and steepFor(continent)
-    local extra, climb = k * (self.WATER - 1), k * (self.STEEP - 1)
-    -- `room` (optional): the most the extra can be for the way being tried to still win. Past it the steep ground
-    -- isn't counted to the end (the way loses either way, and the answer is then more than room): most lines tried
-    -- from the road towards B lose, and counting their steep ground was nearly all of a long walk's time.
-    local function wet(x1, y1, x2, y2, room)
-        local e = 0
-        if water then e = extra * wetYards(water, x1, y1, x2, y2) end
-        if steep then
-            local left = room and (room - e) / climb + 0.01   -- yards of steep ground; a hair over, so a cut answer is clearly over
-            if left and left < 0 then return e end
-            e = e + climb * steepYards(steep, x1, y1, x2, y2, left)
-        end
-        return e
+    local clear = not crosses(blocked, ax, ay, bx, by)
+    if not g then
+        if clear then return nil, straight end
+        return nil, straight, nil, true
     end
-    local direct = k * straight + wet(ax, ay, bx, by)
-    local best, bestPoints, bestVia, bestExit = direct, nil, nil, nil
+    if type(continent) == "string" then return streetsOnly(g, ax, ay, bx, by, straight) end
+    local vx, vy, adj, sa, sb, trail = g.vx, g.vy, g.adj, g.sa, g.sb, g.trail
+    local hops = hopsFor(g, continent)
+    -- A stretch across open ground: what it scores over its length, through water WATER times more, and never
+    -- through blocked ground (math.huge).
+    local water = waterFor(continent)
+    local extra = k * (self.WATER - 1)
+    local INF = math.huge
+    local function open(x1, y1, x2, y2)
+        if crosses(blocked, x1, y1, x2, y2) then return INF end
+        return water and extra * wetYards(water, x1, y1, x2, y2) or 0
+    end
+    local direct = clear and (k * straight + (water and extra * wetYards(water, ax, ay, bx, by) or 0)) or INF
+    local limit = math.min(direct, k * (self.MAX_DETOUR * straight + self.DETOUR_EXTRA))
+    local best, bestPoints, bestVia, bestExit = limit, nil, nil, nil
 
     -- Onto the road: every segment near A, joined towards each of its ends. A segment can also be joined and left
-    -- again without reaching either end (both ends of the walk beside one stretch of road).
+    -- again without reaching either end (both ends of the walk beside one stretch of road). A trail is joined at its
+    -- vertices only: a yard along it scores as a yard across open ground, so a slant onto it gains nothing.
     local dist, prev, entry, heap, closed = {}, {}, {}, {}, {}
     local function h(v) return math.sqrt((vx[v] - bx) ^ 2 + (vy[v] - by) ^ 2) end
-    local radius = math.min(self.MAX_SNAP, straight)
+    local function enter(v, cost, qx, qy)
+        if cost < limit and (not dist[v] or cost < dist[v]) then
+            dist[v], entry[v], prev[v] = cost, { x = qx, y = qy }, nil
+            push(heap, cost + h(v), v)
+        end
+    end
+    local radius = clear and math.min(self.MAX_SNAP, straight) or self.MAX_SNAP
     for _, s in ipairs(segmentsNear(g, ax, ay, radius)) do
         local i, j = sa[s], sb[s]
-        for pass = 1, 2 do
-            local from, to = i, j
-            if pass == 2 then from, to = j, i end
-            local qx, qy, cost, along = join(k, ax, ay, vx[from], vy[from], vx[to], vy[to])
-            local L = cost - k * math.sqrt((ax - qx) ^ 2 + (ay - qy) ^ 2)     -- road from the join to `to`
-            local onto = k * math.sqrt((ax - qx) ^ 2 + (ay - qy) ^ 2)
-            -- Any way that joins here costs at least `onto`. wetIn goes on the way along the road (which must stay under
-            -- direct) and on the one leaving again on this stretch (under best): it needs counting up to the larger room.
-            local wetIn = (onto < best) and wet(ax, ay, qx, qy, math.max(direct - cost, best - onto)) or 0
-            cost = cost + wetIn
-            if cost < direct and (not dist[to] or cost < dist[to]) then
-                dist[to], entry[to], prev[to] = cost, { x = qx, y = qy }, nil
-                push(heap, cost + h(to), to)
+        if trail[i] and trail[j] then
+            for _, v in ipairs({ i, j }) do
+                if not dist[v] then
+                    local d = math.sqrt((ax - vx[v]) ^ 2 + (ay - vy[v]) ^ 2)
+                    if d <= radius then enter(v, k * d + open(ax, ay, vx[v], vy[v]), vx[v], vy[v]) end
+                end
             end
-            -- Left again on the same stretch, further along it towards `to`.
-            local ox, oy, back, outAlong = join(k, bx, by, vx[to], vy[to], vx[from], vy[from])
-            local segLen = along + L
-            local outFromStart = segLen - outAlong
-            if outFromStart > along then
-                local total = onto + wetIn + (outFromStart - along)
-                    + k * math.sqrt((bx - ox) ^ 2 + (by - oy) ^ 2)
-                if total < best then total = total + wet(ox, oy, bx, by, best - total) end
-                if total < best then
-                    best, bestVia, bestExit = total, nil, nil
-                    bestPoints = { { x = qx, y = qy }, { x = ox, y = oy } }
+        else
+            for pass = 1, 2 do
+                local from, to = i, j
+                if pass == 2 then from, to = j, i end
+                local qx, qy, cost, along = join(k, ax, ay, vx[from], vy[from], vx[to], vy[to])
+                local L = cost - k * math.sqrt((ax - qx) ^ 2 + (ay - qy) ^ 2)     -- road from the join to `to`
+                local onto = k * math.sqrt((ax - qx) ^ 2 + (ay - qy) ^ 2)
+                local wetIn = (onto < limit) and open(ax, ay, qx, qy) or INF
+                if wetIn == INF then
+                    -- The slant onto it is blocked: straight to the end it leads to, if that is clear.
+                    local d = math.sqrt((ax - vx[to]) ^ 2 + (ay - vy[to]) ^ 2)
+                    if d <= radius then enter(to, k * d + open(ax, ay, vx[to], vy[to]), vx[to], vy[to]) end
+                else
+                    enter(to, cost + wetIn, qx, qy)
+                    -- Left again on the same stretch, further along it towards `to`.
+                    local ox, oy, _, outAlong = join(k, bx, by, vx[to], vy[to], vx[from], vy[from])
+                    local segLen = along + L
+                    local outFromStart = segLen - outAlong
+                    if outFromStart > along then
+                        local total = onto + wetIn + (outFromStart - along)
+                            + k * math.sqrt((bx - ox) ^ 2 + (by - oy) ^ 2)
+                        if total < best then total = total + open(ox, oy, bx, by) end
+                        if total < best then
+                            best, bestVia, bestExit = total, nil, nil
+                            bestPoints = { { x = qx, y = qy }, { x = ox, y = oy } }
+                        end
+                    end
                 end
             end
         end
     end
 
-    -- Along the road, A*: at each vertex, and part way along each segment out of it, the way off to B is tried.
+    -- Along the road, A*: at each vertex, and part way along each road segment out of it, the way off to B is tried.
     while #heap > 0 do
         local f, u = pop(heap)
-        if f >= best then break end
+        if f >= best or f >= limit then break end
         if not closed[u] then
             closed[u] = true
             local du = dist[u]
             local off = du + k * h(u)
-            if off < best then off = off + wet(vx[u], vy[u], bx, by, best - off) end
+            if off < best then off = off + open(vx[u], vy[u], bx, by) end
             if off < best then best, bestVia, bestExit, bestPoints = off, u, nil, nil end
             local list = adj[u]
+            local onTrail = trail[u]
             for n = 1, #list, 2 do
                 local v, w = list[n], list[n + 1]
-                -- Leaving part way along u -> v.
-                local ox, oy, cost = join(k, bx, by, vx[v], vy[v], vx[u], vy[u])
-                if du + cost < best then cost = cost + wet(ox, oy, bx, by, best - du - cost) end
-                if du + cost < best then best, bestVia, bestExit, bestPoints = du + cost, u, { x = ox, y = oy }, nil end
+                if onTrail and trail[v] then
+                    w = k * w
+                else
+                    -- Leaving part way along the road u -> v.
+                    local ox, oy, cost = join(k, bx, by, vx[v], vy[v], vx[u], vy[u])
+                    if du + cost < best then cost = cost + open(ox, oy, bx, by) end
+                    if du + cost < best then best, bestVia, bestExit, bestPoints = du + cost, u, { x = ox, y = oy }, nil end
+                end
                 local nd = du + w
                 if not closed[v] and (not dist[v] or nd < dist[v]) and nd < best then
                     dist[v], prev[v], entry[v] = nd, u, nil
                     push(heap, nd + h(v), v)
                 end
             end
-            -- Across open ground onto another piece of road (hopsFor).
+            -- Across open ground onto another piece of road or trail (hopsFor).
             for _, hop in ipairs(hops[u] or EMPTY) do
                 local v = hop[1]
-                local nd = du + k * hop[2] + (steep and climb * hop[3] or 0) + (water and extra * hop[4] or 0)
+                local nd = du + k * hop[2] + (water and extra * hop[3] or 0)
                 if not closed[v] and (not dist[v] or nd < dist[v]) and nd < best then
                     dist[v], prev[v], entry[v] = nd, u, nil
                     push(heap, nd + h(v), v)
@@ -691,11 +833,12 @@ route = function(self, continent, ax, ay, bx, by, k, flat)
             end
         end
     end
-    if best >= direct then
+    if best >= limit then
+        if direct == INF then return nil, straight, nil, true end
         -- Straight there, but swimming part of it: the straight line, timed with the swim, and nothing to draw.
         local swum = water and wetYards(water, ax, ay, bx, by) or 0
         if swum > 0 then return straight + (self.SWIM - 1) * swum, straight, {} end
-        return nil
+        return nil, straight
     end
     if not bestPoints then
         local chain = {}
@@ -706,7 +849,10 @@ route = function(self, continent, ax, ay, bx, by, k, flat)
             v = prev[v]
         end
         bestPoints = { entry[chain[1]] }
-        for _, c in ipairs(chain) do bestPoints[#bestPoints + 1] = { x = vx[c], y = vy[c] } end
+        for _, c in ipairs(chain) do
+            local e = bestPoints[#bestPoints]
+            if not (e.x == vx[c] and e.y == vy[c]) then bestPoints[#bestPoints + 1] = { x = vx[c], y = vy[c] } end
+        end
         if bestExit then bestPoints[#bestPoints + 1] = bestExit end
     end
     local length, px, py = 0, ax, ay
@@ -721,13 +867,6 @@ route = function(self, continent, ax, ay, bx, by, k, flat)
         local swum = wetYards(water, ax, ay, first.x, first.y) + wetYards(water, last.x, last.y, bx, by)
         length = length + (self.SWIM - 1) * swum
     end
-    -- Steep ground scores high but isn't a wall, so a goal behind a mountain could be reached by any loop short
-    -- enough to beat climbing it: one at the Hinterlands' northern rim went round through Alterac and both
-    -- Plaguelands, 2.9 times the straight line (before the Hinterlands' roads joined up). Past MAX_DETOUR the steep
-    -- ground is left out and the walk is the road's way as before it. Not lower: Ashenvale's Darkshore border to its
-    -- Felwood border really is 3.2 lines round by Astranaar (the mountains between can't be crossed), and at 2.5 it
-    -- was drawn straight over them.
-    if steep and length > self.MAX_DETOUR * straight then return self:Route(continent, ax, ay, bx, by, k, true) end
     return length, straight, bestPoints
 end
 
@@ -771,16 +910,33 @@ function RoadNet:Between(a, b, k)
     if streets then
         key = "city:" .. a.mapID
     elseif offRoads(a) or offRoads(b) then
+        -- A capital's place to one outside it (Darnassus to Rut'theran below the tree, on Teldrassil's map): no roads,
+        -- but no way either where blocked ground stands between them. Two places on a capital's own map are left be:
+        -- its map isn't the ground they stand on (Undercity, under the ruins).
+        if offRoads(a) ~= offRoads(b) and not (indoors(a) or indoors(b)) then
+            local ax, ay, ac = addon.TravelGraph.WorldPosition(a)
+            local bx, by, bc = addon.TravelGraph.WorldPosition(b)
+            if ax and bx and ac ~= nil and ac == bc and crosses(blockedFor(ac), ax, ay, bx, by) then
+                return nil, math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2), nil, ac, false, true
+            end
+        end
         return nil
     end
     local ax, ay, ac = addon.TravelGraph.WorldPosition(a)
     local bx, by, bc = addon.TravelGraph.WorldPosition(b)
     if not (ax and bx) or ac == nil or ac ~= bc then return nil end
-    local cost, straight, points = self:Route(key or ac, ax, ay, bx, by, k)
+    local cost, straight, points, noWay = self:Route(key or ac, ax, ay, bx, by, k)
     -- A city whose walking was measured in game (PathFactors.lua) keeps that for its walking times: its streets are
     -- flat lines, and real city walking (stairs, ramps, corners) measured well above their length. They are drawn.
     local drawOnly = key ~= nil and addon.PathFactors and addon.PathFactors[a.mapID] ~= nil or false
     if cost then return cost, straight, points, ac, drawOnly end
+    if noWay then return nil, straight, nil, ac, false, true end
+end
+
+-- Whether blocked ground (Blocked.lua) stands between two places with no way round it, on foot: the walk between
+-- them has no way. False when they can't be measured (other continents, indoors, a capital's own map).
+function RoadNet:NoWay(a, b, k)
+    return select(6, self:Between(a, b, k)) == true
 end
 
 -- The places a walk goes by: its path without the nodes it only passes on open ground (one container before, at and

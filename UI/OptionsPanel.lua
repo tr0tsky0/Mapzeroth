@@ -359,12 +359,6 @@ function OptionsPanel:Build()
                 widgets.assumeFlights = toggleRow(box, y, "assumeFlightsFound", L["OPT_ASSUME_FLIGHTS"], L["OPT_ASSUME_FLIGHTS_DESC"])
                 return TOGGLE_ROW
             end,
-            function(y)
-                if not addon.RoadData then return 0 end              -- Forever: walks drawn along roads
-                widgets.roads = sliderRow(box, y, "roadPreference", L["OPT_ROADS"], L["OPT_ROADS_DESC"],
-                    function(v) return L["OPT_ROADS_" .. v] or tostring(v) end)
-                return SLIDER_ROW
-            end,
         } },
         { L["OPT_SECTION_FOLLOWING"], {
             function(y)
@@ -509,10 +503,6 @@ function OptionsPanel:Sync()
     end
     widgets.scale.slider:SetValue(Options:Get("scale"))
     widgets.scale.value:SetText(widgets.scale.format(Options:Get("scale")))
-    if widgets.roads then
-        widgets.roads.slider:SetValue(Options:Get("roadPreference"))
-        widgets.roads.value:SetText(widgets.roads.format(Options:Get("roadPreference")))
-    end
     widgets.theme:SetValue(Theme:Current() and Theme:Current().id or Options:Get("theme"))
     widgets.routeMap:SetValue(Options:Get("showRouteOnMap"))
     widgets.routeMinimap:SetValue(Options:Get("showRouteOnMinimap"))

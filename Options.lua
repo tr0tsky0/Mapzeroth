@@ -26,7 +26,9 @@ local definitions = {
     -- seconds a route must save to spend a reagent on a spell (Forever's mage teleports use up a rune)
     reagentSaving = { default = addon.DEFAULT_REAGENT_SAVING, min = 1, max = 300, step = 1 },
     scale = { default = 1, min = 0.7, max = 1.5, step = 0.05 },           -- size of our windows
-    roadPreference = { default = 3, min = 1, max = 5, step = 1 },          -- walks drawn: 1 across country ... 5 on roads (RoadNet.LEVELS)
+    -- Walks (Forever, RoadNet.MODES): "safest" keeps to roads, "fastest" goes as straight as blocked ground allows. The
+    -- route picker's choice beside One way / Round trip (UI/Panel.lua). Replaced the five-step "roadPreference" slider.
+    routeMode = { default = "safest", choices = { safest = true, fastest = true } },
     theme = { default = "moderndark" },
     themePicked = { default = false, boolean = true },                    -- the saved theme is the player's pick (UI/Theme.lua)
     showRouteOnMap = { default = true, boolean = true },                  -- the route drawn on the world map

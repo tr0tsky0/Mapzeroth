@@ -27,7 +27,7 @@ addon.Nodes.Kalimdor = {
     { id = "TAXI_23", container = "kalimdor.durotar",              mapID = 1454, x = 0.4528, y = 0.6375 }, -- Orgrimmar
     { id = "TAXI_25", container = "kalimdor.the_barrens",          mapID = 1413, x = 0.5150, y = 0.3041 }, -- Crossroads
     { id = "TAXI_26", container = "kalimdor.darkshore",            mapID = 1439, x = 0.3640, y = 0.4562 }, -- Auberdine
-    { id = "TAXI_27", container = "kalimdor.teldrassil.ruttheran",           mapID = 1438, x = 0.5840, y = 0.9393 }, -- Rut'theran Village
+    { id = "TAXI_27", container = "kalimdor.teldrassil",           mapID = 1438, x = 0.5840, y = 0.9393 }, -- Rut'theran Village
     { id = "TAXI_28", container = "kalimdor.ashenvale",            mapID = 1440, x = 0.3450, y = 0.4801 }, -- Astranaar
     { id = "TAXI_29", container = "kalimdor.stonetalon_mountains", mapID = 1442, x = 0.4516, y = 0.5989 }, -- Sun Rock Retreat
     { id = "TAXI_30", container = "kalimdor.thousand_needles",     mapID = 1441, x = 0.4502, y = 0.4913 }, -- Freewind Post
@@ -38,7 +38,7 @@ addon.Nodes.Kalimdor = {
     { id = "TAXI_38", container = "kalimdor.desolace",             mapID = 1443, x = 0.2156, y = 0.7404 }, -- Shadowprey Village
     -- Nijel's Point's one way in, at 64.8, 13.4 (Shaun, 2026-12-07): one spot each side of the town's region line
     -- (Containers.lua), joined in Edges.lua.
-    { id = "PASS_NIJELS_POINT_INSIDE", container = "kalimdor.desolace.nijels_point", mapID = 1443, x = 0.6480, y = 0.1250, area = 608 },
+    { id = "PASS_NIJELS_POINT_INSIDE", container = "kalimdor.desolace", mapID = 1443, x = 0.6480, y = 0.1250, area = 608 },
     { id = "PASS_NIJELS_POINT",        container = "kalimdor.desolace",              mapID = 1443, x = 0.6480, y = 0.1400, area = 608 },
     { id = "TAXI_39", container = "kalimdor.tanaris",              mapID = 1446, x = 0.5095, y = 0.2933 }, -- Gadgetzan
     { id = "TAXI_40", container = "kalimdor.tanaris",              mapID = 1446, x = 0.5162, y = 0.2552 }, -- Gadgetzan
@@ -72,7 +72,7 @@ addon.Nodes.Kalimdor = {
     -- the same client APIs (/mzdump resolve). Mean fit error was ~1.8% of
     -- normalized zone scale — good enough to place a node, not exact.
     -- VERIFY IN-GAME before trusting these coordinates precisely.
-    { id = "DOCK_RUTTHERAN",     container = "kalimdor.teldrassil.ruttheran",           mapID = 1438, x = 0.5488, y = 0.9671 }, -- Rut'theran Village Harbor (captured live; the earlier estimate, 0.6757/0.7151, was far off)
+    { id = "DOCK_RUTTHERAN",     container = "kalimdor.teldrassil",           mapID = 1438, x = 0.5488, y = 0.9671 }, -- Rut'theran Village Harbor (captured live; the earlier estimate, 0.6757/0.7151, was far off)
     -- Auberdine has a separate pier per route (~2-3% of the map apart), all captured live:
     { id = "DOCK_AUBERDINE_STORMWIND", container = "kalimdor.darkshore",    mapID = 1439, x = 0.3077, y = 0.4101 }, -- Auberdine pier for the Stormwind ship
     { id = "DOCK_AUBERDINE_RUTTHERAN",  container = "kalimdor.darkshore",    mapID = 1439, x = 0.3318, y = 0.4013 }, -- Auberdine pier for the Rut'theran ferry
@@ -86,7 +86,7 @@ addon.Nodes.Kalimdor = {
     { id = "ZEPPELIN_ORGRIMMAR_TIRISFAL", container = "kalimdor.durotar", mapID = 1411, x = 0.5080, y = 0.1370 }, -- Orgrimmar Zeppelin Tower, the Undercity platform (captured live)
 
     -- Captured live with `/mzdump here` (exact, not estimated).
-    { id = "PORTAL_RUTTHERAN_DARNASSUS", container = "kalimdor.teldrassil.ruttheran",   mapID = 1438, x = 0.5592, y = 0.8969 }, -- Rut'theran Village portal to Darnassus
+    { id = "PORTAL_RUTTHERAN_DARNASSUS", container = "kalimdor.teldrassil",   mapID = 1438, x = 0.5592, y = 0.8969 }, -- Rut'theran Village portal to Darnassus
     { id = "PORTAL_DARNASSUS_RUTTHERAN", container = "kalimdor.teldrassil",   mapID = 1457, x = 0.3032, y = 0.4136 }, -- Darnassus portal to Rut'theran Village (city has no flight master of its own; mapID is Darnassus's own map, container is Teldrassil)
     { id = "TELEPORT_MOONGLADE", container = "kalimdor.moonglade",          mapID = 1450, x = 0.5627, y = 0.3241 }, -- Druid Teleport: Moonglade landing spot (captured live). Ability data (spell ID, cast time, cooldown) still to come
     { id = "DOCK_SKYWATCHER",   container = "kalimdor.mulgore",              mapID = 1412, x = 0.3430, y = 0.2576 }, -- Skywatcher Plateau (ship to/from Zephras Isle)

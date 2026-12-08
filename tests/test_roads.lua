@@ -15,11 +15,18 @@ addon.RoadData = { [7] = {
 RoadNet:Reset()
 local function near(a, b, tol) return a and b and math.abs(a - b) <= (tol or 1e-6) end
 
+-- The two route modes: Safest scores open ground 2.4 yards of road, Fastest 1.1; Safest unless chosen.
+check(addon.Options:Get("routeMode") == "safest" and RoadNet:Mode() == "safest" and RoadNet:Offroad() == 2.4
+    and RoadNet:Offroad("fastest") == 1.1 and RoadNet:DefaultOffroad() == 2.4, "Safest scores open ground 2.4, Fastest 1.1")
+addon.Options:Set("routeMode", "nonsense")
+check(addon.Options:Get("routeMode") == "safest", "the setting is one of the two")
+-- The made-up network's checks below are worked out at 1.8 a yard (the old middle setting): Safest stands in for it.
+local SAFEST = RoadNet.MODES.safest
+RoadNet.MODES.safest = 1.8
+
 -- Choosing the way, open ground scores OFFROAD (1.8) a yard of road. A goal off to the side of the spur is walked to
 -- along the road, leaving it at the best slant, not square on: (distance from the road) / sqrt(1.8^2 - 1) short of
 -- the foot. What comes back is the walk's real length: on, along, off.
-check(addon.Options:Get("roadPreference") == 3 and RoadNet:Offroad() == 1.8 and RoadNet:DefaultOffroad() == 1.8,
-    "open ground scores 1.8 a yard of road, the middle of the setting")
 local r = 1 / math.sqrt(1.8 ^ 2 - 1)
 local road, straight, points = RoadNet:Route(7, 0, -10, 1500, 400)
 local exitX = 1500 - 400 * r
@@ -88,68 +95,99 @@ do
     RoadNet:Reset()
 end
 
--- Steep ground (RoadSteep, rows of cells from the terrain's heights). Made up here with 10-yd cells from origin
--- 10000: row r is x from 10000 - 10r down, column c is y from 10000 - 10c down.
+-- Blocked ground (RoadBlocked, rows of cells from the terrain and its models): a wall. Made up here with 10-yd cells
+-- from origin 10000: row r is x from 10000 - 10r down, column c is y from 10000 - 10c down.
+local DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+local function num(v)
+    local s = ""
+    while v >= 32 do s = s .. DIGITS:sub(33 + v % 32, 33 + v % 32); v = math.floor(v / 32) end
+    return s .. DIGITS:sub(v + 1, v + 1)
+end
+-- Boxes of blocked cells: { x from, x to, y from, y to } (x and y in (from, to]), on the given continents.
+local function blockedRows(boxes)
+    local rows, r0, r1 = {}, math.huge, -math.huge
+    local runs = {}
+    for _, b in ipairs(boxes) do
+        for r = (10000 - b[2]) / 10, (10000 - b[1]) / 10 - 1 do
+            runs[r] = runs[r] or {}
+            table.insert(runs[r], { (10000 - b[4]) / 10, (b[4] - b[3]) / 10 })
+            r0, r1 = math.min(r0, r), math.max(r1, r)
+        end
+    end
+    for r = r0, r1 do
+        local s, prev = "", 0
+        table.sort(runs[r] or {}, function(a, b) return a[1] < b[1] end)
+        for _, run in ipairs(runs[r] or {}) do s = s .. num(run[1] - prev) .. num(run[2]); prev = run[1] + run[2] end
+        rows[#rows + 1] = s
+    end
+    rows.r0 = r0
+    return rows
+end
+local function grid(boxes, continents)
+    local out = { cell = 10, origin = 10000 }
+    for _, c in ipairs(continents or { 7 }) do out[c] = blockedRows(boxes) end
+    return out
+end
 do
-    local shippedSteep = addon.RoadSteep
-    local DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
-    local function num(v)
-        local s = ""
-        while v >= 32 do s = s .. DIGITS:sub(33 + v % 32, 33 + v % 32); v = math.floor(v / 32) end
-        return s .. DIGITS:sub(v + 1, v + 1)
+    local shippedBlocked, shippedTrails = addon.RoadBlocked, addon.RoadTrails
+    addon.RoadTrails = nil
+    -- A box north of the bottom road, x 400 to 600 and y 100 to 300, and a second one in the same rows far off at
+    -- y 2000 to 2100 (two runs in a row).
+    addon.RoadBlocked = grid({ { 400, 600, 100, 300 }, { 400, 600, 2000, 2100 } })
+    RoadNet:Reset()
+    check(RoadNet:BlockedAt(7, 500, 200) and RoadNet:BlockedAt(7, 500, 2050), "inside each box is blocked")
+    check(not RoadNet:BlockedAt(7, 500, 50) and not RoadNet:BlockedAt(7, 500, 1000) and not RoadNet:BlockedAt(7, 700, 200),
+        "beside and between them isn't")
+    check(RoadNet:Crosses(7, 500, -500, 500, 500), "a line through the box crosses it")
+    check(RoadNet:Crosses(7, 500, 1000, 500, 3000), "and through the second run of its rows")
+    check(not RoadNet:Crosses(7, 300, -500, 300, 500), "beside it, not")
+    check(not RoadNet:Crosses(7, 500, 105, 500, -500), "a line starting just inside its edge (END_SLACK) gets out")
+    check(not RoadNet:Crosses(8, 500, -500, 500, 500), "a continent with none blocks nothing")
+    -- Up from below the road to above the box: straight with no box; with it, along the road and round the box.
+    addon.RoadBlocked = nil
+    RoadNet:Reset()
+    check(RoadNet:Route(7, 500, -100, 500, 400) == nil, "nothing in the way: straight up")
+    addon.RoadBlocked = grid({ { 400, 600, 100, 300 } })
+    RoadNet:Reset()
+    local round, straight, points, noWay = RoadNet:Route(7, 500, -100, 500, 400)
+    check(round and straight == 500 and #points >= 2 and not noWay, "the box sends it by the road: " .. tostring(round))
+    local px, py, through = 500, -100, false
+    for _, p in ipairs(points or {}) do
+        if RoadNet:Crosses(7, px, py, p.x, p.y) then through = true end
+        px, py = p.x, p.y
     end
-    -- Boxes of steep cells: { x from, x to, y from, y to } (x and y in (from, to]).
-    local function grid(boxes)
-        local rows, r0, r1 = {}, math.huge, -math.huge
-        local runs = {}
-        for _, b in ipairs(boxes) do
-            for r = (10000 - b[2]) / 10, (10000 - b[1]) / 10 - 1 do
-                runs[r] = runs[r] or {}
-                table.insert(runs[r], { (10000 - b[4]) / 10, (b[4] - b[3]) / 10 })
-                r0, r1 = math.min(r0, r), math.max(r1, r)
-            end
-        end
-        for r = r0, r1 do
-            local s, prev = "", 0
-            table.sort(runs[r] or {}, function(a, b) return a[1] < b[1] end)
-            for _, run in ipairs(runs[r] or {}) do s = s .. num(run[1] - prev) .. num(run[2]); prev = run[1] + run[2] end
-            rows[#rows + 1] = s
-        end
-        rows.r0 = r0
-        return { cell = 10, origin = 10000, [7] = rows }
-    end
-    -- A steep box north of the bottom road, x 400 to 600 and y 100 to 300, and a second one in the same rows far
-    -- off at y 2000 to 2100 (two runs in a row).
-    addon.RoadSteep = grid({ { 400, 600, 100, 300 }, { 400, 600, 2000, 2100 } })
-    RoadNet:Reset()
-    check(near(RoadNet:SteepYards(7, 500, -500, 500, 500), 200, 5), "200 yd of the line is steep: "
-        .. RoadNet:SteepYards(7, 500, -500, 500, 500))
-    check(near(RoadNet:SteepYards(7, 500, 0, 500, 3000), 300, 5), "both boxes in one row: "
-        .. RoadNet:SteepYards(7, 500, 0, 500, 3000))
-    check(RoadNet:SteepYards(7, 300, -500, 300, 500) == 0, "beside it, none")
-    check(near(RoadNet:SteepYards(7, 300, 0, 700, 400), 200 * math.sqrt(2), 10), "corner to corner: "
-        .. RoadNet:SteepYards(7, 300, 0, 700, 400))
-    -- Up from below the road to above the box: straight (500 yd, 200 of them steep) when the ground is flat; with
-    -- the box, along the road and up past its side.
-    addon.RoadSteep = nil
-    RoadNet:Reset()
-    check(RoadNet:Route(7, 500, -100, 500, 400) == nil, "flat ground: straight up")
-    addon.RoadSteep = grid({ { 400, 600, 100, 300 } })
-    RoadNet:Reset()
-    local round, straight, points = RoadNet:Route(7, 500, -100, 500, 400)
-    check(round and straight == 500 and #points >= 2, "the steep box sends it by the road: " .. tostring(round))
-    local last = points and points[#points]
-    check(last and RoadNet:SteepYards(7, last.x, last.y, 500, 400) < 1, "and off the road clear of the box")
-    -- A way round longer than MAX_DETOUR straight lines isn't taken: the walk forgets the steep ground and is what it
-    -- would be without it (here straight up). The way round the box is within the cap; capped at 1.2 it goes.
-    local cap = RoadNet.MAX_DETOUR
-    check(round < cap * straight, "the way round is within the cap: " .. round / straight)
-    RoadNet.MAX_DETOUR = 1.2
-    RoadNet:ClearRoutes()                -- routes are kept, and the game never changes the cap: forget them here
-    check(RoadNet:Route(7, 500, -100, 500, 400) == nil, "past the cap: straight up, as on flat ground")
-    RoadNet.MAX_DETOUR = cap
+    check(not through and not RoadNet:Crosses(7, px, py, 500, 400), "and never through it")
+    -- A way round longer than the search's bound (MAX_DETOUR straight lines and DETOUR_EXTRA yards) isn't looked for:
+    -- the walk has no way.
+    local cap, extra = RoadNet.MAX_DETOUR, RoadNet.DETOUR_EXTRA
+    RoadNet.MAX_DETOUR, RoadNet.DETOUR_EXTRA = 1.2, 0
     RoadNet:ClearRoutes()
-    addon.RoadSteep = shippedSteep
+    local none, flat, nothing, blocked = RoadNet:Route(7, 500, -100, 500, 400)
+    check(none == nil and flat == 500 and nothing == nil and blocked == true, "past the bound: no way")
+    RoadNet.MAX_DETOUR, RoadNet.DETOUR_EXTRA = cap, extra
+    RoadNet:ClearRoutes()
+    -- Walled in: a ring round the goal, no road through it.
+    addon.RoadBlocked = grid({ { 4800, 5200, 4800, 4850 }, { 4800, 5200, 5150, 5200 }, { 4800, 4850, 4850, 5150 },
+        { 5150, 5200, 4850, 5150 } })
+    RoadNet:Reset()
+    check(select(4, RoadNet:Route(7, 4500, 5000, 5000, 5000)) == true, "a goal walled in has no way")
+    check(select(4, RoadNet:Route(8, 4500, 5000, 5000, 5000)) == nil, "a continent with no roads and nothing blocked: straight")
+
+    -- Trails (RoadTrails): the middle lines of open ground, joined into the road graph. With no road at all (continent
+    -- 9 has none), the box above leaves no way up; a trail round its east side makes one. Cells as (row, column),
+    -- then steps zigzagged: (505, -45), (705, -45), (705, 355), (505, 355).
+    addon.RoadData[9] = {}
+    addon.RoadBlocked = grid({ { 400, 600, 100, 300 } }, { 9 })
+    RoadNet:Reset()
+    check(select(4, RoadNet:Route(9, 500, -100, 500, 400)) == true, "no road and no trail round the box: no way")
+    addon.RoadTrails = { [9] = { num(949) .. num(1004) .. num(39) .. num(0) .. num(0) .. num(79) .. num(40) .. num(0) } }
+    RoadNet:Reset()
+    local len, _, trailPoints = RoadNet:Route(9, 500, -100, 500, 400)
+    local east = false
+    for _, p in ipairs(trailPoints or {}) do if p.x == 705 and p.y == 355 then east = true end end
+    check(len and len < 1000 and east, "the trail goes round it: " .. tostring(len))
+    addon.RoadData[9] = nil
+    addon.RoadBlocked, addon.RoadTrails = shippedBlocked, shippedTrails
     RoadNet:Reset()
 end
 
@@ -191,10 +229,10 @@ do
     local uLen, uStraight, uPoints = RoadNet:Between({ mapID = 9999, x = 0.1, y = 0.52 }, { mapID = 9999, x = 0.2, y = 0.88 })
     check(uLen and near(uLen, 20 + 800 + 400 + 700 + 20, 1e-6) and #uPoints == 4 and uPoints[2].x == 900 and uPoints[3].y == 900,
         ("round the U by its streets, not across the gap: %s yd for a %.0f yd straight line"):format(tostring(uLen), uStraight or 0))
-    addon.Options:Set("roadPreference", 1)
+    addon.Options:Set("routeMode", "fastest")
     check(near(RoadNet:Between({ mapID = 9999, x = 0.1, y = 0.52 }, { mapID = 9999, x = 0.2, y = 0.88 }), uLen, 1e-6),
-        "the Walking routes setting doesn't change a city's walk")
-    addon.Options:Set("roadPreference", 3)
+        "the route mode doesn't change a city's walk")
+    addon.Options:Set("routeMode", "safest")
     addon.CityPaths[9999] = streets
     RoadNet:Reset()
     -- An unmeasured city's streets time its walks; a measured one's (Stormwind, PathFactors.lua) are only drawn.
@@ -221,26 +259,24 @@ check(MapRoute:DrawnPath(step) ~= drawn, "worked out again when the walk's path 
 local flight = { method = "taxi", path = { A, B } }
 check(MapRoute:DrawnPath(flight) == flight.path, "a flight is drawn as it is")
 
--- The player's setting, from across country to roads. The way round the corner (the road 1.41 times the straight
--- line) is straight across at the first level, by the road at the middle and the last.
+-- The player's route mode. The way round the corner (the road 1.41 times the straight line) is straight across when
+-- Fastest, by the road when Safest.
 local corner = { wx = 1010, wy = 1000, continent = 7 }
-addon.Options:Set("roadPreference", 1)
-check(RoadNet:Offroad() == 1.25 and RoadNet:Between(A, corner) == nil, "across country: straight round the corner")
-addon.Options:Set("roadPreference", 5)
-check(RoadNet:Offroad() == 3.5 and RoadNet:Between(A, corner), "roads: round by the road")
-addon.Options:Set("roadPreference", 9)
-check(addon.Options:Get("roadPreference") == 5, "the setting stays within its five levels")
--- A walk drawn at one level is drawn again at another.
+addon.Options:Set("routeMode", "fastest")
+check(RoadNet:Offroad() == 1.1 and RoadNet:Between(A, corner) == nil, "Fastest: straight round the corner")
+addon.Options:Set("routeMode", "safest")
+check(RoadNet:Between(A, corner), "Safest: round by the road")
+-- A walk drawn in one mode is drawn again in the other.
 local walk = { method = "walk", path = { A, corner } }
-addon.Options:Set("roadPreference", 1)
+addon.Options:Set("routeMode", "fastest")
 local across = MapRoute:DrawnPath(walk)
-addon.Options:Set("roadPreference", 3)
+addon.Options:Set("routeMode", "safest")
 local byRoad = MapRoute:DrawnPath(walk)
-check(#across == 2 and #byRoad > 2, "changing the setting redraws the walk: " .. #across .. " then " .. #byRoad)
--- Walk times shipped in a geometry dump don't depend on whoever ran it: the middle level, always.
-addon.Options:Set("roadPreference", 1)
-check(RoadNet:Between(A, corner, RoadNet:DefaultOffroad()), "the shipped level is passed through")
-addon.Options:Set("roadPreference", 3)
+check(#across == 2 and #byRoad > 2, "changing the mode redraws the walk: " .. #across .. " then " .. #byRoad)
+-- A mode can be asked for by name, whatever the player's.
+addon.Options:Set("routeMode", "fastest")
+check(RoadNet:Between(A, corner, RoadNet:Offroad("safest")), "a mode passed in is the one used")
+addon.Options:Set("routeMode", "safest")
 
 -- Placing a road point on the map goes through the world, not a map of its own.
 do
@@ -313,7 +349,7 @@ do
     local straightLine = math.sqrt(1010 ^ 2 + 1010 ^ 2)
     local priced = straightLine * addon.DEFAULT_PATH_FACTOR
 
-    addon.Options:Set("roadPreference", 3)                  -- drawn round by the road
+    addon.Options:Set("routeMode", "safest")                -- drawn round by the road
     local roadWay = RoadNet:Between(from, to)
     local steps = { { method = "walk", seconds = 100, path = { from, to } }, { method = "taxi", seconds = 50, path = { from, to } } }
     local added = addon.Journey:RetimeWalks(steps)
@@ -327,11 +363,11 @@ do
     addon.Journey:RetimeWalks(steps, function() yields = yields + 1 end)
     check(yields == 1, "the planner may yield after each walk's road route: " .. yields)
 
-    addon.Options:Set("roadPreference", 1)                  -- drawn straight across
+    addon.Options:Set("routeMode", "fastest")               -- drawn straight across
     steps = { { method = "walk", seconds = 100, path = { from, to } } }
     check(near(addon.Journey:RetimeWalks(steps), 0, 1e-9) and near(steps[1].seconds, 100, 1e-9),
         "a walk drawn straight, as it was priced, keeps its time")
-    addon.Options:Set("roadPreference", 3)
+    addon.Options:Set("routeMode", "safest")
     TravelGraph.DistanceProvider = realDistance
 end
 
@@ -358,6 +394,7 @@ end
 TravelGraph.WorldPosition = realWorld
 addon.RoadData = shipped
 addon.GeometryPacked = nil
+RoadNet.MODES.safest = SAFEST
 RoadNet:Reset()
 
 -- A walk past a node it only passes on open ground goes straight past it: the route search can pick Hillsbrad's
@@ -384,9 +421,9 @@ end
 -- first's start to beside the second's end crosses the 300 yd between them on open ground, scored as open ground;
 -- without the hop it could only leave the first piece for the goal, 2000 yd across country.
 do
-    local shippedRoads, shippedSteep = addon.RoadData, addon.RoadSteep
+    local shippedRoads, shippedBlocked = addon.RoadData, addon.RoadBlocked
     addon.RoadData = { [9] = { { 0, 0, 1000, 0 }, { 1300, 0, 3000, 0 } } }
-    addon.RoadSteep = nil
+    addon.RoadBlocked = nil
     RoadNet:Reset()
     check(RoadNet:HopCount(9) == 1, "one hop between the two pieces: " .. RoadNet:HopCount(9))
     local len, straight, points = RoadNet:Route(9, 0, -20, 3000, -20)
@@ -399,26 +436,19 @@ do
         if points[i - 1].x == 1000 and points[i].x == 1300 then hopped = true end
     end
     check(hopped, "the hop is the straight line from one end to the other")
-    -- A cliff on the gap, x 1050 to 1250 and y -30 to 30: the hop over it scores STEEP times, so a walk to a goal
-    -- off to the side, whose straight line passes the cliff, goes straight instead.
-    local DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
-    local function num(v)
-        local s = ""
-        while v >= 32 do s = s .. DIGITS:sub(33 + v % 32, 33 + v % 32); v = math.floor(v / 32) end
-        return s .. DIGITS:sub(v + 1, v + 1)
+    -- A cliff on the gap, x 1050 to 1250 and y -30 to 30: no hop crosses blocked ground, so there is none, and a walk
+    -- along the first piece can't get onto the second.
+    addon.RoadBlocked = grid({ { 1050, 1250, -30, 30 } }, { 9 })
+    RoadNet:Reset()
+    check(RoadNet:Crosses(9, 1000, 0, 1300, 0), "the cliff is on the gap")
+    check(RoadNet:HopCount(9) == 0, "so no hop over it: " .. RoadNet:HopCount(9))
+    local _, _, cliffPoints = RoadNet:Route(9, 0, -20, 3000, -100)
+    local over = false
+    for i = 2, #(cliffPoints or {}) do
+        if cliffPoints[i - 1].x == 1000 and cliffPoints[i].x == 1300 then over = true end
     end
-    local rows = { r0 = 875 }                       -- origin 10000, 10-yd cells: rows 875-894, columns 997-1002
-    for r = 1, 20 do rows[r] = num(997) .. num(6) end
-    addon.RoadSteep = { cell = 10, origin = 10000, [9] = rows }
-    RoadNet:Reset()
-    check(near(RoadNet:SteepYards(9, 1000, 0, 1300, 0), 200, 5), "the cliff is 200 yd of the gap")
-    check(RoadNet:SteepYards(9, 0, -20, 3000, -100) == 0, "the straight line passes it")
-    local hop = RoadNet:Route(9, 0, -20, 3000, -100)
-    check(hop == nil, "so the hop over the cliff isn't taken: " .. tostring(hop))
-    addon.RoadSteep = nil
-    RoadNet:Reset()
-    check(RoadNet:Route(9, 0, -20, 3000, -100), "without the cliff it is")
-    addon.RoadData, addon.RoadSteep = shippedRoads, shippedSteep
+    check(not over, "and no walk goes over it")
+    addon.RoadData, addon.RoadBlocked = shippedRoads, shippedBlocked
     RoadNet:Reset()
 end
 

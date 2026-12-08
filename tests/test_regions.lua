@@ -1,48 +1,39 @@
--- Parts of a zone cut off from the rest by terrain: a spot inside one walks only among its nodes and leaves by its
--- way out.
+-- Parts of a zone cut off from the rest by terrain: walked round by the terrain's blocked ground (RoadNet,
+-- Data/Forever/Blocked.lua), not drawn as containers of their own (until 2026-12 they were Containers.lua regions).
 --
--- Riverglades' western highlands (the road from the Burning Steppes and Redridge crossings down to the Swamp of
--- Sorrows) are cut off from the valley by a ridge, and the way between is the pass by Twilight's Shroud. The player at
--- Riverglades 25.4, 71.6 was walked straight over the ridge to The Lost Scout at 39.5, 75.5 (2m35s, seen in game
--- 2026-12-07): both spots were in the one Riverglades container, so a walk joined them directly.
-useTestDistances()
+-- The player at Riverglades 25.4, 71.6 was walked straight over a ridge to The Lost Scout at 39.5, 75.5 (2m35s, seen
+-- in game 2026-12-07). Coldridge Valley, Dalaran, Nijel's Point, Redridge's east strip and Rut'theran Village were found
+-- the same way (tools/roads/audit_detours.py, checked on the map).
+--
+-- Places are put into the world as the Forever client does: each map's UiMapAssignment box (tools/dump_geometry.py's
+-- map_bounds, read 2026-12-07): minX, minY, maxX, maxY, continent. The shipped Geometry.lua was measured the same way.
+local BOUNDS = {
+    [2548] = { -9700.0, -6741.666, -6466.666, -1891.666, 0 },    -- Riverglades
+    [1433] = { -10022.916, -3852.084, -8575.0, -1681.25, 0 },     -- Redridge Mountains
+    [1438] = { 8437.5, -1277.083, 11831.25, 3814.583, 1 },        -- Teldrassil
+    [1457] = { 9532.587, 1880.030, 10238.316, 2938.363, 1 },      -- Darnassus
+    [1426] = { -7160.417, -3122.917, -3877.083, 1802.083, 0 },    -- Dun Morogh
+    [1416] = { -366.667, -2016.667, 1500.0, 783.333, 0 },         -- Alterac Mountains
+    [1443] = { -2545.833, -262.5, 452.083, 4233.333, 1 },         -- Desolace
+}
+C_Map = C_Map or {}
+C_Map.GetMapInfo = C_Map.GetMapInfo or function() return nil end
+C_Map.GetWorldPosFromMapPos = function(mapID, v)
+    local b = BOUNDS[mapID]
+    if not b then return nil end
+    return b[5], CreateVector2D(b[3] - v.y * (b[3] - b[1]), b[4] - v.x * (b[4] - b[2]))
+end
 addon.World:Build()
 
 local World = addon.World
-local RIVERGLADES = 2548
-local main = World:GetContainer("easternkingdoms.riverglades")
-local west = World:GetContainer("easternkingdoms.riverglades.west")
-check(main and west and west.parent == main, "the western highlands are a part of Riverglades of their own")
+local RIVERGLADES, REDRIDGE, TELDRASSIL = 2548, 1433, 1438
+check(World:GetContainer("easternkingdoms.riverglades.west") == nil and World:GetContainer("kalimdor.teldrassil.ruttheran") == nil,
+    "the drawn parts are gone")
+check(World:GetNodeContainer("PASS_TWILIGHTS_SHROUD_WEST") == World:GetContainer("easternkingdoms.riverglades"),
+    "their nodes are in the zone")
+check(addon.TravelGraph:ShippedGeometry(), "the shipped geometry fits the nodes")
 
--- Which part a spot is in.
-check(World:GetContainerForMap(RIVERGLADES) == main, "the map's own container is still the valley's")
-check(World:GetContainerForMap(RIVERGLADES, nil, 0.254, 0.716) == west, "the player's spot is in the western highlands")
-check(World:GetContainerForMap(RIVERGLADES, nil, 0.395, 0.755) == main, "The Lost Scout, over the ridge, is in the valley")
-check(World:GetContainerForMap(RIVERGLADES, nil, 0.606, 0.816) == main, "Farholde Keep is in the valley")
-check(World:GetContainerForMap(RIVERGLADES, nil, 0.375, 0.373) == main, "Kroldok Stronghold is in the valley")
-for _, id in ipairs({ "BORDER_RIVERGLADES_TO_BURNING_STEPPES", "BORDER_RIVERGLADES_TO_REDRIDGE_MOUNTAINS",
-                      "BORDER_RIVERGLADES_TO_REDRIDGE_MOUNTAINS_2", "BORDER_RIVERGLADES_TO_SWAMP_OF_SORROWS",
-                      "PASS_TWILIGHTS_SHROUD_WEST" }) do
-    local node = World:GetNode(id)
-    check(node and World:GetNodeContainer(id) == west, id .. " is in the western highlands")
-    check(World:GetContainerForMap(node.mapID, nil, node.x, node.y) == west, id .. " lies inside the drawn region")
-end
-for _, id in ipairs({ "BORDER_RIVERGLADES_TO_BADLANDS", "TAXI_3276", "TAXI_3203", "DOCK_POWDERFUSE", "PASS_TWILIGHTS_SHROUD" }) do
-    check(World:GetNodeContainer(id) == main, id .. " is in the valley")
-end
-
--- The pass isn't a place to go: it is named by its area, and not offered as a destination.
-C_Map = C_Map or {}
-C_Map.GetAreaInfo = function(id) return id == 16685 and "Twilight's Shroud" or nil end
-C_Map.GetMapInfo = function(id) return id == RIVERGLADES and { name = "Riverglades", mapType = 3 } or nil end
-addon:ClearNodeNameCache()
-check(addon:GetNodeName("PASS_TWILIGHTS_SHROUD") == "Twilight's Shroud", "the pass takes the client's name for its area")
-check(addon:NodeKindFromID("PASS_TWILIGHTS_SHROUD_WEST") == "PASS", "a pass is a kind of its own")
-
--- The route from the player to The Lost Scout goes by the pass, not over the ridge.
 local ctx = makeCtx({ faction = "Alliance", level = 37 })
-local start = { id = "YOU_2548_508_1432", mapID = RIVERGLADES, x = 0.254, y = 0.716 }
-local quest = { id = "QUEST_2548_790_1510", mapID = RIVERGLADES, x = 0.395, y = 0.755 }
 local function route(from, to)
     local session = addon.Journey:Build(ctx, from, { to })
     local plan = session and addon.Journey:PlanEntry(session, { nodeIDs = { to.id } })
@@ -50,88 +41,62 @@ local function route(from, to)
     for _, step in ipairs(plan and plan.raw or {}) do via[#via + 1] = step.method .. ":" .. step.to end
     return plan, table.concat(via, " > ")
 end
+local function straight(plan, from)
+    return plan and #plan.raw == 1 and plan.raw[1].from == from.id
+end
+
+-- The straight line from the player to The Lost Scout crosses the ridge: the walk there goes round it.
+local start = { id = "YOU_2548_508_1432", mapID = RIVERGLADES, x = 0.254, y = 0.716 }
+local quest = { id = "QUEST_2548_790_1510", mapID = RIVERGLADES, x = 0.395, y = 0.755 }
+local ax, ay, ac = addon.TravelGraph.WorldPosition(start)
+local bx, by = addon.TravelGraph.WorldPosition(quest)
+check(addon.RoadNet:Crosses(ac, ax, ay, bx, by), "the straight line crosses the ridge")
 local plan, via = route(start, quest)
 check(plan and plan.raw[#plan.raw].to == quest.id, "a route to the quest: " .. via)
-check(not (#plan.raw == 1 and plan.raw[1].from == start.id), "not one straight walk over the ridge: " .. via)
-check(via:find("walk:PASS_TWILIGHTS_SHROUD_WEST > walk:PASS_TWILIGHTS_SHROUD >", 1, true),
-    "through the pass by Twilight's Shroud: " .. via)
-for _, step in ipairs(plan.raw) do
+for _, step in ipairs(plan and plan.raw or {}) do
     check(step.method == "walk", "on foot all the way: " .. via)
 end
+local yards = addon.TravelGraph.SpotWalkYards(start, quest, addon.TravelGraph.DistanceProvider(start, quest))
+check(yards and yards > 1.4 * addon.TravelGraph.DistanceProvider(start, quest), "the walk round is well over the straight line: "
+    .. tostring(yards))
 
 -- In the valley, a walk to the quest is still straight there.
 local valley = { id = "YOU_2548_1100_1600", mapID = RIVERGLADES, x = 0.550, y = 0.800 }
 plan, via = route(valley, quest)
-check(plan and #plan.raw == 1 and plan.raw[1].method == "walk" and plan.raw[1].to == quest.id,
-    "from the valley the quest is one walk: " .. via)
+check(straight(plan, valley) and plan.raw[1].method == "walk", "from the valley the quest is one walk: " .. via)
 
--- And the other way, from the valley up to the road by the Redridge crossing, goes by the pass too.
-local road = { id = "QUEST_2548_480_1500", mapID = RIVERGLADES, x = 0.240, y = 0.750 }
-plan, via = route(valley, road)
-check(plan and via:find("PASS_TWILIGHTS_SHROUD > walk:PASS_TWILIGHTS_SHROUD_WEST", 1, true),
-    "from the valley into the highlands by the pass: " .. via)
-
--- Redridge's east strip (the road from the second Riverglades crossing to the Swamp of Sorrows) and Rut'theran Village
--- under Teldrassil are cut off the same way, and drawn as regions too. A spot there, and a node the generated data put
--- in the zone (their skinning and fishing trainers), is in the cut-off part.
-local REDRIDGE, TELDRASSIL = 1433, 1438
-local east = World:GetContainer("easternkingdoms.redridge_mountains.east")
-local rut = World:GetContainer("kalimdor.teldrassil.ruttheran")
-check(World:GetContainerForMap(REDRIDGE, nil, 0.870, 0.450) == east, "the road down Redridge's east side is in the strip")
-check(World:GetContainerForMap(REDRIDGE, nil, 0.664, 0.143) == east, "so is the road below the Riverglades crossing")
-check(World:GetContainerForMap(REDRIDGE, nil, 0.268, 0.445) ~= east, "Lakeshire isn't")
-check(World:GetContainerForMap(REDRIDGE, nil, 0.750, 0.490) ~= east, "nor the Tower of Ilgalar")
-check(World:GetNodeContainer("TRAINER_SKINNING_6295") == east, "Redridge's skinning trainer, on the road to the Swamp, is in the strip")
-check(World:GetContainerForMap(TELDRASSIL, nil, 0.560, 0.930) == rut, "Rut'theran's shore is Rut'theran")
-check(World:GetContainerForMap(TELDRASSIL, nil, 0.556, 0.598) ~= rut, "Dolanaar isn't")
-check(World:GetNodeContainer("TRAINER_FISHING_3607") == rut, "the fishing trainer in Rut'theran is in Rut'theran")
-check(World:GetContainerForMap(REDRIDGE) ~= east and World:GetContainerForMap(TELDRASSIL) ~= rut,
-    "neither is its map's own container")
-
--- From the road in the strip, Lakeshire's inn isn't a straight walk over the mountains.
-local strip = { id = "YOU_1433_1740_900", mapID = REDRIDGE, x = 0.870, y = 0.450 }
-local inn = { id = "QUEST_1433_536_890", mapID = REDRIDGE, x = 0.268, y = 0.445 }
-plan, via = route(strip, inn)
-check(plan and not (#plan.raw == 1 and plan.raw[1].from == strip.id), "out of the strip by a crossing: " .. via)
-check(via:find("BORDER_REDRIDGE_MOUNTAINS_TO_", 1, true), "by one of the strip's crossings: " .. via)
-
--- From Rut'theran's shore to Dolanaar: up by the portal to Darnassus, not a walk up the tree.
+-- From Rut'theran's shore to Dolanaar: no walk up the tree, so up by the portal to Darnassus.
 local shore = { id = "YOU_1438_1120_1860", mapID = TELDRASSIL, x = 0.560, y = 0.930 }
 local dolanaar = { id = "QUEST_1438_1112_1196", mapID = TELDRASSIL, x = 0.556, y = 0.598 }
+check(addon.TravelGraph.SpotWalkYards(shore, dolanaar, addon.TravelGraph.DistanceProvider(shore, dolanaar)) == nil,
+    "no way on foot up to Dolanaar")
 plan, via = route(shore, dolanaar)
 check(plan and via:find("PORTAL_RUTTHERAN_DARNASSUS", 1, true), "up by the portal: " .. via)
 
--- Coldridge Valley, Dalaran and Nijel's Point, found by tools/roads/audit_detours.py and checked on the map
--- (2026-12-07): each is a region whose nodes walk out only by its one way.
-local DUN_MOROGH, ALTERAC, DESOLACE = 1426, 1416, 1443
-local cold = World:GetContainer("easternkingdoms.dun_morogh.coldridge")
-local dal = World:GetContainer("easternkingdoms.alterac_mountains.dalaran")
-local nijel = World:GetContainer("kalimdor.desolace.nijels_point")
-check(cold and dal and nijel, "the three parts exist")
-for _, id in ipairs({ "TRAINER_WARRIOR_912", "TRAINER_MAGE_944", "PASS_COLDRIDGE_PASS_VALLEY" }) do
-    check(World:GetNodeContainer(id) == cold, id .. " is in Coldridge Valley")
-end
-check(World:GetNodeContainer("PASS_COLDRIDGE_PASS") ~= cold, "the tunnel's far end is in Dun Morogh's main valley")
-for _, id in ipairs({ "CITY_DALARAN", "DOCK_DALARAN", "PORTAL_DALARAN_STORMWIND", "INN_C1416_183_666",
-                      "TRAINER_MAGE_C1416_177_695", "STABLE_C1416_198_702", "INSTANCE_CITY_OF_DALARAN", "PASS_DALARAN_GATE_INSIDE" }) do
-    check(World:GetNodeContainer(id) == dal, id .. " is inside Dalaran's walls")
-end
-for _, id in ipairs({ "PASS_DALARAN_GATE", "BORDER_ALTERAC_MOUNTAINS_TO_HILLSBRAD_FOOTHILLS" }) do
-    check(World:GetNodeContainer(id) ~= dal, id .. " is outside Dalaran's walls")
-end
-for _, id in ipairs({ "TAXI_37", "INN_11103", "STABLE_11104", "TOWN_NIJELS_POINT", "PASS_NIJELS_POINT_INSIDE" }) do
-    check(World:GetNodeContainer(id) == nijel, id .. " is in Nijel's Point")
-end
-check(World:GetNodeContainer("PASS_NIJELS_POINT") ~= nijel, "the foot of the ramp is in Desolace")
+-- From the road down Redridge's east side, Lakeshire's inn isn't a straight walk over the mountains.
+local strip = { id = "YOU_1433_1740_900", mapID = REDRIDGE, x = 0.870, y = 0.450 }
+local inn = { id = "QUEST_1433_536_890", mapID = REDRIDGE, x = 0.268, y = 0.445 }
+plan, via = route(strip, inn)
+check(plan and not straight(plan, strip), "out of the strip another way: " .. via)
 
-local function through(from, to, pass, what)
-    local p, v = route(from, to)
-    check(p and p.raw[#p.raw].to == to.id, what .. ": a route: " .. v)
-    check(p and v:find(pass, 1, true), what .. ": by " .. pass .. ": " .. v)
-end
-through({ id = "YOU_1426_570_1340", mapID = DUN_MOROGH, x = 0.285, y = 0.670 },
-    { id = "QUEST_1426_940_960", mapID = DUN_MOROGH, x = 0.470, y = 0.480 }, "PASS_COLDRIDGE_PASS", "Anvilmar to Kharanos")
-through({ id = "YOU_1416_300_1400", mapID = ALTERAC, x = 0.150, y = 0.700 },
-    { id = "QUEST_1416_800_1400", mapID = ALTERAC, x = 0.400, y = 0.700 }, "PASS_DALARAN_GATE", "Dalaran out to the hills")
-through({ id = "YOU_1443_1100_1100", mapID = DESOLACE, x = 0.550, y = 0.550 },
-    { id = "QUEST_1443_1320_140", mapID = DESOLACE, x = 0.660, y = 0.070 }, "PASS_NIJELS_POINT", "Desolace up to Nijel's Point")
+-- Coldridge Valley's way out is its tunnel (an edge of its own: the terrain shows no way through the mountain).
+local DUN_MOROGH, ALTERAC, DESOLACE = 1426, 1416, 1443
+plan, via = route({ id = "YOU_1426_570_1340", mapID = DUN_MOROGH, x = 0.285, y = 0.670 },
+    { id = "QUEST_1426_940_960", mapID = DUN_MOROGH, x = 0.470, y = 0.480 })
+check(plan and via:find("PASS_COLDRIDGE_PASS", 1, true), "Anvilmar to Kharanos by the tunnel: " .. via)
+
+-- Out of Dalaran's walls, and up to Nijel's Point: a route each, not over the wall or the cliff.
+local inside = { id = "YOU_1416_300_1400", mapID = ALTERAC, x = 0.150, y = 0.700 }
+plan, via = route(inside, { id = "QUEST_1416_800_1400", mapID = ALTERAC, x = 0.400, y = 0.700 })
+check(plan and plan.raw[#plan.raw].to == "QUEST_1416_800_1400", "Dalaran out to the hills: " .. via)
+local below = { id = "YOU_1443_1100_1100", mapID = DESOLACE, x = 0.550, y = 0.550 }
+plan, via = route(below, { id = "QUEST_1443_1320_140", mapID = DESOLACE, x = 0.660, y = 0.070 })
+check(plan and plan.raw[#plan.raw].to == "QUEST_1443_1320_140", "Desolace up to Nijel's Point: " .. via)
+
+-- A spot blocked ground leaves no way out of (Rut'theran's dock, a pier over deep water): it still walks to its nearest
+-- node, so a route starts.
+local dock = World:GetNode("DOCK_RUTTHERAN")
+local onPier = { id = "YOU_1438_pier", mapID = TELDRASSIL, x = dock.x, y = dock.y + 0.002 }
+plan, via = route(onPier, dolanaar)
+check(plan and plan.raw[#plan.raw].to == dolanaar.id and via:find("PORTAL_RUTTHERAN_DARNASSUS", 1, true),
+    "from the pier: a route, by the portal: " .. via)

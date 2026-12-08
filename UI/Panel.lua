@@ -229,6 +229,15 @@ local function build(parent)
     ui.oneWay = Theme:Checkbox(frame, L["ROUTE_ONE_WAY"], function() Panel:SetRoundTrip(false) end)
     ui.oneWay:SetPoint("TOPRIGHT", ui.roundTrip, "TOPLEFT", -12, 0)
 
+    -- Safest or fastest walking (RoadNet modes), another radio pair, on the total's line. Only where there are roads
+    -- and blocked ground to walk round (Forever).
+    ui.fastest = Theme:Checkbox(frame, L["ROUTE_FASTEST"], function() Panel:SetRouteMode("fastest") end)
+    ui.fastest:SetPoint("TOPRIGHT", -PAD, -(LIST_TOP + 52))
+    ui.safest = Theme:Checkbox(frame, L["ROUTE_SAFEST"], function() Panel:SetRouteMode("safest") end)
+    ui.safest:SetPoint("TOPRIGHT", ui.fastest, "TOPLEFT", -12, 0)
+    ui.fastest:Hide()
+    ui.safest:Hide()
+
     -- A tour's own button, where the trip choice is for other routes (a tour has none): Edit for a saved route, Save
     -- for one pasted or from TomTom.
     ui.routeEdit = Theme:Button(frame, L["ROUTE_EDIT"], 70, 22)
@@ -399,6 +408,8 @@ local function showRouteWidgets(show)
         for _, row in ipairs(ui.steps) do row:Hide() end
         ui.oneWay:Hide()
         ui.roundTrip:Hide()
+        ui.safest:Hide()
+        ui.fastest:Hide()
         ui.routeEdit:Hide()
         ui.editor:Hide()
         showStopsWidgets(false)
@@ -418,6 +429,12 @@ local function showTripChoice()
     ui.roundTrip:SetShown(shown)
     ui.oneWay:SetChecked(not round)
     ui.roundTrip:SetChecked(round)
+    local modes = state.view == "route" and not state.pinned and addon.RoadBlocked ~= nil
+    local fastest = addon.RoadNet:Mode() == "fastest"
+    ui.safest:SetShown(modes)
+    ui.fastest:SetShown(modes)
+    ui.safest:SetChecked(not fastest)
+    ui.fastest:SetChecked(fastest)
     local entry = state.entry
     local tour = state.view == "route" and entry ~= nil and entry.stops ~= nil and not state.pinned
     ui.routeEdit:SetShown(tour)
@@ -437,6 +454,18 @@ end
 function Panel:SetRoundTrip(round)
     local changed = addon.Options:Get("roundTrip") ~= round
     addon.Options:Set("roundTrip", round)
+    if changed and state.view == "route" and state.entry and not state.pinned then
+        self:ShowRoute(state.entry)
+    else
+        showTripChoice()
+    end
+end
+
+-- Chosen on the route: safest (keeps to roads) or fastest (straight across open ground), kept for the next route,
+-- and this one planned again that way.
+function Panel:SetRouteMode(mode)
+    local changed = addon.Options:Get("routeMode") ~= mode
+    addon.Options:Set("routeMode", mode)
     if changed and state.view == "route" and state.entry and not state.pinned then
         self:ShowRoute(state.entry)
     else

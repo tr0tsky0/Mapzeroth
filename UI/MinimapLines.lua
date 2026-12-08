@@ -351,7 +351,7 @@ end
 
 -- The settings: switching it on or off takes effect at once.
 addon.Options:OnChange(function(key)
-    if key == "roadPreference" then
+    if key == "routeMode" then
         if enabled() and state.plan and MinimapLines:IsAvailable() then MinimapLines:Update() end
         return
     end

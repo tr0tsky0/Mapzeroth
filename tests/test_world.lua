@@ -8,11 +8,11 @@ World:ForEachContainer(function(c) if c.depth == 1 then continents[#continents +
 check(nodeCount > 90, "expected 90+ nodes, got " .. nodeCount)
 check(#continents == 3, "expected 3 continents, got " .. #continents)
 
--- Rut'theran is an isolated child of Teldrassil, not a sibling of it.
+-- Rut'theran is part of Teldrassil (blocked ground keeps its walks off the tree: test_regions).
 local rut = World:GetNodeContainer("TAXI_27")
-check(rut.path == "kalimdor.teldrassil.ruttheran", "TAXI_27 container: " .. rut.path)
-check(rut.depth == 3, "ruttheran depth: " .. rut.depth)
-check(rut.parent.path == "kalimdor.teldrassil", "ruttheran parent")
+check(rut.path == "kalimdor.teldrassil", "TAXI_27 container: " .. rut.path)
+check(rut.depth == 2, "teldrassil depth: " .. rut.depth)
+check(rut.parent.path == "kalimdor", "teldrassil parent")
 check(World:GetContinent(rut).path == "kalimdor", "continent of ruttheran")
 
 -- No flying anywhere in Forever, by inheritance from the root.
