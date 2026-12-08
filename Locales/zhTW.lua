@@ -244,6 +244,7 @@ addon:RegisterLocale("zhTW", {
     TIP_PROF_SPECIALTY= "專精訓練師",
     TIP_PROF_UNKNOWN  = "不知道這位訓練師教什麼",
     TIP_NOTHING_NEW   = "這裡沒有你能學的新東西",
+    TIP_INSIDE_DUNGEON = "位於%s內：進入地城",
     TIP_OTHER_FACTION = "只訓練%s",
     TIP_WEAPON_LEARN  = "可以教你：",
     TIP_WEAPON_LEARN_ANY = "武器訓練師可以教你：",

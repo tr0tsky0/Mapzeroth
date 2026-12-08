@@ -245,6 +245,7 @@ addon:RegisterLocale("frFR", {
     TIP_PROF_SPECIALTY= "Maître de spécialisation",
     TIP_PROF_UNKNOWN  = "On ne sait pas ce qu'enseigne ce maître",
     TIP_NOTHING_NEW   = "Rien de nouveau pour vous ici",
+    TIP_INSIDE_DUNGEON = "Se trouve dans %s : entrez dans le donjon",
     TIP_OTHER_FACTION = "N'entraîne que la %s",
     TIP_WEAPON_LEARN  = "Peut vous apprendre :",
     TIP_WEAPON_LEARN_ANY = "Les maîtres d'armes peuvent vous apprendre :",

@@ -82,6 +82,23 @@ check(relevant(swEnchant, enchanter(149)), "below the cap Stormwind's Expert Enc
 check(relevant(kitta, enchanter(149)), "and so does Kitta")
 check(not relevant(swEnchant, { class = "MAGE", faction = "Alliance", spells = { 7411, 7412, 7413 }, skills = { ENCHANTING = 160 } }),
     "an Expert enchanter has outgrown Stormwind's")
+-- Artisan Enchanting comes only from Annora, inside Uldaman: a place at the dungeon's entrance, marked inside it.
+local annora, annoraNPC = findNPC(11073)
+local uldaman = addon.World:GetNode("INSTANCE_ULDAMAN")
+check(annora and annora.inside == "INSTANCE_ULDAMAN" and annoraNPC.tier == 4, "Annora stands inside Uldaman")
+check(uldaman and annora.mapID == uldaman.mapID and annora.x == uldaman.x and annora.y == uldaman.y, "her place is Uldaman's entrance")
+check(not annoraNPC.faction, "she trains both factions")
+local expertEnchanter = { 7411, 7412, 7413 }
+local function expertAt(skill, faction) return { class = "MAGE", faction = faction or "Alliance", spells = expertEnchanter, skills = { ENCHANTING = skill } } end
+check(relevant(annora, expertAt(225)) and relevant(annora, expertAt(225, "Horde")), "an Expert enchanter at 225/225 is sent to Annora, Alliance or Horde")
+check(not relevant(kitta, expertAt(225)), "not to Kitta, who teaches up to Expert")
+check(not relevant(annora, enchanter(150)), "a Journeyman at 150 isn't sent to Uldaman")
+check(not relevant(annora, { class = "MAGE", spells = { 7411, 7412, 7413, 13920 }, skills = { ENCHANTING = 300 } }), "an Artisan at 300 is done with her")
+C_Spell = C_Spell or { GetSpellInfo = function(id) return { name = "Skill " .. id } end }
+C_Map = C_Map or { GetAreaInfo = function(id) return "Area " .. id end }   -- the dungeon's name comes from its area
+check(addon:GetNodeName(annora.id) == addon.L["NODE_KIND_TRAINER"]:format(addon:GetNodeName("INSTANCE_ULDAMAN"), addon:GetTrainerTypeName("ENCHANTING")),
+    "the place is named after the dungeon: " .. tostring(addon:GetNodeName(annora.id)))
+
 -- The same for every crafting profession and rank: an Apprentice tailor at 75/75 needs Journeyman, which Lawrence
 -- (Journeyman Tailor, teaches Apprentice) can't give; Sellandus (Expert Tailor) can.
 local apprenticeAtCap = { class = "MAGE", spells = { 3908 }, skills = { TAILORING = 75 } }

@@ -1,0 +1,3 @@
+# Trainers who stand inside a dungeon (hand-maintained): id, name, title, instance key (instances.tsv), teaches.
+# Each becomes a place at the dungeon's entrance marked inside it (tools/gen_pois.py).
+11073	Annora	Master Enchanter	uldaman	13920:Artisan Enchanting

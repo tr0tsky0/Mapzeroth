@@ -30,13 +30,13 @@ addon.GatheringProfessions = { HERBALISM = true, MINING = true, SKINNING = true 
 -- Expert, Artisan). A player "has" a profession if they know its first rank, and their
 -- rank is the highest of these they know. Cooking, First Aid and Fishing's Expert comes from a
 -- book and Artisan from a quest (Pois.lua's "book" and "rankquest" places). Enchanting's Artisan
--- (a trainer inside Uldaman) isn't listed.
+-- comes from Annora, inside Uldaman (a trainer place at its entrance, `inside` it).
 -- tools/gen_pois.py reads this table too, so keep it one entry per line.
 addon.ProfessionRanks = {
     ALCHEMY        = { 2259, 3101, 3464, 11611 },
     BLACKSMITHING  = { 2018, 3100, 3538, 9785 },
     COOKING        = { 2550, 3102, 3413, 18260 },
-    ENCHANTING     = { 7411, 7412, 7413 },
+    ENCHANTING     = { 7411, 7412, 7413, 13920 },
     ENGINEERING    = { 4036, 4037, 4038, 12656 },
     FIRSTAID       = { 3273, 3274, 7924, 10846 },
     FISHING        = { 7620, 7731, 7732, 18248 },

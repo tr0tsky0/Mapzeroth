@@ -246,6 +246,7 @@ addon:RegisterLocale("deDE", {
     TIP_PROF_SPECIALTY= "Spezialisierungslehrer",
     TIP_PROF_UNKNOWN  = "Was dieser Lehrer lehrt, ist unbekannt",
     TIP_NOTHING_NEW   = "Hier gibt es nichts Neues für dich",
+    TIP_INSIDE_DUNGEON = "Steht in %s: betritt den Dungeon",
     TIP_OTHER_FACTION = "Bildet nur die %s aus",
     TIP_WEAPON_LEARN  = "Kann dir beibringen:",
     TIP_WEAPON_LEARN_ANY = "Waffenmeister können Euch beibringen:",

@@ -245,6 +245,7 @@ addon:RegisterLocale("koKR", {
     TIP_PROF_SPECIALTY= "전문화 상급자",
     TIP_PROF_UNKNOWN  = "이 상급자가 가르치는 것을 알 수 없습니다",
     TIP_NOTHING_NEW   = "여기서 새로 배울 것이 없습니다",
+    TIP_INSIDE_DUNGEON = "%s 내부에 있습니다: 던전에 입장하세요",
     TIP_OTHER_FACTION = "%s만 훈련합니다",
     TIP_WEAPON_LEARN  = "배울 수 있는 것:",
     TIP_WEAPON_LEARN_ANY = "무기 전문가가 가르칠 수 있는 것:",

@@ -333,6 +333,29 @@ def load_trainers():
     return trainers, skipped
 
 
+def load_instance_trainers(instances):
+    """tools/poi_source/instance_trainers.tsv (hand-maintained): id, name, title, instance key (instances.tsv), teaches
+    (spell:name|...). A trainer who stands inside a dungeon (Annora, the Artisan enchanter in Uldaman) is a place at
+    the dungeon's entrance, marked `inside` it, so the route goes to the door and the picker can say she is inside."""
+    path = SRC / "instance_trainers.tsv"
+    if not path.exists():
+        return []
+    by_key = {i["key"]: i for i in instances}
+    trainers = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        npc_id, _name, tag, key, column = line.split("\t")[:5]
+        kind = trainer_type(tag)
+        inst = by_key[key]
+        tier = TITLE_TIERS.get(tag.split(" ")[0].lower()) if kind in PROFESSION_TOKENS else None
+        trainers.append({"kind": "trainer", "trainer": kind, "id": int(npc_id), "label": npc_id,
+                         "captured": False, "map": inst["map"], "pos": (inst["x"], inst["y"]),
+                         "teaches": teaches_ids(kind, column), "specialty": False, "tier": tier,
+                         "inside": "INSTANCE_" + key.upper()})
+    return trainers
+
+
 def load_instances():
     """tools/poi_source/instances.tsv: key, category, mapID, x, y, English name, areaID, dungeon finder ids, instance map
     id, container."""
@@ -462,12 +485,14 @@ def cluster(npcs):
             # blind to water and mountains in between). Only fall through to that guess when nothing
             # captured said anything either way.
             standalone = bool(captured_members) and captured_members[0]["settlement"] is None
+            inside = next((g["inside"] for g in group if g.get("inside")), None)
             places.append({
+                "inside": inside,
                 "kind": kind, "trainer": trainer, "map": map_id, "label": lead["label"], "npcs": len(group),
                 "members": sorted(group, key=lambda g: (g["captured"], g["id"])),
                 "pos": (sum(g["pos"][0] for g in basis) / len(basis), sum(g["pos"][1] for g in basis) / len(basis)),
                 "settlement": next((g["settlement"] for g in group if g["captured"]), None),
-                "standalone": standalone,
+                "standalone": standalone or inside is not None,   # inside a dungeon: no settlement's
             })
     return places
 
@@ -517,6 +542,7 @@ def main():
     trainers, skipped_tags = load_trainers()
     npcs += trainers
     npcs += load_rank_sources()
+    npcs += load_instance_trainers(load_instances())
     settlements = load_settlements()
     fms = load_flight_masters()
     npcs += load_captured(settlements)
@@ -603,7 +629,7 @@ def main():
             lead = p["members"][0]             # one source's NPCs at a place need the same skill and level
             npc_field += f", skill = {lead['skill']}" + (f", level = {lead['level']}" if lead["level"] else "")
             npc_names.append((ident, " / ".join(m["name"] for m in p["members"])))   # named after who to talk to
-        area_field = ""
+        area_field = f', inside = "{p["inside"]}"' if p.get("inside") else ""
         if p["kind"] == "entrance":
             area = next((m.get("area") for m in p["members"] if m.get("area")), None)
             if area:

@@ -694,6 +694,9 @@ local function trainerLines(entry, ctx)
     if info.kind == "class" and not status then return nil end       -- no data (Modern)
     if info.kind == "profession" then
         professionLines(info, lines)
+        -- A trainer inside a dungeon (Annora in Uldaman): the route ends at the door.
+        local dungeon = node.inside and addon:GetNodeName(node.inside)
+        if dungeon then lines[#lines + 1] = { L["TIP_INSIDE_DUNGEON"]:format(dungeon), "warn" } end
     elseif info.kind == "weapon" then
         weaponLines(info, lines)
     else

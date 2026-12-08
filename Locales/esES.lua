@@ -245,6 +245,7 @@ local strings = {
     TIP_PROF_SPECIALTY= "Instructor de especialización",
     TIP_PROF_UNKNOWN  = "Se desconoce lo que enseña este instructor",
     TIP_NOTHING_NEW   = "Nada nuevo para ti aquí",
+    TIP_INSIDE_DUNGEON = "Está dentro de %s: entra en la mazmorra",
     TIP_OTHER_FACTION = "Solo entrena a la %s",
     TIP_WEAPON_LEARN  = "Puede enseñarte:",
     TIP_WEAPON_LEARN_ANY = "Los maestros de armas pueden enseñarte:",

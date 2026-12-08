@@ -266,6 +266,7 @@ addon:RegisterLocale("enUS", {
     TIP_PROF_SPECIALTY= "Specialization trainer",
     TIP_PROF_UNKNOWN  = "What this trainer teaches isn't known",
     TIP_NOTHING_NEW   = "Nothing new for you here",
+    TIP_INSIDE_DUNGEON = "Stands inside %s: enter the dungeon",
     TIP_OTHER_FACTION = "Only trains the %s",
     TIP_WEAPON_LEARN  = "Can teach you:",
     TIP_WEAPON_LEARN_ANY = "Weapon masters can teach you:",

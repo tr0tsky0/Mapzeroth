@@ -43,6 +43,14 @@ check(has(lines, L["TIP_PROF_NOT_KNOWN"]), "a player without tailoring is told s
 lines = addon.Panel.TooltipLines(entryFor(master), makeCtx({ spells = { 3908, 3909, 3910, 12180 } }))
 check(has(lines, L["TIP_NOTHING_NEW"]), "an Artisan has nothing to learn there")
 
+-- A trainer inside a dungeon says so: the route ends at Uldaman's door, and Annora is further in.
+C_Map = C_Map or { GetAreaInfo = function(id) return "Area " .. id end }
+local annora = findNode(function(n) return n.inside == "INSTANCE_ULDAMAN" end)
+lines = addon.Panel.TooltipLines(entryFor(annora), makeCtx({ spells = { 7411, 7412, 7413 }, skills = { ENCHANTING = 225 } }))
+check(has(lines, L["TIP_INSIDE_DUNGEON"]:format(addon:GetNodeName("INSTANCE_ULDAMAN"))), "Annora's tooltip says she is inside Uldaman: " .. texts(lines))
+lines = addon.Panel.TooltipLines(entryFor(master), makeCtx({ spells = { 3908, 3909, 3910 } }))
+check(not has(lines, L["TIP_INSIDE_DUNGEON"]:sub(1, 6)), "a trainer in the open world doesn't")
+
 -- 3. Class trainers: from the class's abilities by level (Data/Forever/ClassSpells.lua), no visit needed.
 local mage = findNode(function(n) return n.trainer == "MAGE" and n.city == "stormwind" end)
 local druid = findNode(function(n) return n.trainer == "DRUID" end)

@@ -289,6 +289,10 @@ do
     check(atCap.TRAINER_ENCHANTING_11072 and not atCap.TRAINER_ENCHANTING_1317, "at 150/150 the Enchanting Trainer pick is Kitta, not Stormwind")
     local below = enchantingPick(140)
     check(below.TRAINER_ENCHANTING_11072 and below.TRAINER_ENCHANTING_1317, "at 140 both still count")
+    -- An Expert at 225/225 needs Artisan, which only Annora inside Uldaman teaches: the pick is her place alone.
+    local p = picks((sectionsFor({ class = "MAGE", faction = "Horde", spells = { 7411, 7412, 7413 }, skills = { ENCHANTING = 225 } })))
+    local ids = p["Enchanting Trainer"] and p["Enchanting Trainer"].nodeIDs or {}
+    check(#ids == 1 and ids[1] == "TRAINER_ENCHANTING_11073", "at 225/225 the Enchanting Trainer pick is Uldaman: " .. table.concat(ids, ","))
 end
 
 -- Pet trainers for hunters, demon trainers for warlocks.

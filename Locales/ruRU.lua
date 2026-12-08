@@ -246,6 +246,7 @@ addon:RegisterLocale("ruRU", {
     TIP_PROF_SPECIALTY= "Наставник специализации",
     TIP_PROF_UNKNOWN  = "Неизвестно, чему учит этот наставник",
     TIP_NOTHING_NEW   = "Здесь для вас ничего нового",
+    TIP_INSIDE_DUNGEON = "Находится внутри: %s. Войдите в подземелье",
     TIP_OTHER_FACTION = "Обучает только: %s",
     TIP_WEAPON_LEARN  = "Может обучить:",
     TIP_WEAPON_LEARN_ANY = "Учителя владения оружием могут обучить:",

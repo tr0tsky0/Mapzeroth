@@ -8,7 +8,7 @@ Held back (unconfirmed new Forever content; confirm in game and capture with `/m
   Riverglades: 3 reagent NPC(s)
   a continent map (no exact position): 1 trainer NPC(s)
 
-96 places outside any city or town (starter areas and the like), which keep a zone-based name:
+97 places outside any city or town (starter areas and the like), which keep a zone-based name:
   DEMON trainer on map 1411 at (40.6, 68.4)
   WARRIOR trainer on map 1411 at (42.8, 69.4)
   HUNTER trainer on map 1411 at (42.8, 69.2)
@@ -70,6 +70,7 @@ Held back (unconfirmed new Forever content; confirm in game and capture with `/m
   ROGUE trainer on map 1429 at (50.5, 39.9)
   PALADIN trainer on map 1429 at (50.4, 42.0)
   HUNTER trainer on map 1432 at (82.3, 62.5)
+  ENCHANTING trainer on map 1432 at (34.8, 85.5)
   ENGINEERING trainer on map 1432 at (45.8, 13.5)
   PET trainer on map 1432 at (82.2, 62.6)
   SKINNING trainer on map 1433 at (88.8, 71.0)

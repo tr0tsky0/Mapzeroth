@@ -213,7 +213,12 @@ local function resolve(nodeID)
     -- of the city or town they belong to, or of their zone if they belong to neither.
     if node.kind then
         local where
-        if node.city then
+        if node.inside then
+            where = addon:GetNodeName(node.inside)      -- a trainer inside a dungeon: "Uldaman Enchanting Trainer"
+        end
+        if where then
+            -- named after the dungeon it stands in
+        elseif node.city then
             where = addon:GetCityName(node.city)
         elseif node.town then
             where = addon:GetTownName(node.town)
