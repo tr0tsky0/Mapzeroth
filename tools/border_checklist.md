@@ -44,11 +44,11 @@ Each row is one guessed crossing point, seen from both sides.
 | Searing Gorge | 77.6, 60.1 | Badlands | 8.7, 68.0 | sides 242 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
 | Badlands | 46.7, 3.6 | Loch Modan | 47.2, 85.4 |
 | Badlands | 62.5, 84.1 | Riverglades | 31.7, 25.0 | sides 205 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
-| Riverglades | 16.01, 68.62 | Redridge Mountains | 45.36, 7.92 | captured on both sides; Riverglades' western highlands, cut off from the valley [subA=west]
-| Riverglades | 13.8, 64.8 | Burning Steppes | 94.5, 70.3 | sides 500 yd apart in the game's map data, walked (not zero travel; 2026-11-19); Riverglades' western highlands [subA=west]
-| Riverglades | 36.9, 91.9 | Swamp of Sorrows | 65.3, 10.6 | sides 347 yd apart in the game's map data, walked (not zero travel; 2026-11-19); Riverglades' western highlands [subA=west]
-| Redridge Mountains | 66.54, 18.10 | Riverglades | 25.43, 73.19 | captured on both sides; Redridge's east strip, cut off from the rest of Redridge, and Riverglades' western highlands [subA=east] [subB=west]
-| Redridge Mountains | 95.96, 70.68 | Swamp of Sorrows | 67.22, 0.00 | Redridge's east strip; the Swamp side was captured on the continent map (56.15, 72.74), which is 67.2, -1.2 on the Swamp map, just past its north edge [subA=east]
+| Riverglades | 16.01, 68.62 | Redridge Mountains | 45.36, 7.92 | captured on both sides; Riverglades' western highlands, cut off from the valley
+| Riverglades | 13.8, 64.8 | Burning Steppes | 94.5, 70.3 | sides 500 yd apart in the game's map data, walked (not zero travel; 2026-11-19); Riverglades' western highlands
+| Riverglades | 36.9, 91.9 | Swamp of Sorrows | 65.3, 10.6 | sides 347 yd apart in the game's map data, walked (not zero travel; 2026-11-19); Riverglades' western highlands
+| Redridge Mountains | 66.54, 18.10 | Riverglades | 25.43, 73.19 | captured on both sides; Redridge's east strip, cut off from the rest of Redridge, and Riverglades' western highlands
+| Redridge Mountains | 95.96, 70.68 | Swamp of Sorrows | 67.22, 0.00 | Redridge's east strip; the Swamp side was captured on the continent map (56.15, 72.74), which is 67.2, -1.2 on the Swamp map, just past its north edge
 | Loch Modan | 19.66, 62.86 | Dun Morogh | 86.22, 51.29 | South Gate; captured at the gate on both sides [areaB=806]
 | Loch Modan | 25.57, 10.39 | Wetlands | 53.9, 70.3 | via the Dun Algaz Tunnel, entrance to entrance; the zone changes at its north end, Loch Modan 25.29, 0.12 (not zero travel); walked 172 s over 599 yd straight-line at 7 yd/s (2026-11-22) [factor=2.02]
 | Loch Modan | 16.8, 84.0 | Searing Gorge | 78.4, 16.7 | Via Stonewrought Pass, needs a key; requires quest 3201 ("At Last!" rewards the Key to Searing Gorge, item 5396); not zero travel
@@ -58,6 +58,7 @@ Each row is one guessed crossing point, seen from both sides.
 | Hillsbrad Foothills | 86.8, 28.7 | The Hinterlands | 5.7, 60.5 | sides 151 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
 | Hillsbrad Foothills | 13.56, 46.13 | Silverpine Forest | 67.08, 80.38 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 4.5, 42.0 / 67.6, 80.7, the Hillsbrad side on Silverpine ground
 | Hillsbrad Foothills | 55.2, 14.1 | Alterac Mountains | 53.2, 76.6 | user, in game, 2026-11-19 (was 53.7, 8.1 / 53.6, 93.3, 473 yd apart)
+| Hillsbrad Foothills | 30.9, 29.29 | Alterac Mountains | 25.2, 89.2 | below Dalaran: the way up to it from Hillsbrad (user, 2026-12-08: a route to Dalaran came up at 25.2, 92.4 on Alterac's map, not round by the Ruins of Alterac); the Hillsbrad side is that spot, the Alterac side 60 yd north, past the zone line in the client's terrain (chunk area ids) (not zero travel)
 | Hinterlands | 23.6, 26.2 | Western Plaguelands | 67.6, 87.4 | 
 | Alterac Mountains | 80.4, 37.2 | Western Plaguelands | 43.6, 90.6 | user, in game, 2026-11-19 (was 80.2, 30.9 / 43.2, 93.8, 246 yd apart)
 | Silverpine Forest | 67.8, 4.9 | Tirisfal Glades | 53.9, 76.4 |

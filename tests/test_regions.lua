@@ -14,6 +14,7 @@ local BOUNDS = {
     [1457] = { 9532.587, 1880.030, 10238.316, 2938.363, 1 },      -- Darnassus
     [1426] = { -7160.417, -3122.917, -3877.083, 1802.083, 0 },    -- Dun Morogh
     [1416] = { -366.667, -2016.667, 1500.0, 783.333, 0 },         -- Alterac Mountains
+    [1424] = { -1733.333, -2133.333, 400.0, 1066.667, 0 },        -- Hillsbrad Foothills
     [1443] = { -2545.833, -262.5, 452.083, 4233.333, 1 },         -- Desolace
     [1444] = { -7000.0, -1508.333, -2366.667, 5441.667, 1 },      -- Feralas
 }
@@ -81,7 +82,7 @@ check(plan and not straight(plan, strip), "out of the strip another way: " .. vi
 -- Coldridge Valley's way out is its tunnel: the terrain shows no way through the mountain, and the tunnel is a deck
 -- (tools/roads/decks.py: a walkable model surface under the terrain), one of the trails. The walk goes through it, at
 -- world -6137, 79 to -6062, 46 (until 2026-12-08 two hand-placed pass nodes and an edge of their own).
-local DUN_MOROGH, ALTERAC, DESOLACE = 1426, 1416, 1443
+local DUN_MOROGH, ALTERAC, DESOLACE, HILLSBRAD = 1426, 1416, 1443, 1424
 local anvilmar = { id = "YOU_1426_570_1340", mapID = DUN_MOROGH, x = 0.285, y = 0.670 }
 local kharanos = { id = "QUEST_1426_940_960", mapID = DUN_MOROGH, x = 0.470, y = 0.480 }
 plan, via = route(anvilmar, kharanos)
@@ -97,6 +98,11 @@ check(inTunnel, "the walk goes through the tunnel")
 local inside = { id = "YOU_1416_300_1400", mapID = ALTERAC, x = 0.150, y = 0.700 }
 plan, via = route(inside, { id = "QUEST_1416_800_1400", mapID = ALTERAC, x = 0.400, y = 0.700 })
 check(plan and plan.raw[#plan.raw].to == "QUEST_1416_800_1400", "Dalaran out to the hills: " .. via)
+-- From Southshore up to Dalaran: across the zone line below the city (Alterac 25.2, 92.4), not round by the one
+-- crossing far to the east and back past the Ruins of Alterac (seen in game 2026-12-08).
+plan, via = route({ id = "YOU_1424_988_1042", mapID = HILLSBRAD, x = 0.494, y = 0.521 },
+    { id = "QUEST_1416_340_1500", mapID = ALTERAC, x = 0.170, y = 0.750 })
+check(plan and via:find("BORDER_HILLSBRAD_FOOTHILLS_TO_ALTERAC_MOUNTAINS_2", 1, true), "Southshore up to Dalaran from below: " .. via)
 local below = { id = "YOU_1443_1100_1100", mapID = DESOLACE, x = 0.550, y = 0.550 }
 plan, via = route(below, { id = "QUEST_1443_1320_140", mapID = DESOLACE, x = 0.660, y = 0.070 })
 check(plan and plan.raw[#plan.raw].to == "QUEST_1443_1320_140", "Desolace up to Nijel's Point: " .. via)

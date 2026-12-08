@@ -192,6 +192,9 @@ Every node and crossing written:
   BORDER_HILLSBRAD_FOOTHILLS_TO_ALTERAC_MOUNTAINS: Hillsbrad Foothills side of the Hillsbrad Foothills/Alterac Mountains crossing
   BORDER_ALTERAC_MOUNTAINS_TO_HILLSBRAD_FOOTHILLS: Alterac Mountains side of the Alterac Mountains/Hillsbrad Foothills crossing
   crossing BORDER_HILLSBRAD_FOOTHILLS_TO_ALTERAC_MOUNTAINS -> BORDER_ALTERAC_MOUNTAINS_TO_HILLSBRAD_FOOTHILLS: Hillsbrad Foothills <-> Alterac Mountains (user, in game, 2026-11-19 (was 53.7, 8.1 / 53.6, 93.3, 473 yd apart))
+  BORDER_HILLSBRAD_FOOTHILLS_TO_ALTERAC_MOUNTAINS_2: Hillsbrad Foothills side of the Hillsbrad Foothills/Alterac Mountains crossing
+  BORDER_ALTERAC_MOUNTAINS_TO_HILLSBRAD_FOOTHILLS_2: Alterac Mountains side of the Alterac Mountains/Hillsbrad Foothills crossing
+  crossing BORDER_HILLSBRAD_FOOTHILLS_TO_ALTERAC_MOUNTAINS_2 -> BORDER_ALTERAC_MOUNTAINS_TO_HILLSBRAD_FOOTHILLS_2: Hillsbrad Foothills <-> Alterac Mountains (below Dalaran: the way up to it from Hillsbrad (user, 2026-12-08: a route to Dalaran came up at 25.2, 92.4 on Alterac's map, not round by the Ruins of Alterac); the Hillsbrad side is that spot, the Alterac side 60 yd north, past the zone line in the client's terrain (chunk area ids) (not zero travel))
   BORDER_HINTERLANDS_TO_WESTERN_PLAGUELANDS: The Hinterlands side of the The Hinterlands/Western Plaguelands crossing
   BORDER_WESTERN_PLAGUELANDS_TO_HINTERLANDS: Western Plaguelands side of the Western Plaguelands/The Hinterlands crossing
   crossing BORDER_HINTERLANDS_TO_WESTERN_PLAGUELANDS -> BORDER_WESTERN_PLAGUELANDS_TO_HINTERLANDS: The Hinterlands <-> Western Plaguelands
