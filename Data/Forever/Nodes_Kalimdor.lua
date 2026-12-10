@@ -40,7 +40,11 @@ addon.Nodes.Kalimdor = {
     -- Edges.lua. The terrain data doesn't find the ramp (without these, Desolace up to Nijel's Point has no walk).
     { id = "PASS_NIJELS_POINT_INSIDE", container = "kalimdor.desolace", mapID = 1443, x = 0.6480, y = 0.1250, area = 608 },
     { id = "PASS_NIJELS_POINT",        container = "kalimdor.desolace",              mapID = 1443, x = 0.6480, y = 0.1400, area = 608 },
-    { id = "TAXI_39", container = "kalimdor.tanaris",              mapID = 1446, x = 0.5095, y = 0.2933 }, -- Gadgetzan
+    -- Nat Pagle's islet (Dustwallow 58.5, 60.0) is ringed by blocked ground under the water: a spot on the mainland
+    -- shore west of it, joined to him by a swim in Edges.lua (2026-12-09). Picked from the terrain files: the nearest
+    -- bank gentle enough to climb (35 deg, the mainland nearer him is cliff) with a walk out; not checked in game.
+    { id = "PASS_NAT_PAGLE_SHORE", container = "kalimdor.dustwallow_marsh", mapID = 1445, x = 0.5625, y = 0.6015, area = 517 },
+    { id = "TAXI_39", container = "kalimdor.tanaris",             mapID = 1446, x = 0.5095, y = 0.2933 }, -- Gadgetzan
     { id = "TAXI_40", container = "kalimdor.tanaris",              mapID = 1446, x = 0.5162, y = 0.2552 }, -- Gadgetzan
     { id = "TAXI_41", container = "kalimdor.feralas",              mapID = 1444, x = 0.3026, y = 0.4332 }, -- Feathermoon
     { id = "TAXI_42", container = "kalimdor.feralas",              mapID = 1444, x = 0.7543, y = 0.4431 }, -- Camp Mojache
