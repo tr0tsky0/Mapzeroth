@@ -56,8 +56,10 @@ MARGIN = 60         # quads round a piece searched for the way over open ground
 WET = 0.2           # of a piece's quads over deep water: a pier, kept whatever its shape
 MAX_WIDTH = 10      # quads (~42 yd): a crossing is a bridge or a tunnel, long and narrow (area over length)
 APART = 10          # quads (~42 yd) between two mouths of a crossing
+HIGH = 20           # yd: a span's middle this high over the ground is a high bridge (crossings)
+HIGH_SPAN = 0.85    # of a high bridge's quads over air
 MIN_DECK = 8        # quads: smaller pieces of deck go (a rock's top on a slope)
-VERSION = 9
+VERSION = 11
 UP = 1              # +1 / -1: which winding faces up (picked by checking the sites; see main)
 
 
@@ -98,9 +100,19 @@ def candidates(instance, log):
     rc = [((ORIGIN - x) / SP - q["q0r"], (ORIGIN - y) / SP - q["q0c"]) for x, y in pts]
     gen_parts.NODE_CLEAR = gen_blocked.NODE_CLEAR
     q, free = gen_parts.walkable(instance, gen_parts.LIMIT, rc, log)
+    # The same without roads cleared, for the crossing test: a hand-drawn link or a bridge's road over a gorge clears
+    # the cliff under it, and then the bridge it stands for looked like a way the ground already gives (Thousand
+    # Needles' rope bridges between the mesas, drawn as links, all dropped).
+    saved = gen_parts.gs.road_polys
+    gen_parts.gs.road_polys = lambda instance: []
+    try:
+        _, bare = gen_parts.walkable(instance, gen_parts.LIMIT, rc, log)
+    finally:
+        gen_parts.gs.road_polys = saved
     with np.errstate(invalid="ignore"):
         deep = (q["water"] - q["ground"]) > DEEP
     cand = ~free | deep
+    BARE[instance] = bare & ~deep
     return q, cand, free & ~deep, deep
 
 
@@ -227,6 +239,9 @@ def build(instance, log=print):
     for bit, m in ((1, deep.ravel()[lf]), (2, (rel >= RAISE) & air), (4, rel <= -SINK), (8, steep & (rel >= -UNDER))):
         np.bitwise_or.at(kind, lf[deck_l & m], bit)
     KIND[instance] = kind.reshape(H, W)
+    rise = np.full(H * W, -np.inf, np.float32)      # a deck quad's top over the terrain under it
+    with np.errstate(invalid="ignore"):
+        np.maximum.at(rise, lf[deck_l], np.nan_to_num(rel[deck_l], nan=-np.inf))
     deck = np.zeros(H * W, bool)
     deck[lf[deck_l]] = True
     deck = deck.reshape(H, W)
@@ -246,7 +261,7 @@ def build(instance, log=print):
             mouth[lf[di[hit]]] = True
     mouth = mouth.reshape(H, W) & deck
     MOUTH[instance] = mouth
-    deck = crossings(deck, KIND[instance], opn, mouth, log)
+    deck = crossings(deck, KIND[instance], opn, BARE.pop(instance), rise.reshape(H, W), mouth, log)
     log("  reached %d layers, deck quads %d" % (reached.sum(), deck.sum()))
     return q, cand, deep, deck
 
@@ -282,12 +297,17 @@ def gen_parts_limit():
     return gen_parts.LIMIT
 
 
-def crossings(deck, kind, opn, mouth, log):
+def crossings(deck, kind, opn, bare, rise, mouth, log):
     """Keep a piece of deck over deep water (a pier is a dead end, and still the way to the ship), and any other piece
     only where it's a way across that the ground doesn't give: two of its mouths (where it meets open ground) that a
     walk over open ground can't join within DETOUR times the walk through it (a bridge over a gorge, a tunnel through
     a ridge). A cave or a mine (one mouth, or mouths in the same valley) or a rock's top crosses nothing, and in the
-    flat map would only open the mountain above it."""
+    flat map would only open the mountain above it.
+
+    A high span (a bridge high over the ground: most of it over air, HIGH yd up or more) is tested on `bare`, the
+    open ground with no roads cleared: a road drawn along a bridge (Thousand Needles' links between the mesas)
+    clears the cliff under it, and isn't a way round the bridge. Other pieces keep the roads: a town's raised walks
+    and ruins sit among roads that do go round them."""
     import gen_steep as gs
     t0 = time.time()
     lab = gs.label(deck)
@@ -317,7 +337,9 @@ def crossings(deck, kind, opn, mouth, log):
         ids = [i for i in np.unique(mouth_lab) if i]
         if len(ids) < 2:
             continue
-        o = opn[R0:R1, C0:C1]
+        pk, pr = kind[R0:R1, C0:C1][piece], rise[R0:R1, C0:C1][piece]
+        high = ((pk & 2) > 0).mean() >= HIGH_SPAN and np.median(pr) >= HIGH
+        o = (bare if high else opn)[R0:R1, C0:C1]
         for i in ids[:8]:
             mi = mouth_lab == i
             dd = spread(mi, piece, 4 * (r1 - r0 + c1 - c0))
@@ -382,6 +404,7 @@ def to_cells(m):
 
 NODES = {}
 MOUTH = {}
+BARE = {}        # instance -> open ground with no roads cleared (candidates -> crossings)
 KIND = {}
 KINDS = {}       # instance -> per quad, the kinds of deck it is (bits: 1 deep water, 2 span, 4 underground, 8 steep)
 UNDERGROUND = 4
