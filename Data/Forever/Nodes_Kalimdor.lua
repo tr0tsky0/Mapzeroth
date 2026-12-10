@@ -44,6 +44,9 @@ addon.Nodes.Kalimdor = {
     -- shore west of it, joined to him by a swim in Edges.lua (2026-12-09). Picked from the terrain files: the nearest
     -- bank gentle enough to climb (35 deg, the mainland nearer him is cliff) with a walk out; not checked in game.
     { id = "PASS_NAT_PAGLE_SHORE", container = "kalimdor.dustwallow_marsh", mapID = 1445, x = 0.5625, y = 0.6015, area = 517 },
+    -- And Theramore Isle's west bank (25 deg, ~220 yd from its flight master): ~400 yd of swim, where the way round from
+    -- Theramore to the mainland bank is over 8 minutes.
+    { id = "PASS_NAT_PAGLE_THERAMORE", container = "kalimdor.dustwallow_marsh", mapID = 1445, x = 0.6385, y = 0.5205, area = 513 },
     { id = "TAXI_39", container = "kalimdor.tanaris",             mapID = 1446, x = 0.5095, y = 0.2933 }, -- Gadgetzan
     { id = "TAXI_40", container = "kalimdor.tanaris",              mapID = 1446, x = 0.5162, y = 0.2552 }, -- Gadgetzan
     { id = "TAXI_41", container = "kalimdor.feralas",              mapID = 1444, x = 0.3026, y = 0.4332 }, -- Feathermoon

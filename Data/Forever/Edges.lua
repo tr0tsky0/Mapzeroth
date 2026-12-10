@@ -154,9 +154,10 @@ for _, edge in ipairs({
     -- Nijel's Point's ramp (Nodes_Kalimdor.lua): the terrain data finds no way up. Reverse is generated automatically.
     { from = "PASS_NIJELS_POINT_INSIDE", to = "PASS_NIJELS_POINT", method = "walk", cost = 0 },
 
-    -- Nat Pagle's islet, a swim from the mainland shore (Nodes_Kalimdor.lua): timed by its length at the swim factor
-    -- RoadNet uses (RoadNet.SWIM). Reverse is generated automatically.
+    -- Nat Pagle's islet, a swim from the mainland shore or from Theramore Isle (Nodes_Kalimdor.lua): timed by its length
+    -- at the swim factor RoadNet uses (RoadNet.SWIM). Reverse is generated automatically.
     { from = "PASS_NAT_PAGLE_SHORE", to = "RANKQUEST_FISHING_12919", method = "walk", pathFactor = 1.5 },
+    { from = "PASS_NAT_PAGLE_THERAMORE", to = "RANKQUEST_FISHING_12919", method = "walk", pathFactor = 1.5 },
 
     -- Undercity's elevators, between the ruins and the city below (Nodes_EasternKingdoms.lua): about 4 s
     -- moving and 5 s waiting at each end, so 2T + D = 13 s on average. Reverse is generated automatically.
