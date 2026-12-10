@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- **Routes with several stops can keep your order.** Tick In Order on the route (beside Edit or Save) and the stops are visited in the order you listed them, for a trail that goes to a cave's mouth before what's inside it. Untick it for the quickest order, as before. A saved route remembers its own choice; pasted waypoints and TomTom's use the last one you made.
+- **Routes with several stops can keep your order.** Tick In Order in the paste box, on the list of stops to pick from, or on the route itself, and the stops are visited in the order you listed them, for a trail that goes to a cave's mouth before what's inside it. Untick it for the quickest order, as before. A saved route remembers its own choice; pasted waypoints and TomTom's use the last one you made.
 
 ### Fixed
 - **Forever: Riverglades' western highlands.** The road from the Redridge and Burning Steppes crossings down to the Swamp of Sorrows is walled off from the Riverglades valley by a ridge. Routes from there into the valley (to The Lost Scout, say) now go round by Twilight's Shroud instead of straight over the mountains.

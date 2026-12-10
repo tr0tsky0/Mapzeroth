@@ -1604,6 +1604,11 @@ do
 
     addon.Panel:RoutePasted("nothing to see here")
     check(box.paste._shown and box.pasteStatus:GetText() == addon.L["PASTE_NONE"], "text with no coordinates says so and the box stays open")
+    check(not box.pasteInOrder._shown, "the status takes the In Order box's place")
+    box.pasteArea.edit._scripts.OnTextChanged(box.pasteArea.edit)
+    check(box.pasteInOrder._shown and not box.pasteInOrder:GetChecked(), "until the text changes; unticked to start with")
+    box.pasteInOrder._scripts.OnClick(box.pasteInOrder)
+    check(addon.Options:Get("tourInOrder") == true, "ticking In Order on the paste box is kept for the tour")
 
     addon.Panel:RoutePasted("/way #1429 41.7 65.6 Goldshire Inn\n/way Elwynn Forest 24.2 74.0 Westbrook\n/way 84 69 Eastvale\nnot a line")
     check(not box.paste._shown and state.view == "route", "Route plans the tour on the panel")
@@ -1612,6 +1617,12 @@ do
     check(addon.Panel.widgets.routeTotal._text:find(addon.L["ROUTE_TOUR_TOTAL"]:format(#state.plan.legs, ""):sub(1, 6), 1, true),
         "the total counts the stops: " .. tostring(addon.Panel.widgets.routeTotal._text))
     check(addon.Panel.widgets.routeHint._text:find(addon.L["ROUTE_TOUR_UNREAD"]:format(1), 1, true), "and the unreadable line is mentioned: " .. tostring(addon.Panel.widgets.routeHint._text))
+    check(state.entry.inOrder == true and box.inOrder._shown and box.inOrder:GetChecked(), "planned in order the first time, the route's box ticked")
+    local inOrder = true
+    for i, leg in ipairs(state.plan.legs) do if leg.stop ~= state.entry.stops[i] then inOrder = false end end
+    check(inOrder, "its legs follow the stops as pasted")
+    addon.Panel:SetTourInOrder(false)
+    check(state.entry.inOrder == false and addon.Options:Get("tourInOrder") == false and state.plan, "unticked on the route: planned again in the quickest order")
     addon.Panel:Query("")
     check(not box.paste._shown, "back on the list, the box is closed again")
 
@@ -1627,6 +1638,7 @@ do
     addon.Panel:Choose(tomtom)
     check(state.view == "stops" and state.stops and #state.stops.points == 2 and not state.plan,
         "choosing it lists the waypoints to pick from, nothing planned yet")
+    check(box.stopsInOrder._shown and not box.stopsInOrder:GetChecked(), "with the In Order box, before anything is planned")
     check(box.stopRows[1]._shown and box.stopRows[2]._shown and not box.stopRows[3]._shown
         and box.stopRows[1]:GetChecked() and box.stopRows[2]:GetChecked(), "one ticked row each")
     check(box.stopsGo.label:GetText() == addon.L["STOPS_ROUTE"]:format(2) and box.stopsAll.label:GetText() == addon.L["STOPS_NONE"],

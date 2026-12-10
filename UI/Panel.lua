@@ -205,6 +205,7 @@ local function build(parent)
     edit:SetScript("OnTextChanged", function(self)
         ui.pasteHint:SetShown(self:GetText() == "")
         ui.pasteStatus:SetText("")
+        ui.pasteInOrder:Show()
     end)
     edit:SetScript("OnEscapePressed", function() Panel:TogglePaste(false) end)
     ui.pasteGo = Theme:Button(ui.paste, L["PASTE_ROUTE"], 80, 24, true)
@@ -217,6 +218,10 @@ local function build(parent)
     ui.pasteStatus:SetPoint("BOTTOMLEFT", 2, 10)
     ui.pasteStatus:SetWidth(INNER - INDENT - 180)
     ui.pasteStatus:SetWordWrap(true)
+    -- The tour's order, chosen before it is planned (the route view has the same box, Panel:SetTourInOrder). Where the
+    -- status goes: a status hides it until the text is changed.
+    ui.pasteInOrder = Theme:Checkbox(ui.paste, L["ROUTE_IN_ORDER"], function(on) Panel:SetTourInOrder(on) end)
+    ui.pasteInOrder:SetPoint("LEFT", ui.paste, "BOTTOMLEFT", 2, 18)
 
     -- The route view.
     ui.back = Theme:Button(frame, L["ROUTE_BACK"], 70, 22)
@@ -297,6 +302,8 @@ local function build(parent)
     ui.stopsAll = Theme:Button(frame, L["STOPS_NONE"], 70, 22)
     ui.stopsAll:SetPoint("TOPRIGHT", -PAD, -LIST_TOP)
     ui.stopsAll:SetScript("OnClick", function() Panel:SetAllStops(not Panel:AllStopsOn()) end)
+    ui.stopsInOrder = Theme:Checkbox(frame, L["ROUTE_IN_ORDER"], function(on) Panel:SetTourInOrder(on) end)
+    ui.stopsInOrder:SetPoint("RIGHT", ui.stopsAll, "LEFT", -12, 0)
     ui.stopsTitle = Theme:Text(frame, "title")
     ui.stopsTitle:SetPoint("TOPLEFT", PAD, -(LIST_TOP + 30))
     ui.stopsTitle:SetWidth(INNER)
@@ -386,7 +393,7 @@ end
 -- Showing things
 
 local function showStopsWidgets(show)
-    for _, widget in ipairs({ ui.stopsAll, ui.stopsTitle, ui.stopsHint, ui.stopsMore, ui.stopsGo }) do
+    for _, widget in ipairs({ ui.stopsAll, ui.stopsInOrder, ui.stopsTitle, ui.stopsHint, ui.stopsMore, ui.stopsGo }) do
         widget:SetShown(show)
     end
     if not show then
@@ -478,15 +485,16 @@ local function tourInOrder(entry)
     return addon.Options:Get("tourInOrder")
 end
 
--- Chosen on a tour's route: its stops in the order given or the quickest order, kept for the next tour (and by a saved
--- route, for itself), and this one planned again that way.
+-- Chosen on a tour's route, on the paste box or on the stop picker: its stops in the order given or the quickest order,
+-- kept for the next tour (and by a saved route, for itself). A route on show is planned again that way.
 function Panel:SetTourInOrder(on)
     on = on and true or false
     addon.Options:Set("tourInOrder", on)
-    local entry = state.entry
-    if not (entry and entry.stops) then return end
-    local route = entry.routeID and addon.MultiRoute:FindRoute(entry.routeID)
+    local entry = state.view == "route" and state.entry or nil       -- the paste box shows over the list, not a route
+    local routeID = state.view == "stops" and state.stops and state.stops.routeID or entry and entry.routeID
+    local route = routeID and addon.MultiRoute:FindRoute(routeID)
     if route then route.inOrder = on end
+    if not (entry and entry.stops) then return end
     local changed = entry.inOrder ~= on
     entry.inOrder = on
     if changed and state.view == "route" and not state.pinned then
@@ -1189,6 +1197,8 @@ function Panel:TogglePaste(open)
         end
         self:Render()
         ui.pasteStatus:SetText("")
+        ui.pasteInOrder:SetChecked(addon.Options:Get("tourInOrder"))
+        ui.pasteInOrder:Show()
         ui.pasteArea.edit:SetFocus()
     else
         ui.pasteArea.edit:ClearFocus()
@@ -1202,6 +1212,7 @@ function Panel:RoutePasted(text)
     local points, bad = addon.MultiRoute.ParseWay(text, here, function(name) return addon:MapByName(name) end)
     if #points == 0 then
         ui.pasteStatus:SetText(L["PASTE_NONE"])
+        ui.pasteInOrder:Hide()
         return
     end
     state.pasteOpen = nil
@@ -1243,6 +1254,7 @@ function Panel:PickStops(name, points, routeID, tomtom)
     ui.back:Show()
     showStopsWidgets(true)
     ui.stopsTitle:SetText(name)
+    ui.stopsInOrder:SetChecked(tourInOrder({ routeID = routeID }))
     self:RenderStops()
 end
 
