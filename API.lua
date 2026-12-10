@@ -5,11 +5,13 @@ local addonName, addon = ...
 --
 -- MapzerothAPI.RouteTo(points, name, options)
 --   points:  { mapID = n, x = 0-1, y = 0-1, name = "optional" }, or a list of them. Several points are visited in the
---            quickest order (the tour planner), as pasted /way lines are.
+--            quickest order (the tour planner), as pasted /way lines are, unless options.inOrder.
 --   name:    the route's title (optional).
 --   options: { start = true } starts the trip as soon as it is planned; otherwise the route waits for Start.
 --            { onArrive = function() end } is called once, when the trip's last step is done (for several points, at
 --            the end of the tour). Not called if the trip is stopped or another route replaces it.
+--            { inOrder = true } visits several points in the order given (version 3 on; older versions ignore it and
+--            take the quickest order). The player can still change it on the route before starting.
 --   Returns true, or false and why ("no points", "bad point N", "too many points": MAX_POINTS at most).
 --
 -- MapzerothAPI.TimeTo(points)
@@ -19,7 +21,7 @@ local addonName, addon = ...
 --            the caller's list changes, not every frame.
 --   Returns nil and why ("no points", "bad point N", "too many points", "no position": in an instance, say).
 
-local API = { version = 2, MAX_POINTS = 50 }    -- more stops than that would plan for a very long time
+local API = { version = 3, MAX_POINTS = 50 }    -- more stops than that would plan for a very long time
 MapzerothAPI = API
 
 local L = addon.L
@@ -57,7 +59,8 @@ function API.RouteTo(points, name, options)
     if #list == 1 and not list[1].name then list[1].name = name end     -- its stop reads as the route, not "Stop 1"
     local start = type(options) == "table" and options.start
     local onArrive = type(options) == "table" and type(options.onArrive) == "function" and options.onArrive or nil
-    addon.Panel:RouteToPoints(name, list, start, onArrive)
+    local inOrder = type(options) == "table" and options.inOrder and true or false
+    addon.Panel:RouteToPoints(name, list, start, onArrive, inOrder)
     return true
 end
 

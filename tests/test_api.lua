@@ -1,13 +1,13 @@
 -- The public API (API.lua): MapzerothAPI.RouteTo checks another addon's points and hands them to the panel, which
 -- plans a tour through them and starts it only when asked to.
 
-check(MapzerothAPI and MapzerothAPI.version == 2, "MapzerothAPI is global, version 2")
+check(MapzerothAPI and MapzerothAPI.version == 3, "MapzerothAPI is global, version 3")
 
 local calls = {}
 local Panel = addon.Panel
 local realRoute = Panel.RouteToPoints
-Panel.RouteToPoints = function(_, name, points, start, onArrive)
-    calls[#calls + 1] = { name = name, points = points, start = start, onArrive = onArrive }
+Panel.RouteToPoints = function(_, name, points, start, onArrive, inOrder)
+    calls[#calls + 1] = { name = name, points = points, start = start, onArrive = onArrive, inOrder = inOrder }
 end
 
 local ok, why = MapzerothAPI.RouteTo(nil)
@@ -34,6 +34,10 @@ MapzerothAPI.RouteTo({ { mapID = 1453, x = 0.4, y = 0.3 }, { mapID = 1455, x = 0
 check(calls[3].name == addon.L["TOUR_STOPS"]:format(2), "unnamed list: \"2 stops\"")
 MapzerothAPI.RouteTo({ mapID = 1453, x = 0.4, y = 0.3 }, "Test")
 check(calls[4].points[1].name == "Test", "an unnamed single point's stop takes the route's name")
+check(calls[2].inOrder == false, "without inOrder, the quickest order")
+MapzerothAPI.RouteTo({ { mapID = 1453, x = 0.4, y = 0.3 }, { mapID = 1455, x = 0.5, y = 0.5 } }, "Trail", { inOrder = true })
+check(calls[5].inOrder == true, "inOrder reaches the panel")
+table.remove(calls, 5)
 
 -- The panel side: the window comes up, the tour's entry is shown, and the trip starts only with start.
 Panel.RouteToPoints = realRoute
@@ -66,6 +70,9 @@ MR.Entry = function(_, name, points) return { name = name, points = points, stop
 Panel.Toggle, Panel.ShowRoute = function() end, function(_, entry) shown = entry end
 Panel:RouteToPoints("Ore run", { { mapID = 1453, x = 0.4, y = 0.3 } }, false, arrive)
 check(shown.onArrive == arrive, "and the trip's entry carries it")
+check(shown.inOrder == false, "an API tour goes in the quickest order unless asked, whatever the player last chose")
+Panel:RouteToPoints("Trail", { { mapID = 1453, x = 0.4, y = 0.3 } }, false, nil, true)
+check(shown.inOrder == true, "and in order when asked")
 Panel.Toggle, Panel.ShowRoute = realToggle, realShow
 MR.Entry = realEntry
 

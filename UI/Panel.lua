@@ -1834,11 +1834,11 @@ end
 
 -- Another addon's points (MapzerothAPI.RouteTo, API.lua): the window comes up with the route through them, in the
 -- quickest order, as for pasted /way lines. start: the trip starts once it is planned; otherwise it waits for Start.
-function Panel:RouteToPoints(name, points, start, onArrive)
+function Panel:RouteToPoints(name, points, start, onArrive, inOrder)
     if not (ui and ui.frame:IsShown()) then self:Toggle() end
     local entry = addon.MultiRoute:Entry(name, points)
     entry.onArrive = onArrive                         -- called by Navigation when this trip ends there
-    entry.inOrder = false                             -- the API's points go in the quickest order (API.lua)
+    entry.inOrder = inOrder and true or false         -- the caller's choice, not the player's last one (API.lua)
     self:ShowRoute(entry, start and startPlanned or nil)
 end
 
