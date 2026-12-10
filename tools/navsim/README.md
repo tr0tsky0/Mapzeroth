@@ -21,6 +21,23 @@ python tools/navsim/view.py stv <world x> <world y> [radius]   # a picture of on
   between ground spots open on our map, ours against the field's; spots where they disagree, in map coordinates.
 - Run both 50 and 45: a spot that shows in both isn't just the slope limit.
 
+## Detour engine (real Recast/Detour)
+
+`detour.py` builds a tiled Recast/Detour navmesh from the same triangles (terrain with the sea bed under deep water
+left out, model collision, deep water's surface as a swim area) through `recast/navbridge.dll`, and `compare.py`
+runs on it with `NAVSIM_ENGINE=detour`. Stranglethorn builds in ~10 s (34 MB) and checks in ~20 s, against ~5 min
+and ~10 GB for the numpy field. Needs VS 2022 with the C++ workload, and Recast (zlib licence) cloned to
+`WoW Addons\tools\recastnavigation`:
+
+```
+cmake -S tools/navsim/recast -B tools/navsim/recast/build -G "Visual Studio 17 2022" -A x64
+cmake --build tools/navsim/recast/build --config Release
+python tools/navsim/detour.py stv                                        # -> cache/stv_dt/navmesh.bin
+NAVSIM_ENGINE=detour NAVSIM_TAG=_dt python tools/navsim/compare.py stv 16 600   # -> stv_dt_report.txt
+```
+
+Agent: 2 yd tall, 0.5 yd radius, climb 1 yd, slope 50 degrees; 0.5 yd cells.
+
 Known gaps in the field (so a finding is something to check in game, not a fact):
 - Pitch and roll of placed models are ignored (about 6,500 tilted models in Stranglethorn).
 - Riverbanks: shallow rivers often come out as pieces of their own (banks steeper than the limit, and no swim layer

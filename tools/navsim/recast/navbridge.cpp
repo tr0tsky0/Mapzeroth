@@ -1,0 +1,265 @@
+// navbridge: a tiled Recast/Detour navmesh from a triangle soup, and path queries, for Python (ctypes).
+// Offline tool only (tools/navsim/detour.py). Coordinates are Recast's: x, y up, z.
+//
+// Areas: 0 not walkable, AREA_SWIM (1) a water surface, AREA_GROUND (63) walkable ground.
+// A swum yard costs SWIM_COST in path queries.
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+#include "DetourNavMesh.h"
+#include "DetourNavMeshBuilder.h"
+#include "DetourNavMeshQuery.h"
+#include "Recast.h"
+
+#define API extern "C" __declspec(dllexport)
+
+static const unsigned char AREA_SWIM = 1;
+static const unsigned char AREA_GROUND = RC_WALKABLE_AREA;
+static const unsigned short FLAG_WALK = 1, FLAG_SWIM = 2;
+static const float SWIM_COST = 1.5f;
+static const int MAGIC = 'NAVB', VERSION = 1;
+
+struct Params {           // the order detour.py passes them in
+    float cs, ch, slope, height, climb, radius;
+    float tileSize, maxEdgeLen, maxError, minRegion, mergeRegion, detailDist, detailError;
+};
+
+struct TileOut { int x, y; unsigned char* data; int size; };
+
+static bool buildTile(const float* tris, const unsigned char* areas, const std::vector<int>& ids, const Params& p,
+                      const float* bmin, const float* bmax, int tx, int ty, TileOut& out, rcContext& ctx)
+{
+    rcConfig cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.cs = p.cs;
+    cfg.ch = p.ch;
+    cfg.walkableSlopeAngle = p.slope;
+    cfg.walkableHeight = (int)ceilf(p.height / p.ch);
+    cfg.walkableClimb = (int)floorf(p.climb / p.ch);
+    cfg.walkableRadius = (int)ceilf(p.radius / p.cs);
+    cfg.maxEdgeLen = (int)(p.maxEdgeLen / p.cs);
+    cfg.maxSimplificationError = p.maxError;
+    cfg.minRegionArea = (int)(p.minRegion * p.minRegion);
+    cfg.mergeRegionArea = (int)(p.mergeRegion * p.mergeRegion);
+    cfg.maxVertsPerPoly = 6;
+    cfg.tileSize = (int)p.tileSize;
+    cfg.borderSize = cfg.walkableRadius + 3;
+    cfg.width = cfg.tileSize + cfg.borderSize * 2;
+    cfg.height = cfg.tileSize + cfg.borderSize * 2;
+    cfg.detailSampleDist = p.detailDist;
+    cfg.detailSampleMaxError = p.detailError;
+    const float tw = cfg.tileSize * cfg.cs;
+    cfg.bmin[0] = bmin[0] + tx * tw; cfg.bmin[1] = bmin[1]; cfg.bmin[2] = bmin[2] + ty * tw;
+    cfg.bmax[0] = bmin[0] + (tx + 1) * tw; cfg.bmax[1] = bmax[1]; cfg.bmax[2] = bmin[2] + (ty + 1) * tw;
+    cfg.bmin[0] -= cfg.borderSize * cfg.cs; cfg.bmin[2] -= cfg.borderSize * cfg.cs;
+    cfg.bmax[0] += cfg.borderSize * cfg.cs; cfg.bmax[2] += cfg.borderSize * cfg.cs;
+
+    out.data = nullptr; out.size = 0; out.x = tx; out.y = ty;
+    if (ids.empty()) return true;
+    std::vector<float> v(ids.size() * 9);
+    std::vector<unsigned char> a(ids.size());
+    for (size_t i = 0; i < ids.size(); i++) {
+        memcpy(&v[i * 9], tris + (size_t)ids[i] * 9, 9 * sizeof(float));
+        a[i] = areas[ids[i]];
+    }
+    rcHeightfield* hf = rcAllocHeightfield();
+    if (!rcCreateHeightfield(&ctx, *hf, cfg.width, cfg.height, cfg.bmin, cfg.bmax, cfg.cs, cfg.ch)) return false;
+    rcRasterizeTriangles(&ctx, v.data(), a.data(), (int)ids.size(), *hf, cfg.walkableClimb);
+    rcFilterLowHangingWalkableObstacles(&ctx, cfg.walkableClimb, *hf);
+    rcFilterLedgeSpans(&ctx, cfg.walkableHeight, cfg.walkableClimb, *hf);
+    rcFilterWalkableLowHeightSpans(&ctx, cfg.walkableHeight, *hf);
+    rcCompactHeightfield* chf = rcAllocCompactHeightfield();
+    bool ok = rcBuildCompactHeightfield(&ctx, cfg.walkableHeight, cfg.walkableClimb, *hf, *chf);
+    rcFreeHeightField(hf);
+    if (!ok) { rcFreeCompactHeightfield(chf); return false; }
+    rcErodeWalkableArea(&ctx, cfg.walkableRadius, *chf);
+    rcBuildDistanceField(&ctx, *chf);
+    rcBuildRegions(&ctx, *chf, cfg.borderSize, cfg.minRegionArea, cfg.mergeRegionArea);
+    rcContourSet* cset = rcAllocContourSet();
+    rcBuildContours(&ctx, *chf, cfg.maxSimplificationError, cfg.maxEdgeLen, *cset);
+    rcPolyMesh* pm = rcAllocPolyMesh();
+    rcPolyMeshDetail* dm = rcAllocPolyMeshDetail();
+    ok = rcBuildPolyMesh(&ctx, *cset, cfg.maxVertsPerPoly, *pm) &&
+         rcBuildPolyMeshDetail(&ctx, *pm, *chf, cfg.detailSampleDist, cfg.detailSampleMaxError, *dm);
+    rcFreeContourSet(cset);
+    rcFreeCompactHeightfield(chf);
+    if (ok && pm->npolys > 0) {
+        for (int i = 0; i < pm->npolys; i++)
+            pm->flags[i] = pm->areas[i] == AREA_SWIM ? FLAG_SWIM : FLAG_WALK;
+        dtNavMeshCreateParams np;
+        memset(&np, 0, sizeof(np));
+        np.verts = pm->verts; np.vertCount = pm->nverts;
+        np.polys = pm->polys; np.polyAreas = pm->areas; np.polyFlags = pm->flags;
+        np.polyCount = pm->npolys; np.nvp = pm->nvp;
+        np.detailMeshes = dm->meshes; np.detailVerts = dm->verts; np.detailVertsCount = dm->nverts;
+        np.detailTris = dm->tris; np.detailTriCount = dm->ntris;
+        np.walkableHeight = p.height; np.walkableRadius = p.radius; np.walkableClimb = p.climb;
+        np.tileX = tx; np.tileY = ty; np.tileLayer = 0;
+        rcVcopy(np.bmin, pm->bmin); rcVcopy(np.bmax, pm->bmax);
+        np.cs = cfg.cs; np.ch = cfg.ch; np.buildBvTree = true;
+        if (!dtCreateNavMeshData(&np, &out.data, &out.size)) { out.data = nullptr; out.size = 0; }
+    }
+    rcFreePolyMesh(pm);
+    rcFreePolyMeshDetail(dm);
+    return ok;
+}
+
+// tris: nt * 9 floats (three corners each). Writes the navmesh to `path`. Returns the number of tiles with polygons,
+// or -1 on failure.
+API int nb_build(const float* tris, const unsigned char* areas, int nt, const float* params, const char* path,
+                 int threads)
+{
+    Params p;
+    memcpy(&p, params, sizeof(p));
+    float bmin[3] = {1e30f, 1e30f, 1e30f}, bmax[3] = {-1e30f, -1e30f, -1e30f};
+    for (size_t i = 0; i < (size_t)nt * 3; i++)
+        for (int k = 0; k < 3; k++) {
+            bmin[k] = std::min(bmin[k], tris[i * 3 + k]);
+            bmax[k] = std::max(bmax[k], tris[i * 3 + k]);
+        }
+    const float tw = p.tileSize * p.cs;
+    const int TX = (int)ceilf((bmax[0] - bmin[0]) / tw), TY = (int)ceilf((bmax[2] - bmin[2]) / tw);
+    // bin the triangles by tile (their box, widened by a border)
+    const float border = (ceilf(p.radius / p.cs) + 3) * p.cs;
+    std::vector<std::vector<int>> bins((size_t)TX * TY);
+    for (int i = 0; i < nt; i++) {
+        const float* t = tris + (size_t)i * 9;
+        float x0 = std::min(t[0], std::min(t[3], t[6])), x1 = std::max(t[0], std::max(t[3], t[6]));
+        float z0 = std::min(t[2], std::min(t[5], t[8])), z1 = std::max(t[2], std::max(t[5], t[8]));
+        int a0 = std::max(0, (int)floorf((x0 - border - bmin[0]) / tw)), a1 = std::min(TX - 1, (int)floorf((x1 + border - bmin[0]) / tw));
+        int b0 = std::max(0, (int)floorf((z0 - border - bmin[2]) / tw)), b1 = std::min(TY - 1, (int)floorf((z1 + border - bmin[2]) / tw));
+        for (int b = b0; b <= b1; b++)
+            for (int a = a0; a <= a1; a++) bins[(size_t)b * TX + a].push_back(i);
+    }
+    std::vector<TileOut> outs((size_t)TX * TY);
+    std::atomic<int> next(0), failed(0);
+    auto work = [&]() {
+        rcContext ctx(false);
+        for (;;) {
+            int i = next++;
+            if (i >= TX * TY) break;
+            if (!buildTile(tris, areas, bins[i], p, bmin, bmax, i % TX, i / TX, outs[i], ctx)) failed++;
+        }
+    };
+    std::vector<std::thread> pool;
+    for (int k = 0; k < std::max(1, threads); k++) pool.emplace_back(work);
+    for (auto& t : pool) t.join();
+
+    dtNavMeshParams nmp;
+    memset(&nmp, 0, sizeof(nmp));
+    rcVcopy(nmp.orig, bmin);
+    nmp.tileWidth = tw; nmp.tileHeight = tw;
+    int bits = 1;
+    while ((1 << bits) < TX * TY) bits++;
+    nmp.maxTiles = 1 << bits;
+    nmp.maxPolys = 1 << (22 - bits);
+    FILE* f = fopen(path, "wb");
+    if (!f) return -1;
+    int n = 0;
+    for (auto& o : outs) n += o.data ? 1 : 0;
+    fwrite(&MAGIC, 4, 1, f); fwrite(&VERSION, 4, 1, f); fwrite(&n, 4, 1, f);
+    fwrite(&nmp, sizeof(nmp), 1, f);
+    for (auto& o : outs) {
+        if (!o.data) continue;
+        fwrite(&o.size, 4, 1, f);
+        fwrite(o.data, 1, o.size, f);
+        dtFree(o.data);
+    }
+    fclose(f);
+    return failed ? -1 - failed.load() : n;
+}
+
+struct Handle { dtNavMesh* mesh; dtNavMeshQuery* query; dtQueryFilter filter; };
+
+API void* nb_open(const char* path)
+{
+    FILE* f = fopen(path, "rb");
+    if (!f) return nullptr;
+    int magic, version, n;
+    dtNavMeshParams nmp;
+    if (fread(&magic, 4, 1, f) != 1 || magic != MAGIC || fread(&version, 4, 1, f) != 1 || version != VERSION ||
+        fread(&n, 4, 1, f) != 1 || fread(&nmp, sizeof(nmp), 1, f) != 1) { fclose(f); return nullptr; }
+    Handle* h = new Handle();
+    h->mesh = dtAllocNavMesh();
+    h->mesh->init(&nmp);
+    for (int i = 0; i < n; i++) {
+        int size;
+        if (fread(&size, 4, 1, f) != 1) break;
+        unsigned char* data = (unsigned char*)dtAlloc(size, DT_ALLOC_PERM);
+        if (fread(data, 1, size, f) != (size_t)size) { dtFree(data); break; }
+        h->mesh->addTile(data, size, DT_TILE_FREE_DATA, 0, nullptr);
+    }
+    fclose(f);
+    h->query = dtAllocNavMeshQuery();
+    h->query->init(h->mesh, 65535);
+    h->filter.setIncludeFlags(FLAG_WALK | FLAG_SWIM);
+    h->filter.setAreaCost(AREA_GROUND, 1.0f);
+    h->filter.setAreaCost(AREA_SWIM, SWIM_COST);
+    return h;
+}
+
+API void nb_close(void* hp)
+{
+    Handle* h = (Handle*)hp;
+    if (!h) return;
+    dtFreeNavMeshQuery(h->query);
+    dtFreeNavMesh(h->mesh);
+    delete h;
+}
+
+// Nearest polygon point to p within ext (half extents): writes it to out, returns 1, or 0 for none.
+API int nb_nearest(void* hp, const float* p, const float* ext, float* out, unsigned int* ref)
+{
+    Handle* h = (Handle*)hp;
+    dtPolyRef r = 0;
+    if (dtStatusFailed(h->query->findNearestPoly(p, ext, &h->filter, &r, out)) || !r) return 0;
+    if (ref) *ref = (unsigned int)r;
+    return 1;
+}
+
+// A path between two points (each snapped within ext): its corners to out (max maxPts, xyz), and stats[0] its length
+// in the ground plane, stats[1] the yards of it swum, stats[2] 1 when the search reached the end (0: the corridor
+// stops short of it, the nearest it gets). Returns the corner count, or 0 for no path.
+API int nb_path(void* hp, const float* s, const float* e, const float* ext, float* out, int maxPts, float* stats)
+{
+    Handle* h = (Handle*)hp;
+    dtPolyRef a = 0, b = 0;
+    float sp[3], ep[3];
+    if (dtStatusFailed(h->query->findNearestPoly(s, ext, &h->filter, &a, sp)) || !a) return 0;
+    if (dtStatusFailed(h->query->findNearestPoly(e, ext, &h->filter, &b, ep)) || !b) return 0;
+    static thread_local std::vector<dtPolyRef> corridor(8192);
+    int n = 0;
+    dtStatus st = h->query->findPath(a, b, sp, ep, &h->filter, corridor.data(), &n, (int)corridor.size());
+    if (dtStatusFailed(st) || n == 0) return 0;
+    stats[2] = corridor[n - 1] == b ? 1.0f : 0.0f;
+    std::vector<unsigned char> flags(maxPts);
+    std::vector<dtPolyRef> refs(maxPts);
+    int m = 0;
+    h->query->findStraightPath(sp, ep, corridor.data(), n, out, flags.data(), refs.data(), &m, maxPts);
+    float len = 0, swim = 0;
+    for (int i = 0; i + 1 < m; i++) {
+        float dx = out[(i + 1) * 3] - out[i * 3], dz = out[(i + 1) * 3 + 2] - out[i * 3 + 2];
+        float d = sqrtf(dx * dx + dz * dz);
+        len += d;
+        unsigned char area = 0;
+        if (refs[i]) h->mesh->getPolyArea(refs[i], &area);
+        if (area == AREA_SWIM) swim += d;
+    }
+    stats[0] = len; stats[1] = swim;
+    return m;
+}
+
+// A polygon's area (AREA_SWIM, AREA_GROUND), or -1.
+API int nb_area(void* hp, unsigned int ref)
+{
+    unsigned char area = 0;
+    if (dtStatusFailed(((Handle*)hp)->mesh->getPolyArea((dtPolyRef)ref, &area))) return -1;
+    return area;
+}

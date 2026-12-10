@@ -8,3 +8,4 @@ tools/roads/links/editors/
 tools/roads/steep_view.png
 tools/roads/audit_cache/
 tools/navsim/cache/
+tools/navsim/recast/build/

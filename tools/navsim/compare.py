@@ -173,8 +173,32 @@ def flat_pairs(t):
 
 
 # ------------------------------------------------------------------ field walks (workers)
+DETOUR = os.environ.get("NAVSIM_ENGINE") == "detour"
+HOME = {"stv": (-11313.0, -370.0, 66.0)}     # a spot on each window's main ground: Detour walks must reach it
+
+
+def make_field(name):
+    """The window's field: build.py's numpy field, or with NAVSIM_ENGINE=detour the Detour navmesh (detour.py)."""
+    if not DETOUR:
+        return Lite(name)
+    import detour
+    import quads
+    base = name[:-2] if name.endswith("45") else name
+    q = quads.load(0)
+
+    def ground(x, y):
+        r, c = int((quads.ORIGIN - x) // quads.SP) - q["q0r"], int((quads.ORIGIN - y) // quads.SP) - q["q0c"]
+        if 0 <= r < q["ground"].shape[0] and 0 <= c < q["ground"].shape[1]:
+            return float(q["ground"][r, c])
+        return float("nan")
+    F = detour.DtField(name, ground)
+    h = HOME[base]
+    F.home = F.snap(*h)[:3]
+    return F
+
+
 def init(name):
-    init.F = Lite(name)
+    init.F = make_field(name)
 
 
 def snap_chain(F, pts):
@@ -222,6 +246,8 @@ def walk_line(F, pts):
 
 def job_line(args):
     i, pts = args
+    if DETOUR:
+        return i, init.F.walk_line(pts, STEP, LINE_DETOUR)
     return i, walk_line(init.F, pts)
 
 
@@ -260,18 +286,23 @@ def floors(F, x, y):
 def job_pair(args):
     key, a, b, ours, ours_pts = args
     F = init.F
-    fa = [a[2]] if len(a) > 2 else floors(F, *a[:2])
-    fb = [b[2]] if len(b) > 2 else floors(F, *b[:2])
+    fl = F.floors if DETOUR else (lambda x, y: floors(F, x, y))
+    fa = [a[2]] if len(a) > 2 else fl(*a[:2])
+    fb = [b[2]] if len(b) > 2 else fl(*b[:2])
     if not fa or not fb:
         return key, dict(field=None, why="no floor")
-    w = field_walk(F, fa, fb)
+    if DETOUR:
+        w = F.walk(fa, fb)
+        w = None if w is None else (None,) + tuple(w)
+    else:
+        w = field_walk(F, fa, fb)
     res = dict(ours=ours, field=None if w is None else w[1], swum=None if w is None else w[2])
     if w is not None:
         res["field_pts"] = [(round(p[0], 1), round(p[1], 1)) for p in w[3]]
     # Ours shorter than the field allows (or the field has no way): walk our line to find the spot.
     if ours > 0 and (w is None or (ours < SHORT * w[1] and w[1] - ours > 150)):
         line = [a[:2]] + list(ours_pts) + [b[:2]]
-        res["ours_bad"] = walk_line(F, line)
+        res["ours_bad"] = F.walk_line(line, STEP, LINE_DETOUR) if DETOUR else walk_line(F, line)
     return key, res
 
 
@@ -282,7 +313,7 @@ def main(name, workers, npairs):
     import quads
     import audit_detours
     t0 = time.time()
-    F = Lite(name)
+    F = make_field(name)
     ty0, ty1, tx0, tx1 = F.meta["tiles"]
     T = 1600 / 3
     O = 32 * T
@@ -363,6 +394,12 @@ def main(name, workers, npairs):
                     continue
                 r, c = quad(x, y)
                 ground = q["ground"][r, c]
+                if DETOUR:
+                    sn = F.snap(x, y, float(ground), (1.5, 4.0, 1.5))
+                    if sn and not sn[3] and F.on_main(sn):
+                        spots.append((x, y, sn))
+                        break
+                    continue
                 t = [v for v in F.tops(x, y, 1.5) if abs(v[1] - ground) < 4]
                 t = [v for v in t if not F.swim[v[0] // nav.K, v[0] % nav.K]]
                 if t:
@@ -434,7 +471,7 @@ def main(name, workers, npairs):
     stats = {}
     for _, kind, *_ in flagged:
         stats[kind] = stats.get(kind, 0) + 1
-    w("navsim %s: slope %.0f deg, climb %.1f yd, %.1f yd columns; Fastest routes" % (
+    w(("Detour navmesh, " if DETOUR else "") + "navsim %s: slope %.0f deg, climb %.1f yd, %.1f yd columns; Fastest routes" % (
         name, F.meta["slope"], F.meta["climb"], F.meta["cs"]))
     w("%d lines (%d stretches in the zone), %d node pairs, %d sampled pairs; flagged: %s" % (
         len(lines), len(pieces), sum(1 for k in results if k.startswith("node")),
