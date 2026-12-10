@@ -40,6 +40,10 @@ ZONES = {
                  "tiles": (35, 48, 39, 50), "px": 192},
     "silithus": {"title": "Silithus", "wdt": 782779, "instance": 1, "ui_map": 1451,
                  "tiles": (27, 43, 33, 47), "px": 192},
+    # The path up to Thorium Point from the west (entrance near 25, 35, east then north) isn't painted as road, and
+    # the blocked map cuts it (2026-12-09).
+    "searing_gorge": {"title": "Searing Gorge", "wdt": 775971, "instance": 0, "ui_map": 1427,
+                      "tiles": (33, 43, 34, 44), "px": 384},
     # Auberdine's piers (one WMO, "auberdine", out over deep water) aren't painted ground: traced from the minimap.
     "darkshore": {"title": "Darkshore", "wdt": 782779, "instance": 1, "ui_map": 1439,
                   "tiles": (26, 16, 38, 24), "px": 160},
