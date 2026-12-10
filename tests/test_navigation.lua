@@ -446,3 +446,27 @@ do
     check(m.index == 3, "out of the door, the walk on to the flight master: step " .. m.index)
     N:Stop()
 end
+
+-- The skip button: a step counts as done without reaching its spot (the general area was enough).
+do
+    N:Start(entry, { steps = {
+        step("walk", "YOU", "TAXI_2", 60),
+        step("taxi", "TAXI_2", "TAXI_6", 200),
+        step("hearthstone", "TAXI_6", "TAXI_4", 25, { itemID = 6948 }),
+    } })
+    local m = N:Update(at("TAXI_2", 0.08, 0))                    -- 200 yards short of the flight master
+    check(m.index == 1, "still walking, 200 yards short")
+    check(N:Skip(at("TAXI_2", 0.08, 0)), "skip moves on")
+    m = N:Update(at("TAXI_2", 0.08, 0))
+    check(m.index == 2 and m.kind == "flight" and m.phase == "waiting", "the next step shows, from where the player is: step " .. m.index)
+    m = N:Update(at("TAXI_2", 0.5, 0, { now = 20, onTaxi = true }))
+    check(m.phase == "flying" and not N:Skip(at("TAXI_2", 0.5, 0, { now = 20, onTaxi = true })), "no skipping in the air")
+    m = N:Update(at("TAXI_6", 0.002, 0, { now = 230 }))
+    check(m.index == 3, "landing still ends the flight")
+    check(N:Skip(at("TAXI_6", 0.002, 0, { now = 231 })), "the last step can be skipped too")
+    m = N:Update(at("TAXI_6", 0.002, 0, { now = 232 }))
+    check(m.finished, "and skipping it ends the trip")
+    check(not N:Skip(at("TAXI_6", 0, 0)), "nothing to skip once there")
+    N:Stop()
+    check(not N:Skip(at("TAXI_6", 0, 0)), "nor with no trip")
+end

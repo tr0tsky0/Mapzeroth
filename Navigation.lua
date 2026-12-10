@@ -628,6 +628,18 @@ local function applyTicket(sample)
     end
 end
 
+-- The player says the step is done (the navigator's skip button): they only needed the general area, not the exact
+-- spot. The next step begins from where they are; skipping the last one ends the trip. Not in the air or at sea, nor
+-- while flying somewhere the route doesn't go: those end by themselves. Returns whether it moved on.
+function Navigation:Skip(sample)
+    if not active or active.finished or active.offRoute or not active.state then return false end
+    if sample.onTaxi or active.state.underway then return false end
+    active.ticket = nil
+    advance(sample)
+    active.jumped = false
+    return true
+end
+
 function Navigation:Stop()
     active = nil
 end

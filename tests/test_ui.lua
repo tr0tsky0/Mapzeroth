@@ -810,6 +810,17 @@ check(addon.Navigation:IsActive() and nav.count._text == "Route updated", "on la
 check(state.pinned and state.plan ~= oldPlan and state.plan and #state.plan.steps > 0, "the panel shows the new route")
 addon.Navigator:Stop()
 
+-- The skip button moves the trip on to the next step, wherever the player is.
+startTrip()
+check(nav.skip._shown, "on the ground the skip button shows")
+local stepBefore = addon.Navigation:Model().index
+nav.skip._scripts.OnClick()
+check(addon.Navigation:Model().index == stepBefore + 1 or addon.Navigation:Model().finished,
+    "clicking it moves on a step: " .. tostring(addon.Navigation:Model().index))
+check(nav.count._text == ("Step %d of %d"):format(addon.Navigation:Model().index, addon.Navigation:Model().total) or addon.Navigation:Model().finished,
+    "and the window shows it at once: " .. tostring(nav.count._text))
+addon.Navigator:Stop()
+
 -- The recalculate button plans the rest of the trip again from where the player is, to the same place.
 startTrip()
 oldPlan = state.plan
@@ -823,6 +834,7 @@ UnitOnTaxi = function() return true end
 addon.Navigation:Start(state.entry, { steps = { { method = "taxi", fromID = "TAXI_2", nodeID = "TAXI_6", seconds = 200, text = "Fly" } } })
 addon.Navigator:Tick()
 check(not nav.recalc._shown, "in the air it is hidden")
+check(not nav.skip._shown, "and so is the skip button")
 UnitOnTaxi = function() return false end
 addon.Navigator:Stop()
 

@@ -160,6 +160,7 @@ addon:RegisterLocale("ruRU", {
     NAV_OFFROUTE      = "Полет: %s. Маршрут обновится после приземления.",
     NAV_REROUTED      = "Маршрут обновлен",
     NAV_RECALC        = "Проложить маршрут заново отсюда",
+    NAV_SKIP          = "Перейти к следующему шагу",
     CHAT_SHARE_LINE   = "[Mapzeroth] %s - %s (%.1f, %.1f)",
     TIP_CHAT_SHARE    = "Shift-клик, чтобы поделиться в чате",
     NAV_WAIT_FLIGHT   = "Поговорите с распорядителем полетов",

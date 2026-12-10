@@ -15,7 +15,7 @@ local Theme = addon.Theme
 local Journey = addon.Journey
 local Navigation = addon.Navigation
 
-local WIDTH, HEIGHT, PAD = 330, 142, 14
+local WIDTH, HEIGHT, PAD = 354, 142, 14
 local INNER = WIDTH - 2 * PAD
 local INTERVAL = 0.5            -- seconds between updates
 local POINTER_INTERVAL = 0.05   -- and between turns of the arrow (and the yards beside it) on foot, in between
@@ -161,11 +161,11 @@ local function build()
 
     ui.title = Theme:Text(frame, "title")
     ui.title:SetPoint("TOPLEFT", PAD, -12)
-    ui.title:SetWidth(INNER - 156)
+    ui.title:SetWidth(INNER - 180)
     ui.title:SetWordWrap(false)
 
     ui.count = Theme:Text(frame, "dim")
-    ui.count:SetPoint("TOPRIGHT", -(PAD + 82), -15)
+    ui.count:SetPoint("TOPRIGHT", -(PAD + 106), -15)
     ui.count:SetJustifyH("RIGHT")
 
     ui.stop = Theme:Button(frame, L["NAV_STOP"], 50, 20)
@@ -174,8 +174,14 @@ local function build()
 
     -- Plan the route again from where the player is (they left it, and the steps no longer fit).
     ui.recalc = Theme:IconButton(frame, 20, "reroute", L["NAV_RECALC"])
-    ui.recalc:SetPoint("TOPRIGHT", -(PAD + 56), -12)
+    ui.recalc:SetPoint("TOPRIGHT", -(PAD + 80), -12)
     ui.recalc:SetScript("OnClick", function() Navigator:Recalculate() end)
+
+    -- On to the next step without reaching this one's exact spot (the general area was enough).
+    ui.skip = Theme:IconButton(frame, 20, "skip", L["NAV_SKIP"])
+    ui.skip:SetPoint("TOPRIGHT", -(PAD + 56), -12)
+    ui.skip.icon:SetRotation(-math.pi / 2)              -- the navigator's own arrow, pointing right
+    ui.skip:SetScript("OnClick", function() Navigator:Skip() end)
 
     ui.step = Theme:Text(frame, "body")
     ui.step:SetPoint("TOPLEFT", PAD, -38)
@@ -294,6 +300,11 @@ function Navigator:Recalculate()
     if entry then restart(entry, Journey:PlanFromHere(entry, returnTo)) end
 end
 
+-- The skip button: the step counts as done, and the next one shows at once.
+function Navigator:Skip()
+    if Navigation:Skip(Navigation:Sample()) then self:Render(Navigation:Update(Navigation:Sample())) end
+end
+
 -- A trip to the map waypoint has got there: the waypoint goes, unless the player has set another one meanwhile.
 local function clearReachedWaypoint(dest)
     if not (dest and dest.id and dest.id:find("^WAYPOINT_")) then return end
@@ -339,7 +350,10 @@ function Navigator:Render(model)
     ui.moment = moment
     ui.title:SetText(model.destination or "")
     -- Planning again only makes sense standing on the ground: not once there, nor in the air or at sea.
-    ui.recalc:SetShown(not (model.finished or model.offRoute or model.phase == "flying" or model.phase == "underway"))
+    -- So does skipping a step: a flight or a ship that has left ends by itself.
+    local grounded = not (model.finished or model.offRoute or model.phase == "flying" or model.phase == "underway")
+    ui.recalc:SetShown(grounded)
+    ui.skip:SetShown(grounded)
 
     if model.finished then
         -- Arrived: leave it up for a moment, then clear the trip (the same as pressing Close).

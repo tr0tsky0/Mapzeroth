@@ -67,6 +67,7 @@ local ICONS = "Interface\\Icons\\"
 local BUTTON_ICONS = {
     edit = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up",       -- the game's own "edit a note" pen
     reroute = "Interface\\Buttons\\UI-RefreshButton",                -- the game's own circling arrow (group finder's refresh)
+    skip = ARROW,                                                    -- our own arrow; the navigator turns it to point right
 }
 local STEP_ICONS = {
     walk        = { ICONS .. "Ability_Rogue_Sprint" },

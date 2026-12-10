@@ -159,6 +159,7 @@ local strings = {
     NAV_OFFROUTE      = "Volando a %s. La ruta se actualizará al aterrizar.",
     NAV_REROUTED      = "Ruta actualizada",
     NAV_RECALC        = "Volver a planear la ruta desde aquí",
+    NAV_SKIP          = "Saltar al siguiente paso",
     CHAT_SHARE_LINE   = "[Mapzeroth] %s - %s (%.1f, %.1f)",
     TIP_CHAT_SHARE    = "Mayús-clic para compartir en el chat",
     NAV_WAIT_FLIGHT   = "Habla con el maestro de vuelo",

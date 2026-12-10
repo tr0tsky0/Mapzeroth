@@ -4,6 +4,7 @@
 
 ### Added
 - **Routes with several stops can keep your order.** Tick In Order in the paste box, on the list of stops to pick from, or on the route itself, and the stops are visited in the order you listed them, for a trail that goes to a cave's mouth before what's inside it. Untick it for the quickest order, as before. A saved route remembers its own choice; pasted waypoints and TomTom's use the last one you made.
+- **Skip a step.** A new arrow button beside Recalculate in the trip window moves on to the next step without reaching the exact spot, for when the general area was all you needed. It's hidden in flight and at sea, where the step ends by itself.
 - **For addon authors: stops in your order.** `MapzerothAPI.RouteTo` takes `{ inOrder = true }` to visit several points in the order given instead of the quickest order. `MapzerothAPI.version` is now 3; older versions ignore the option.
 
 ### Fixed
