@@ -198,6 +198,7 @@ addon:RegisterLocale("koKR", {
     SECTION_ROUTES    = "저장된 경로",
     TOUR_STOPS        = "경유지 %d곳",
     ROUTE_EDIT        = "편집",
+    ROUTE_IN_ORDER    = "순서대로",
     ROUTE_SAVE        = "저장",
     EDIT_TITLE        = "경로 편집",
     EDIT_TITLE_NEW    = "경로 저장",

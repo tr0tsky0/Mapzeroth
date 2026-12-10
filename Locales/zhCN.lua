@@ -197,6 +197,7 @@ addon:RegisterLocale("zhCN", {
     SECTION_ROUTES    = "已保存的路线",
     TOUR_STOPS        = "%d个站点",
     ROUTE_EDIT        = "编辑",
+    ROUTE_IN_ORDER    = "按顺序",
     ROUTE_SAVE        = "保存",
     EDIT_TITLE        = "编辑路线",
     EDIT_TITLE_NEW    = "保存路线",

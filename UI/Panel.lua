@@ -245,6 +245,11 @@ local function build(parent)
     ui.routeEdit:SetScript("OnClick", function() Panel:OpenEditor() end)
     ui.routeEdit:Hide()
 
+    -- A tour's stops in the order given, or in the quickest order (MultiRoute.lua): beside its Edit or Save.
+    ui.inOrder = Theme:Checkbox(frame, L["ROUTE_IN_ORDER"], function(on) Panel:SetTourInOrder(on) end)
+    ui.inOrder:SetPoint("RIGHT", ui.routeEdit, "LEFT", -12, 0)
+    ui.inOrder:Hide()
+
     -- The route editor (Panel:OpenEditor): a saved route's name and its stops as /way lines.
     local editorHeight = HEIGHT - LIST_TOP - PAD
     ui.editor = CreateFrame("Frame", nil, frame)
@@ -411,6 +416,7 @@ local function showRouteWidgets(show)
         ui.safest:Hide()
         ui.fastest:Hide()
         ui.routeEdit:Hide()
+        ui.inOrder:Hide()
         ui.editor:Hide()
         showStopsWidgets(false)
     end
@@ -439,6 +445,8 @@ local function showTripChoice()
     local tour = state.view == "route" and entry ~= nil and entry.stops ~= nil and not state.pinned
     ui.routeEdit:SetShown(tour)
     if tour then ui.routeEdit.label:SetText(L[entry.routeID and "ROUTE_EDIT" or "ROUTE_SAVE"]) end
+    ui.inOrder:SetShown(tour and not entry.holiday)                -- a holiday's list is in no order of its own
+    ui.inOrder:SetChecked(tour and entry.inOrder)
     Panel:ShowNavToggle()
 end
 
@@ -456,6 +464,33 @@ function Panel:SetRoundTrip(round)
     addon.Options:Set("roundTrip", round)
     if changed and state.view == "route" and state.entry and not state.pinned then
         self:ShowRoute(state.entry)
+    else
+        showTripChoice()
+    end
+end
+
+-- Whether a tour keeps its stops in the order given: a saved route's own choice, else the last one made (holiday
+-- routes never: their lists are in no order of their own).
+local function tourInOrder(entry)
+    if entry.holiday then return false end
+    local route = entry.routeID and addon.MultiRoute:FindRoute(entry.routeID)
+    if route and route.inOrder ~= nil then return route.inOrder end
+    return addon.Options:Get("tourInOrder")
+end
+
+-- Chosen on a tour's route: its stops in the order given or the quickest order, kept for the next tour (and by a saved
+-- route, for itself), and this one planned again that way.
+function Panel:SetTourInOrder(on)
+    on = on and true or false
+    addon.Options:Set("tourInOrder", on)
+    local entry = state.entry
+    if not (entry and entry.stops) then return end
+    local route = entry.routeID and addon.MultiRoute:FindRoute(entry.routeID)
+    if route then route.inOrder = on end
+    local changed = entry.inOrder ~= on
+    entry.inOrder = on
+    if changed and state.view == "route" and not state.pinned then
+        self:ShowRoute(entry)
     else
         showTripChoice()
     end
@@ -866,6 +901,7 @@ end
 -- it is planned over several frames (MultiRoute:Run), saying so meanwhile. onReady(plan) (optional) is called once the
 -- route is on the panel (plan nil when there is none).
 function Panel:ShowRoute(entry, onReady)
+    if entry.stops and entry.inOrder == nil then entry.inOrder = tourInOrder(entry) end
     state.view, state.entry, state.plan, state.planned = "route", entry, nil, nil
     hideList()
     showRouteWidgets(true)
@@ -1358,6 +1394,8 @@ function Panel:SaveEditor()
     local name = (ui.editName:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then name = L["ROUTE_UNNAMED"] end
     local id = addon.MultiRoute:SaveRoute(editing.routeID, name, addon.MultiRoute.WayText(points))
+    local saved = addon.MultiRoute:FindRoute(id)
+    if saved and editing.entry and editing.entry.inOrder ~= nil then saved.inOrder = editing.entry.inOrder end
     state.editing, state.confirmDelete = nil, nil
     ui.editName:ClearFocus()
     ui.editArea.edit:ClearFocus()
@@ -1788,6 +1826,7 @@ function Panel:RouteToPoints(name, points, start, onArrive)
     if not (ui and ui.frame:IsShown()) then self:Toggle() end
     local entry = addon.MultiRoute:Entry(name, points)
     entry.onArrive = onArrive                         -- called by Navigation when this trip ends there
+    entry.inOrder = false                             -- the API's points go in the quickest order (API.lua)
     self:ShowRoute(entry, start and startPlanned or nil)
 end
 

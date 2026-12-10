@@ -18,6 +18,9 @@ local addonName, addon = ...
 --   4. Each leg planned in that order, from the stop before, by the same search as a trip to one place
 --      (Journey:PlanLeg), with the one-use ability step 3 gave it, if any, and no other.
 -- A stop no route reaches is left out and named in plan.dropped.
+-- An entry with `inOrder` (the tour's In Order box, UI/Panel.lua) keeps its stops in the order given: step 2 is
+-- skipped, and step 3 gives out the one-use abilities without moving any stop (a trail's start, then a cave's mouth,
+-- then what is inside).
 --
 -- The plan is a Journey plan with legs: { cost, fare, steps (every leg's in a row), legs = { { name, cost, fare,
 -- steps, heading, stop } }, goal, raw, dropped, assumed, unaffordable }. Navigation and the panel follow and list
@@ -338,8 +341,15 @@ function MultiRoute:Plan(session, entry, yield)
     end
 
     -- 2. The order. A stop the others can't be reached from (or reach) makes every order impossible: leave out the
-    -- one with the fewest ways in or out until an order exists.
-    local order = MultiRoute.Order(cost, #stops, yield)
+    -- one with the fewest ways in or out until an order exists. In order: as given (a stop no leg reaches is left out
+    -- in step 4).
+    local order
+    if entry.inOrder then
+        order = {}
+        for i = 1, #stops do order[i] = i end
+    else
+        order = MultiRoute.Order(cost, #stops, yield)
+    end
     while not order and #stops > 1 do
         local worst, worstLinks
         for i = 1, #stops do
@@ -420,7 +430,9 @@ function MultiRoute:Plan(session, entry, yield)
         repeat
             local land, via = abilityTimes()
             local options = MultiRoute.Options(land, OPTIONS_PER_STOP)
-            order = MultiRoute.Improve(order, function(trial) return (MultiRoute.Assign(trial, cost, options)) end, yield)
+            if not entry.inOrder then
+                order = MultiRoute.Improve(order, function(trial) return (MultiRoute.Assign(trial, cost, options)) end, yield)
+            end
             local _
             _, given = MultiRoute.Assign(order, cost, options)
             local guessed = false

@@ -206,6 +206,17 @@ do
     local done
     MR:Run(function(yield) return J:PlanEntry(session, entry, yield) end, function(p) done = p end)
     check(done and math.abs(done.cost - plan.cost) < 1e-6, "planned a little at a time, the tour is the same")
+
+    -- In order (the In Order box): the stops as listed, taking no less time than the quickest order.
+    local listed = MR:Entry("Kalimdor", (MR.ParseWay(KALIMDOR)))
+    listed.inOrder = true
+    local inOrder = J:PlanEntry(J:Build(horde, orgrimmar, J:ExtrasOf(listed)), listed)
+    local asListed = inOrder and #inOrder.legs == 12
+    for i, leg in ipairs(inOrder and inOrder.legs or {}) do
+        if leg.stop ~= listed.stops[i] then asListed = false end
+    end
+    check(asListed, "in order, the Kalimdor tour visits its stops as listed: " .. (inOrder and describe(inOrder) or "no plan"))
+    check(inOrder and plan and inOrder.cost >= plan.cost - 1e-6, "and takes no less time than the quickest order")
 end
 
 do

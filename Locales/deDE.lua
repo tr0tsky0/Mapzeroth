@@ -199,6 +199,7 @@ addon:RegisterLocale("deDE", {
     SECTION_ROUTES    = "Gespeicherte Routen",
     TOUR_STOPS        = "%d Stationen",
     ROUTE_EDIT        = "Bearbeiten",
+    ROUTE_IN_ORDER    = "Der Reihe nach",
     ROUTE_SAVE        = "Speichern",
     EDIT_TITLE        = "Route bearbeiten",
     EDIT_TITLE_NEW    = "Route speichern",

@@ -218,6 +218,7 @@ addon:RegisterLocale("enUS", {
     SECTION_ROUTES    = "Saved Routes",
     TOUR_STOPS        = "%d stops",
     ROUTE_EDIT        = "Edit",
+    ROUTE_IN_ORDER    = "In Order",
     ROUTE_SAVE        = "Save",
     EDIT_TITLE        = "Edit route",
     EDIT_TITLE_NEW    = "Save route",

@@ -533,7 +533,7 @@ local function restOfTour(gone)
     local entry = active.entry
     local k = active.legOf[active.index] or #active.legs
     local rest = { name = entry.name, stops = {}, keep = {}, holiday = entry.holiday, tomtom = entry.tomtom,
-                   onArrive = entry.onArrive }
+                   onArrive = entry.onArrive, inOrder = entry.inOrder }
     local dropped = false
     for i = k, #active.legs do
         local leg = active.legs[i]

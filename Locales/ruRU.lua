@@ -199,6 +199,7 @@ addon:RegisterLocale("ruRU", {
     SECTION_ROUTES    = "Сохранённые маршруты",
     TOUR_STOPS        = "Остановок: %d",
     ROUTE_EDIT        = "Изменить",
+    ROUTE_IN_ORDER    = "По порядку",
     ROUTE_SAVE        = "Сохранить",
     EDIT_TITLE        = "Изменить маршрут",
     EDIT_TITLE_NEW    = "Сохранить маршрут",

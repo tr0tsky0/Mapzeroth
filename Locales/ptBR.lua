@@ -197,6 +197,7 @@ addon:RegisterLocale("ptBR", {
     SECTION_ROUTES    = "Rotas salvas",
     TOUR_STOPS        = "%d paradas",
     ROUTE_EDIT        = "Editar",
+    ROUTE_IN_ORDER    = "Em ordem",
     ROUTE_SAVE        = "Salvar",
     EDIT_TITLE        = "Editar rota",
     EDIT_TITLE_NEW    = "Salvar rota",

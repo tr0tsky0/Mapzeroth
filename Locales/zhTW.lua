@@ -197,6 +197,7 @@ addon:RegisterLocale("zhTW", {
     SECTION_ROUTES    = "已儲存的路線",
     TOUR_STOPS        = "%d個站點",
     ROUTE_EDIT        = "編輯",
+    ROUTE_IN_ORDER    = "依順序",
     ROUTE_SAVE        = "儲存",
     EDIT_TITLE        = "編輯路線",
     EDIT_TITLE_NEW    = "儲存路線",

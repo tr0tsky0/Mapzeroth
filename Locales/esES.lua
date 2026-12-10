@@ -198,6 +198,7 @@ local strings = {
     SECTION_ROUTES    = "Rutas guardadas",
     TOUR_STOPS        = "%d paradas",
     ROUTE_EDIT        = "Editar",
+    ROUTE_IN_ORDER    = "En orden",
     ROUTE_SAVE        = "Guardar",
     EDIT_TITLE        = "Editar ruta",
     EDIT_TITLE_NEW    = "Guardar ruta",

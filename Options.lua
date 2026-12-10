@@ -42,6 +42,9 @@ local definitions = {
     hideMinimapButton = { default = false, boolean = true },              -- the button on the minimap rim (UI/MinimapButton.lua)
     hideMapButton = { default = false, boolean = true },                  -- the button in the world map's corner (UI/MapButton.lua)
     roundTrip = { default = false, boolean = true },                      -- routes are there and back to here (UI/Panel.lua's choice on a route)
+    -- A tour visits its stops in the order given, not the quickest order (MultiRoute.lua): the In Order box on a tour's
+    -- route (UI/Panel.lua), kept for the next tour. A saved route remembers its own choice.
+    tourInOrder = { default = false, boolean = true },
     -- A TomTom waypoints tour being followed drops a stop whose waypoint was deleted in TomTom (UI/Navigator.lua). Off:
     -- players also delete waypoints just to tidy the map once they're on their way.
     dropRemovedTomTom = { default = false, boolean = true },

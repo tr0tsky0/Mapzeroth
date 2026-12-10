@@ -198,6 +198,7 @@ addon:RegisterLocale("itIT", {
     SECTION_ROUTES    = "Percorsi salvati",
     TOUR_STOPS        = "%d tappe",
     ROUTE_EDIT        = "Modifica",
+    ROUTE_IN_ORDER    = "In ordine",
     ROUTE_SAVE        = "Salva",
     EDIT_TITLE        = "Modifica percorso",
     EDIT_TITLE_NEW    = "Salva percorso",

@@ -198,6 +198,7 @@ addon:RegisterLocale("frFR", {
     SECTION_ROUTES    = "Itinéraires enregistrés",
     TOUR_STOPS        = "%d étapes",
     ROUTE_EDIT        = "Modifier",
+    ROUTE_IN_ORDER    = "Dans l'ordre",
     ROUTE_SAVE        = "Enregistrer",
     EDIT_TITLE        = "Modifier l'itinéraire",
     EDIT_TITLE_NEW    = "Enregistrer l'itinéraire",
