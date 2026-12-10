@@ -64,9 +64,13 @@ local FLIGHT = { TAXI = true, FLIGHT = true }
 
 -- Whether an NPC place's NPCs are all the other faction's (ctx.faction): when any NPC there says whose it is, those
 -- that say none serve both (as Trainers counts them); when none says, the node's own faction, else its town's or city's
--- ("Both": either). A place with no NPCs (a city, a dungeon, a flight master, which has its own rule) is never hostile.
+-- ("Both": either). A place with no NPCs (a city, a dungeon, a flight master, which has its own rule) is never hostile,
+-- unless the data says whose it is (a trade hub's bank, an object with no NPC).
 local function isHostile(node, ctx)
-    if not (ctx.faction and node.npcs) then return false end
+    if not ctx.faction then return false end
+    if not node.npcs then
+        return node.faction ~= nil and node.faction ~= "Both" and node.faction ~= ctx.faction
+    end
     local said
     for _, npc in ipairs(node.npcs) do
         if npc.faction then said = true end

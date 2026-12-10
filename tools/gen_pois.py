@@ -389,8 +389,8 @@ def load_settlements():
 
 def load_captured(settlements):
     """In-game captures (`/mzdump poi`), one per line:
-        kind <tab> mapID <tab> x <tab> y <tab> settlementKey <tab> name [<tab> areaID]
-    x and y are 0-100. The area id (from `/mzdump area`) lets the client name a new town. A key not in towns.tsv defines a new TOWN (an inn is
+        kind <tab> mapID <tab> x <tab> y <tab> settlementKey <tab> name [<tab> areaID [<tab> faction]]
+    x and y are 0-100. The faction (Alliance | Horde) marks a place only one side can use where no town says whose it is. The area id (from `/mzdump area`) lets the client name a new town. A key not in towns.tsv defines a new TOWN (an inn is
     what makes one), named by the last column. Captured positions beat
     Wowhead's for the same place, and captured places are never held back."""
     path = SRC / "captured.tsv"
@@ -403,6 +403,9 @@ def load_captured(settlements):
         cols = line.split("\t")
         kind, map_id, x, y, key, name = cols[:6]
         area = int(cols[6]) if len(cols) > 6 and cols[6] else None
+        side = cols[7].strip() if len(cols) > 7 and cols[7].strip() else None
+        if side not in (None, "Alliance", "Horde"):
+            sys.exit(f"captured.tsv: faction must be Alliance or Horde: {line}")
         kind, _, trainer = kind.partition(":")     # "trainer:MAGE" for a class trainer
         kind = kind.lower()
         kind = CAPTURE_KINDS.get(kind, kind)
@@ -427,7 +430,8 @@ def load_captured(settlements):
                 settlements[key]["area"] = area
         captured.append({"kind": kind, "trainer": trainer or None,
                          "teaches": captured_teaches(trainer, tier) if kind == "trainer" else [], "id": 0, "label": f"C{map_id}_{round(x * 10)}_{round(y * 10)}",
-                         "captured": True, "map": map_id, "pos": (x, y), "settlement": key, "area": area})
+                         "captured": True, "map": map_id, "pos": (x, y), "settlement": key, "area": area,
+                         "place_faction": side})
     return captured
 
 
@@ -488,6 +492,7 @@ def cluster(npcs):
             inside = next((g["inside"] for g in group if g.get("inside")), None)
             places.append({
                 "inside": inside,
+                "faction": next((g["place_faction"] for g in captured_members if g.get("place_faction")), None),
                 "kind": kind, "trainer": trainer, "map": map_id, "label": lead["label"], "npcs": len(group),
                 "members": sorted(group, key=lambda g: (g["captured"], g["id"])),
                 "pos": (sum(g["pos"][0] for g in basis) / len(basis), sum(g["pos"][1] for g in basis) / len(basis)),
@@ -630,6 +635,8 @@ def main():
             npc_field += f", skill = {lead['skill']}" + (f", level = {lead['level']}" if lead["level"] else "")
             npc_names.append((ident, " / ".join(m["name"] for m in p["members"])))   # named after who to talk to
         area_field = f', inside = "{p["inside"]}"' if p.get("inside") else ""
+        if p.get("faction"):
+            area_field += f', faction = "{p["faction"]}"'
         if p["kind"] == "entrance":
             area = next((m.get("area") for m in p["members"] if m.get("area")), None)
             if area:

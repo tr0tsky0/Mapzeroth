@@ -88,3 +88,7 @@ bank	1456	47.4	58.6	thunder_bluff	Thunder Bluff
 inn	1454	54.1	68.4	orgrimmar	Orgrimmar
 bank	1454	49.6	69.3	orgrimmar	Orgrimmar
 auction	1454	55.7	62.9	orgrimmar	Orgrimmar
+# Trade hubs' banks (an "Uninspected Shipment" object), outside any town, one faction's each: the 8th column says whose.
+# The Horde one is unconfirmed: placed beside Dokimi (the Shipping Label quest's ender) until captured in game.
+bank	1433	9.5	71.8	-	Uninspected Shipment		Alliance
+bank	1413	50.0	29.2	-	Uninspected Shipment		Horde

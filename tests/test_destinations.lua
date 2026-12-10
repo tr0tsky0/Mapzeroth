@@ -7,6 +7,8 @@ local maps = {
     [1426] = { name = "Dun Morogh", mapType = 3, parentMapID = 1415 },
     [1455] = { name = "Ironforge", mapType = 3, parentMapID = 1415 },
     [1431] = { name = "Duskwood", mapType = 3, parentMapID = 1415 },
+    [1433] = { name = "Redridge Mountains", mapType = 3, parentMapID = 1415 },
+    [1413] = { name = "The Barrens", mapType = 3, parentMapID = 1414 },
     [1415] = { name = "Eastern Kingdoms", mapType = 2, parentMapID = 947 },
     [947] = { name = "Azeroth", mapType = 1, parentMapID = 0 },
 }
@@ -155,6 +157,8 @@ check(undercityReagents and undercityReagents.hostile, "Undercity's reagent vend
 check(addon.Destinations:Find(alliance, "INN_5688").hostile, "so is Brill's inn (its town is the Horde's)")
 check(not addon.Destinations:Find(alliance, "INN_16256").hostile, "Light's Hope Chapel's inn serves both")
 check(not addon.Destinations:Find(alliance, "REAGENT_1257").hostile, "Stormwind's reagent vendor is the Alliance's")
+check(addon.Destinations:Find(alliance, "BANK_C1413_500_292").hostile and not addon.Destinations:Find(alliance, "BANK_C1433_95_718").hostile,
+    "a trade hub's bank (no NPC, no town) is hostile by its own faction: the Barrens one to the Alliance, not Redridge's")
 local reagentHits = names(addon.Search:Query(alliance, "reagent", 200))
 check(reagentHits["REAGENT_1257"] and not reagentHits["REAGENT_4562"], "searching \"reagent\" finds Stormwind's, not Undercity's")
 for _, hit in pairs(reagentHits) do check(not hit.hostile, "no hostile NPC place is a result: " .. hit.name) end

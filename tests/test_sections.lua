@@ -184,6 +184,14 @@ do
         check(kinds[item.group] and next(kinds, next(kinds)) == nil, item.key .. ": only places of its kind")
         check(sawNeutral, item.key .. ": neutral ones included (Booty Bay, Gadgetzan and the like)")
     end
+    -- The trade hubs' banks stand in no town but are one faction's each: the data says whose.
+    local banks = {}
+    for _, id in ipairs(other[2].nodeIDs) do banks[id] = true end
+    check(banks.BANK_C1433_95_718 and not banks.BANK_C1413_500_292,
+        "an Alliance player's banks include Redridge's trade hub, not the Barrens one")
+    local hordeBanks = {}
+    for _, id in ipairs(picks((sectionsFor({ class = "WARRIOR", faction = "Horde" })))[addon.L["PICK_BANK"]].nodeIDs) do hordeBanks[id] = true end
+    check(hordeBanks.BANK_C1413_500_292 and not hordeBanks.BANK_C1433_95_718, "and a Horde player's the other way round")
     local flight = other[3]
     check(flight.name == addon.L["PICK_FLIGHT"] and #flight.nodeIDs > 10, "the flight master pick, over many flight masters")
     for _, id in ipairs(flight.nodeIDs) do

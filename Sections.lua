@@ -154,7 +154,7 @@ end
 local function oursAt(node, faction)
     local settlement = (node.city and addon.Cities and addon.Cities[node.city])
         or (node.town and addon.Towns and addon.Towns[node.town])
-    local owner = settlement and settlement.faction
+    local owner = node.faction or (settlement and settlement.faction)
     return not owner or owner == "Both" or not faction or owner == faction
 end
 
