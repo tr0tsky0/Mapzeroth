@@ -263,3 +263,57 @@ API int nb_area(void* hp, unsigned int ref)
     if (dtStatusFailed(((Handle*)hp)->mesh->getPolyArea((dtPolyRef)ref, &area))) return -1;
     return area;
 }
+
+// ---------------------------------------------------------------- coverage: which ground squares the main mesh covers
+#include <unordered_set>
+static std::unordered_set<dtPolyRef> g_reach;
+
+// Marks every polygon reachable (by links) from the one nearest p. Returns how many.
+API int nb_flood(void* hp, const float* p, const float* ext)
+{
+    Handle* h = (Handle*)hp;
+    g_reach.clear();
+    dtPolyRef start = 0;
+    float np_[3];
+    if (dtStatusFailed(h->query->findNearestPoly(p, ext, &h->filter, &start, np_)) || !start) return 0;
+    std::vector<dtPolyRef> stack{start};
+    g_reach.insert(start);
+    while (!stack.empty()) {
+        dtPolyRef r = stack.back();
+        stack.pop_back();
+        const dtMeshTile* tile = nullptr;
+        const dtPoly* poly = nullptr;
+        h->mesh->getTileAndPolyByRefUnsafe(r, &tile, &poly);
+        for (unsigned int k = poly->firstLink; k != DT_NULL_LINK; k = tile->links[k].next) {
+            dtPolyRef n = tile->links[k].ref;
+            if (n && g_reach.insert(n).second) stack.push_back(n);
+        }
+    }
+    return (int)g_reach.size();
+}
+
+// For n square centres (x, z: Recast axes; half: half the square's side), out[i]: 0 nothing walkable over the
+// square, 1 reached ground, 2 reached swim only, 3 only unreached polygons (a roof, a walled-off piece).
+API void nb_cover(void* hp, const float* xz, int n, float half, float y0, float y1, unsigned char* out)
+{
+    Handle* h = (Handle*)hp;
+    const float ext[3] = {half, (y1 - y0) / 2, half};
+    dtPolyRef polys[256];
+    for (int i = 0; i < n; i++) {
+        const float c[3] = {xz[i * 2], (y0 + y1) / 2, xz[i * 2 + 1]};
+        int m = 0;
+        h->query->queryPolygons(c, ext, &h->filter, polys, &m, 256);
+        unsigned char best = 0;
+        for (int k = 0; k < m && best != 1; k++) {
+            float cp[3];
+            bool over = false;
+            if (dtStatusFailed(h->query->closestPointOnPoly(polys[k], c, cp, &over))) continue;
+            if (fabsf(cp[0] - c[0]) > half || fabsf(cp[2] - c[2]) > half) continue;     // poly misses the square
+            if (!g_reach.count(polys[k])) { if (!best) best = 3; continue; }
+            unsigned char area = 0;
+            h->mesh->getPolyArea(polys[k], &area);
+            best = area == AREA_SWIM ? (best == 0 || best == 3 ? 2 : best) : 1;
+        }
+        out[i] = best;
+    }
+}

@@ -253,3 +253,34 @@ class DtField:
                 if best is None or cost < best[0]:
                     best = (cost, L, r[1], [(p[0], p[1]) for p in r[2]])
         return None if best is None else best[1:]
+
+
+def cover(name, home):
+    """cache/<name>_dt/cover.npz: for each terrain quad (4.17 yd) of the window, what the mesh has over it, as
+    nb_cover gives it (0 nothing, 1 ground reached from `home`, 2 swim only, 3 only pieces not reached), with the
+    quads' absolute (row, col) of [0, 0]."""
+    import quads
+    m = Mesh(name)
+    d = m.lib
+    f = ctypes.POINTER(ctypes.c_float)
+    d.nb_flood.argtypes = [ctypes.c_void_p, f, f]
+    d.nb_flood.restype = ctypes.c_int
+    d.nb_cover.argtypes = [ctypes.c_void_p, f, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float,
+                           ctypes.POINTER(ctypes.c_ubyte)]
+    p = np.array([home[1], home[2], home[0]], np.float32)
+    n = d.nb_flood(m.h, fptr(p), fptr(np.array([2, 4, 2], np.float32)))
+    ty0, ty1, tx0, tx1 = m.meta["tiles"]
+    Q = quads.Q
+    R0, C0 = ty0 * Q, tx0 * Q
+    H, W = (ty1 - ty0 + 1) * Q, (tx1 - tx0 + 1) * Q
+    rr, cc = np.mgrid[0:H, 0:W]
+    X = quads.ORIGIN - (R0 + rr + 0.5) * quads.SP
+    Y = quads.ORIGIN - (C0 + cc + 0.5) * quads.SP
+    xz = np.ascontiguousarray(np.stack([Y.ravel(), X.ravel()], 1), np.float32)
+    out = np.zeros(H * W, np.uint8)
+    t = time.time()
+    d.nb_cover(m.h, fptr(xz), H * W, quads.SP / 2, -1000.0, 2000.0, out.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)))
+    out = out.reshape(H, W)
+    np.savez_compressed(os.path.join(CACHE, name + "_dt", "cover.npz"), cover=out, r0=R0, c0=C0)
+    print("  %d polygons reached; quads: %s (%.0fs)" % (n, np.bincount(out.ravel(), minlength=4).tolist(), time.time() - t))
+    return out, R0, C0

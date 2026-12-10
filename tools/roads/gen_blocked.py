@@ -58,11 +58,40 @@ if FINE:
     CELL = quads.SP
     MIN_CELLS, FILL, TRAIL_SPECK = MIN_CELLS * 4, FILL * 4, TRAIL_SPECK * 4
     MIN_SPUR, LOOP, MIN_COMP, SHORT, DP_EPS = MIN_SPUR * 2, LOOP * 2, MIN_COMP * 2, SHORT * 2, DP_EPS * 2
+# --detour <window> (trial, 2026-12-10): inside that navsim window's zone, a quad is open where the Detour navmesh's
+# main ground (or water surface) covers it, blocked where it doesn't (tools/navsim/detour.py cover()).
+DETOUR = sys.argv[sys.argv.index("--detour") + 1] if "--detour" in sys.argv else None
 if "--out" in sys.argv:
     OUT = os.path.abspath(sys.argv[sys.argv.index("--out") + 1])
 # yd round a node where models (buildings, roosts, piers) don't block: wider than gen_parts' own 30, or a town's
 # buildings left a flight master or a dock with no walk out (Ratchet, Morgan's Vigil, Thorium Point, 2026-12-07).
 NODE_CLEAR = 60.0
+
+
+def detour_override(instance, q, b, log):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "navsim"))
+    import json
+    import audit_detours
+    import compare
+    d = os.path.join(compare.CACHE, DETOUR + "_dt")
+    if json.load(open(os.path.join(d, "meta.json")))["instance"] != instance:
+        return b
+    z = np.load(os.path.join(d, "cover.npz"))
+    cov, R0, C0 = z["cover"], int(z["r0"]) - q["q0r"], int(z["c0"]) - q["q0c"]
+    H, W = cov.shape
+    rs, cs = slice(max(R0, 0), min(R0 + H, b.shape[0])), slice(max(C0, 0), min(C0 + W, b.shape[1]))
+    c = cov[rs.start - R0:rs.stop - R0, cs.start - C0:cs.stop - C0]
+    zone_of = audit_detours.zone_of_area()
+    areas = compare.ZONES[DETOUR][0]
+    ids = [int(i) for i in np.unique(q["area"]) if zone_of.get(int(i), int(i)) in areas]
+    inzone = np.isin(q["area"][rs, cs], ids)
+    old = b[rs, cs]
+    new = np.where(inzone, ~np.isin(c, (1, 2)), old)
+    log("  detour %s: %d quads in the zone, blocked %d -> %d (opened %d, closed %d)" % (
+        DETOUR, inzone.sum(), (old & inzone).sum(), (new & inzone).sum(), (old & ~new).sum(), (~old & new).sum()))
+    b = b.copy()
+    b[rs, cs] = new
+    return b
 
 
 def cells(instance, log):
@@ -74,6 +103,8 @@ def cells(instance, log):
     gen_parts.NODE_CLEAR = NODE_CLEAR
     q, free = gen_parts.walkable(instance, gen_parts.LIMIT, rc, log)
     b = ~free
+    if DETOUR:
+        b = detour_override(instance, q, b, log)
     # Piers (decks.py) are open ground on the flat map: nothing stands over them. Tunnels aren't cleared: that would
     # open the mountain over them (their trails are the way through).
     import decks
