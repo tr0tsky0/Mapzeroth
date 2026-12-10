@@ -2,8 +2,9 @@ local addonName, addon = ...
 
 -- The question when the player sets a new waypoint on the map (placed on the world map, or from a map pin link in
 -- chat): route there? Yes plans the route and starts the trip (Panel:RouteToWaypoint). Asked once per waypoint, never
--- about the one already set at login, nor one the trip being followed is going to. The setting askWaypointRoute (on
--- the settings page, and "Don't Ask Again" here) turns it off.
+-- about the one already set at login, nor one the trip being followed is going to. The setting waypointRoute (on the
+-- settings page) picks "ask" (this question), "on" (the route starts without asking) or "off"; "Don't Ask Again" here
+-- sets it to "off".
 --
 -- The same question comes for a quest newly followed in the quest tracker (super-tracked) when autoQuestRoute is
 -- "ask"; at "on" the route starts without asking. Don't Ask Again sets it to "off".
@@ -175,7 +176,7 @@ function WaypointPrompt:Answer(answer)
         addon.Options:Set("corpseWith", with)
         addon.Corpse:Lead(with)
     elseif answer == "never" then
-        if questID then addon.Options:Set("autoQuestRoute", "off") else addon.Options:Set("askWaypointRoute", false) end
+        addon.Options:Set(questID and "autoQuestRoute" or "waypointRoute", "off")
     elseif answer == "route" then
         if questID then addon.QuestArrow.Route(questID) else addon.Panel:RouteToWaypoint() end
     end
@@ -211,18 +212,24 @@ local function justAsked(place)
     return lastAt ~= nil and GetTime() - lastAt <= RECENT and sameSpot(lastSpot, place)
 end
 
--- The map waypoint changed (Core.lua, USER_WAYPOINT_UPDATED and SUPER_TRACKING_CHANGED). A new one is asked about; one
--- cleared, or replaced, takes the question about it away. One where the trip already goes, or on the quest just asked
--- about or routed to, isn't asked about: that is one question, not two.
+-- The map waypoint changed (Core.lua, USER_WAYPOINT_UPDATED and SUPER_TRACKING_CHANGED). A new one is asked about, or
+-- routed to straight away, by the waypointRoute setting; one cleared, or replaced, takes the question about it away. One
+-- where the trip already goes, or on the quest just asked about or routed to, is let be: that is one question, not two.
 function WaypointPrompt:OnWaypointChanged()
     local waypoint = addon:GetWaypoint()
     local id = waypoint and waypoint.id
     if id == seen then return end
     seen = id
     if waypointShown() then self:Hide() end
-    if not (waypoint and ready and addon.Options:Get("askWaypointRoute")) then return end
+    local mode = addon.Options:Get("waypointRoute")
+    if not (waypoint and ready) or mode == "off" then return end
     if headingThere(waypoint) or justAsked(waypoint) then return end
-    self:Show(waypoint)
+    if mode == "on" then
+        remember(waypoint)
+        addon.Panel:RouteToWaypoint()
+    else
+        self:Show(waypoint)
+    end
 end
 
 local function trackedQuest()

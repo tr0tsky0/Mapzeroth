@@ -1925,12 +1925,34 @@ do
     spot = { 0.7, 0.7 }
     WP:OnWaypointChanged()
     WP:Answer("never")
-    check(Options:Get("askWaypointRoute") == false, "Don't Ask Again turns the setting off")
+    check(Options:Get("waypointRoute") == "off", "Don't Ask Again turns the setting off")
     spot = { 0.71, 0.71 }
     WP:OnWaypointChanged()
-    check(not WP:IsShown(), "and nothing is asked then")
-    Options:Set("askWaypointRoute", true)
-    check(addon.OptionsPanel.widgets.askWaypoint, "the settings page has the switch")
+    check(not WP:IsShown() and not Nav:IsActive(), "and nothing is asked or routed then")
+    Options:Set("waypointRoute", "on")
+    spot = { 0.72, 0.72 }
+    WP:OnWaypointChanged()
+    check(not WP:IsShown() and Nav:IsActive() and state.entry.dest and math.abs(state.entry.dest.x - 0.72) < 1e-6,
+        "on: the route starts without asking")
+    spot = { 0.73, 0.73 }                                -- moved again while on the way: the route goes to the new one
+    WP:OnWaypointChanged()
+    check(not WP:IsShown() and Nav:IsActive() and math.abs(state.entry.dest.x - 0.73) < 1e-6, "on: each new waypoint is routed to")
+    Nav:Stop()
+    Options:Set("waypointRoute", "ask")
+    check(addon.OptionsPanel.widgets.waypointRoute, "the settings page has the choice")
+
+    -- The old boolean askWaypointRoute (before 2026-12-10): false reads as "off", true as "ask", until set again.
+    local settings = MapzerothRebuildDB.settings
+    settings.waypointRoute = nil
+    settings.askWaypointRoute = false
+    check(Options:Get("waypointRoute") == "off", "an old Off stays off")
+    settings.askWaypointRoute = true
+    check(Options:Get("waypointRoute") == "ask", "an old On asks, as it did")
+    settings.askWaypointRoute = false
+    Options:Set("waypointRoute", "on")
+    check(Options:Get("waypointRoute") == "on", "set again, the new setting wins")
+    settings.askWaypointRoute = nil
+    Options:Set("waypointRoute", "ask")
 
     spot = nil
     WP:OnWaypointChanged()
@@ -1997,7 +2019,7 @@ do
     C_Map.GetUserWaypoint = function()
         return spot and { uiMapID = 1453, position = { GetXY = function() return spot[1], spot[2] end } }
     end
-    Options:Set("askWaypointRoute", true)
+    Options:Set("waypointRoute", "ask")
     Options:Set("autoQuestRoute", "ask")
     followed = 0
     WP:Settle()

@@ -48,9 +48,11 @@ local definitions = {
     -- A started trip opens the navigator window (UI/Navigator.lua). Off: the trip runs on the map, minimap and Daylight
     -- data text only, until the button on the panel brings the window up.
     showNavigator = { default = true, boolean = true },
-    -- A waypoint newly set on the map (placed, or from a map pin link in chat) brings up the question whether to route
-    -- there (UI/WaypointPrompt.lua). Off: never asked; Your Waypoint is still the top pick.
-    askWaypointRoute = { default = true, boolean = true },
+    -- A waypoint newly set on the map (placed, or from a map pin link in chat) is routed to (UI/WaypointPrompt.lua):
+    -- "off" (Your Waypoint is still the top pick), "ask" (the question whether to route there) or "on" (the route starts
+    -- at once). Replaced the boolean askWaypointRoute (2026-12-10): false reads as "off", true as "ask" (legacy below).
+    waypointRoute = { default = "ask", choices = { off = true, ask = true, on = true },
+                      legacy = function(saved) if saved.askWaypointRoute == false then return "off" end end },
     -- Quests offer a route: the arrow on each quest in the game's tracker (UI/QuestArrow.lua) and "Route with Mapzeroth"
     -- in Daylight UI's quest menu (UI/DaylightPlugin.lua). Off: neither; Your Quest is still a pick.
     questTrackerRoute = { default = true, boolean = true },
@@ -119,7 +121,12 @@ end
 function Options:Get(key)
     local saved = store(false)
     local value = saved and saved[key]
-    if value == nil then return self:Default(key) end
+    if value == nil then
+        -- A setting that replaced an older one reads the old one's saved value until it is set itself.
+        local d = definition(key)
+        value = saved and d and d.legacy and d.legacy(saved)
+        if value == nil then return self:Default(key) end
+    end
     return value
 end
 

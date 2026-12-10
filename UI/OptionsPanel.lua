@@ -362,7 +362,9 @@ function OptionsPanel:Build()
         } },
         { L["OPT_SECTION_FOLLOWING"], {
             function(y)
-                widgets.askWaypoint = toggleRow(box, y, "askWaypointRoute", L["OPT_ASK_WAYPOINT"], L["OPT_ASK_WAYPOINT_DESC"])
+                widgets.waypointRoute = dropdownRow(y, "waypointRoute", L["OPT_ASK_WAYPOINT"], L["OPT_ASK_WAYPOINT_DESC"], {
+                    { id = "off", label = L["OPT_AUTO_OFF"] }, { id = "ask", label = L["OPT_AUTO_ASK"] },
+                    { id = "on", label = L["OPT_AUTO_ON"] } })
                 return TOGGLE_ROW
             end,
             function(y)
@@ -513,7 +515,7 @@ function OptionsPanel:Sync()
     widgets.hideMapButton:SetValue(Options:Get("hideMapButton"))
     widgets.dropTomTom:SetValue(Options:Get("dropRemovedTomTom"))
     widgets.showNavigator:SetValue(Options:Get("showNavigator"))
-    widgets.askWaypoint:SetValue(Options:Get("askWaypointRoute"))
+    widgets.waypointRoute:SetValue(Options:Get("waypointRoute"))
     widgets.questRoute:SetValue(Options:Get("questTrackerRoute"))
     widgets.autoQuest:SetValue(Options:Get("autoQuestRoute"))
     widgets.corpse:SetValue(Options:Get("routeToCorpse"))
