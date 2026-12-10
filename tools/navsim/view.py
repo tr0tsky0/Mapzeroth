@@ -47,9 +47,7 @@ def main(name, X, Y, R=400.0, out=None):
         img[ii[sw & main], jj[sw & main]] = (60, 110, 220)
         img[ii[~main], jj[~main]] = (130, 60, 170)
     # our blocked cells
-    import harness
-    lua = harness.new_runtime()
-    lua.execute(harness.PRELUDE)
+    lua = compare.runtime()
     blocked_at = lua.execute(compare.LUA_BLOCKED)
     step = 4
     for r in range(0, h, step):
@@ -64,7 +62,7 @@ def main(name, X, Y, R=400.0, out=None):
     def px(x, y):
         return (F.y_left - y) / nav.CS - c0, (F.x_top - x) / nav.CS - r0
 
-    path = os.path.join(compare.CACHE, name, "compare.json")
+    path = os.path.join(compare.CACHE, name, "compare%s.json" % os.environ.get("NAVSIM_TAG", ""))
     if os.path.exists(path):
         d = json.load(open(path))
         for kind, pts in d["pieces"]:

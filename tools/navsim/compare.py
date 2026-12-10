@@ -155,6 +155,18 @@ end
 LUA_BLOCKED = "return function(x, y) return addon.RoadNet:BlockedAt(0, x, y) and 1 or 0 end"
 
 
+def runtime():
+    """The addon, headless. NAVSIM_BLOCKED=<path>: a Blocked.lua to use instead of the shipped one (a trial)."""
+    import harness
+    lua = harness.new_runtime()
+    lua.execute(harness.PRELUDE)
+    alt = os.environ.get("NAVSIM_BLOCKED")
+    if alt:
+        lua.eval("function(src) local f = assert(loadstring(src)); f('Mapzeroth', addon); addon.RoadNet:Reset() end")(
+            open(alt, encoding="utf-8").read())
+    return lua
+
+
 def flat_pairs(t):
     v = list(t.values()) if t is not None else []
     return list(zip(v[0::2], v[1::2]))
@@ -300,8 +312,7 @@ def main(name, workers, npairs):
         r, c = quad(x, y)
         return 0 <= r < inzone_q.shape[0] and 0 <= c < inzone_q.shape[1] and bool(inzone_q[r, c])
 
-    lua = harness.new_runtime()
-    lua.execute(harness.PRELUDE)
+    lua = runtime()
     # place nodes as dump_geometry does: the game's own map table
     setup = dump_geometry.LUA.split("addon.World:Build()")[0]
     lua.execute(setup, lua.table_from({m: lua.table_from([lua.table_from(list(r)) for r in rows])
@@ -453,10 +464,10 @@ def main(name, workers, npairs):
         _, ends = key.split(" ", 1)
         w("%-14s %-60s ours %7s  field %7s  swum %s" % (kind, ends, "%.0f" % ours if ours > 0 else "-",
                                                         "%.0f" % fl if fl else "-", "%.0f" % swum if swum else "0"))
-    path = os.path.join(HERE, "%s_report.txt" % name)
+    path = os.path.join(HERE, "%s_report.txt" % (name + os.environ.get("NAVSIM_TAG", "")))
     open(path, "w", newline="\n", encoding="utf-8").write("\n".join(out) + "\n")
     json.dump(dict(results=results, line_bad=line_bad, pieces=pieces, nodes=[(n["id"], n["x"], n["y"]) for n in nodes]),
-              open(os.path.join(CACHE, name, "compare.json"), "w"))
+              open(os.path.join(CACHE, name, "compare%s.json" % os.environ.get("NAVSIM_TAG", "")), "w"))
     print("wrote %s (%.0fs)" % (path, time.time() - t0))
 
 

@@ -51,6 +51,15 @@ MIN_COMP = 200          # cells: trail pieces shorter than this in all go
 SHORT = 1               # cells: junction-to-junction edges this short are contracted
 DP_EPS = 1.5            # cells
 DEEP = 1.5              # yd of water over the ground: swum
+# --fine (trial, 2026-12-10): one quad per cell (~4.17 yd) instead of 2x2, the sizes below scaled to match, and
+# --out <path> to write somewhere other than the shipped file.
+FINE = "--fine" in sys.argv
+if FINE:
+    CELL = quads.SP
+    MIN_CELLS, FILL, TRAIL_SPECK = MIN_CELLS * 4, FILL * 4, TRAIL_SPECK * 4
+    MIN_SPUR, LOOP, MIN_COMP, SHORT, DP_EPS = MIN_SPUR * 2, LOOP * 2, MIN_COMP * 2, SHORT * 2, DP_EPS * 2
+if "--out" in sys.argv:
+    OUT = os.path.abspath(sys.argv[sys.argv.index("--out") + 1])
 # yd round a node where models (buildings, roosts, piers) don't block: wider than gen_parts' own 30, or a town's
 # buildings left a flight master or a dock with no walk out (Ratchet, Morgan's Vigil, Thorium Point, 2026-12-07).
 NODE_CLEAR = 60.0
@@ -75,8 +84,11 @@ def cells(instance, log):
     b &= ~(deck & ((kind & 1) != 0) & ((kind & decks.UNDERGROUND) == 0))
     H, W = b.shape
     H2, W2 = H // 2 * 2, W // 2 * 2
-    n = b[:H2, :W2].reshape(H2 // 2, 2, W2 // 2, 2).sum(axis=(1, 3))
-    blocked = n >= CELL_RULE
+    if FINE:
+        blocked = b.copy()
+    else:
+        n = b[:H2, :W2].reshape(H2 // 2, 2, W2 // 2, 2).sum(axis=(1, 3))
+        blocked = n >= CELL_RULE
     lab = gs.label(blocked)
     blocked &= np.bincount(lab.ravel())[lab] >= MIN_CELLS
     bg = gs.label(~blocked)
@@ -85,6 +97,8 @@ def cells(instance, log):
     blocked |= (bg > 0) & (sizes[bg] <= FILL) & ~np.isin(bg, edge)
     with np.errstate(invalid="ignore"):
         deep = (q["water"] - q["ground"]) > DEEP
+    if FINE:
+        return blocked, deep, q["q0r"], q["q0c"]
     deep = deep[:H2, :W2].reshape(H2 // 2, 2, W2 // 2, 2).sum(axis=(1, 3)) >= 2
     return blocked, deep, q["q0r"] // 2, q["q0c"] // 2
 
@@ -128,6 +142,8 @@ def deck_lines(instance, log):
     import decks
     q, _, _, deck = decks.load(instance, log)
     out = decks.lines(deck, q, log)
+    if FINE:                                    # decks.lines gives 2x2-quad cells
+        out = [[(2 * r, 2 * c) for r, c in p] for p in out]
     log("  decks: %d lines, %d points" % (len(out), sum(len(p) for p in out)))
     return out
 
