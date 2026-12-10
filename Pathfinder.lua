@@ -438,7 +438,16 @@ function Pathfinder:CollapseSteps(steps)
             -- A spot that isn't a node (a waypoint) has no container, but a walk only ever reaches one from a node of
             -- the container it lies in: it's in the same one.
             if nextIn == nil and lastIn ~= nil and not World:GetNode(step.to) then nextIn = lastIn end
-            joins = not World:IsMilestone(last.to) and lastIn == nextIn
+            -- A border is only a milestone where the route crosses it (on to its pair, or just over from it). A walk
+            -- that passes a border node and stays in the zone is one walk: from Rebel Camp the way south joins the
+            -- road at the Stranglethorn / Duskwood crossing, and read as "walk to the Stranglethorn Vale / Duskwood
+            -- border" (seen in game 2026-12-09).
+            local milestone = World:IsMilestone(last.to)
+            local a, b
+            if type(last.to) == "string" then a, b = last.to:match("^BORDER_(.+)_TO_(.+)$") end
+            local pair = a and "BORDER_" .. b .. "_TO_" .. a
+            if pair and step.to ~= pair and last.from ~= pair then milestone = false end
+            joins = not milestone and lastIn == nextIn
         end
         if joins then
             last.to = step.to

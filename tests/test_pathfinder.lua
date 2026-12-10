@@ -145,6 +145,14 @@ local viaBorder = addon.Pathfinder:CollapseSteps({
 check(#viaBorder == 3 and viaBorder[1].to == BORDER_OUT and viaBorder[1].cost == 60, "a walk ends at the zone border (the pass-through node before it merges)")
 check(viaBorder[3].from == BORDER_IN and viaBorder[3].to == "TAXI_8", "and the walk on from the border is its own step")
 check(addon.World:IsMilestone(BORDER_OUT) and not addon.World:IsMilestone("TAXI_8"), "a border is a milestone, a flight master is not")
+-- A walk that only passes the border node, staying in its zone, is one walk (Rebel Camp to the road south).
+local post
+addon.World:ForEachNode(function(node)
+    if node.id ~= BORDER_OUT and node.id ~= pre and addon.World:GetNodeContainer(node.id) == outContainer then post = post or node.id end
+end)
+local pastBorder = addon.Pathfinder:CollapseSteps({ walkTo("A", BORDER_OUT, 10), walkTo(BORDER_OUT, post, 40) })
+check(post and #pastBorder == 1 and pastBorder[1].to == post and pastBorder[1].cost == 50,
+    "a walk past a border node without crossing it doesn't stop there")
 local gate
 addon.World:ForEachNode(function(node) if node.kind == "entrance" then gate = gate or node end end)
 check(gate and addon.World:IsMilestone(gate.id), "a city entrance is a milestone")
