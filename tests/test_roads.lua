@@ -186,6 +186,49 @@ do
     local east = false
     for _, p in ipairs(trailPoints or {}) do if p.x == 705 and p.y == 355 then east = true end end
     check(len and len < 1000 and east, "the trail goes round it: " .. tostring(len))
+    -- ...and the drawn way is pulled tight: it cuts the trail's corners where nothing is in the way (A to the corner
+    -- at (705, -45) is clear of the box), but no straight line in it goes through the box.
+    check(#trailPoints < 4, "the trail's corners that can be cut are: " .. #trailPoints)
+    do
+        local px, py, through = 500, -100, false
+        for _, p in ipairs(trailPoints) do
+            if RoadNet:Crosses(9, px, py, p.x, p.y) then through = true end
+            px, py = p.x, p.y
+        end
+        check(not through and not RoadNet:Crosses(9, px, py, 500, 400), "the tightened way still goes round the box")
+    end
+
+    -- Tighten on its own. A staircase of 10 yd steps (a trail, scored k a yard) round the box's east side, from
+    -- below it to above it: pulled tight, it keeps only the corners the box needs, and gets shorter.
+    local stairs, weights = {}, {}
+    local x, y = 500, -100
+    local function add(nx, ny) x, y = nx, ny; stairs[#stairs + 1] = { x = x, y = y } end
+    while x < 650 do add(x + 10, y); add(x, y + 10) end      -- up and east, stepping
+    while y < 350 do add(x, y + 10) end                       -- along the box's side
+    while x > 500 do add(x - 10, y); add(x, y + 10) end       -- up and west, stepping
+    for i = 1, #stairs - 1 do weights[i] = 1.1 end
+    local function length(pts, ax, ay, bx, by)
+        local total, px2, py2 = 0, ax, ay
+        for _, p in ipairs(pts) do total = total + math.sqrt((p.x - px2) ^ 2 + (p.y - py2) ^ 2); px2, py2 = p.x, p.y end
+        return total + math.sqrt((bx - px2) ^ 2 + (by - py2) ^ 2)
+    end
+    local tight = RoadNet:Tighten(9, 1.1, 500, -100, x, y, stairs, weights)
+    check(#tight >= 1 and #tight <= 4 and length(tight, 500, -100, x, y) < length(stairs, 500, -100, x, y) - 50,
+        ("the staircase is pulled tight: %d points to %d"):format(#stairs, #tight))
+    do
+        local px, py, through = 500, -100, false
+        for _, p in ipairs(tight) do
+            if RoadNet:Crosses(9, px, py, p.x, p.y, 0, 0) then through = true end
+            px, py = p.x, p.y
+        end
+        check(not through, "and none of it goes through the box")
+    end
+    -- A road's corner: Safest (2.4) keeps it, as the search would; Fastest (1.1) cuts it.
+    local bend = { { x = 0, y = 0 }, { x = 1000, y = 0 }, { x = 1000, y = 1000 } }
+    local kept = RoadNet:Tighten(8, 2.4, 0, -10, 1010, 1000, bend, { 1, 1 })
+    check(#kept == 3, "Safest keeps to the road round its corner: " .. #kept)
+    local cut = RoadNet:Tighten(8, 1.1, 0, -10, 1010, 1000, bend, { 1, 1 })
+    check(#cut < 3, "Fastest cuts it: " .. #cut)
     addon.RoadData[9] = nil
     addon.RoadBlocked, addon.RoadTrails = shippedBlocked, shippedTrails
     RoadNet:Reset()

@@ -336,15 +336,17 @@ end
 -- ground (or an open end) on both sides of it counts: an end that stands on blocked ground (a spot on a slope, a
 -- roof, a ledge) gets off it the way the line goes. The road search asks this for a line from every road point it reaches, so it stops
 -- as soon as it is sure, keeps a sample's row while the next ones fall in it, and finds the cell in the row by halving.
+-- `slackA`, `slackB` (optional): the yards let through at each end, END_SLACK when nil (tighten passes 0 for a point
+-- on the way itself, which is open ground already).
 local STEP = 0.6
-local function crosses(s, ax, ay, bx, by)
+local function crosses(s, ax, ay, bx, by, slackA, slackB)
     if not s then return false end
     local len = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
-    local slack = RoadNet.END_SLACK
-    if len <= 2 * slack then return false end
+    slackA, slackB = slackA or RoadNet.END_SLACK, slackB or RoadNet.END_SLACK
+    if len <= slackA + slackB then return false end
     local cell, origin, decoded = s.cell, s.origin, s.decoded
-    local n = math.ceil((len - 2 * slack) / (STEP * cell))
-    local t0, dt = slack / len, (len - 2 * slack) / len / n
+    local n = math.ceil((len - slackA - slackB) / (STEP * cell))
+    local t0, dt = slackA / len, (len - slackA - slackB) / len / n
     local dx, dy = bx - ax, by - ay
     local lastR, row, runs
     -- Open ground seen yet (an end on open ground counts); blocked ground seen after it.
@@ -721,6 +723,63 @@ RoadNet.NEAR_EXTRA = 400
 RoadNet.NEAR_SNAP = 200
 RoadNet.NEAR_EXIT = 300
 
+-- Tightening the way found: a trail is a chain of 4 yd cells and steps like a staircase, and a road's bends and a hop
+-- onto it make corners a player cuts. So the points are pulled tight, string-pulled: from each point kept, the way
+-- goes straight to the farthest point ahead it can see, past the ones between, when that straight line
+--   * crosses no blocked ground (only the walk's own ends get END_SLACK: the points between are on the way already),
+--   * is dry (water is scored and timed apart, on the stretches onto and off the road only), and
+--   * scores no more than the way it cuts out, a yard of it scoring OFFROAD (k) as open ground does: so Safest
+--     still keeps to a road's bends, and Fastest cuts them where that is shorter, as the search itself would.
+-- Being shorter, the walk's length (its time) is the tightened way's, the same for drawing (MapRoute), retiming
+-- (Journey:RetimeWalks) and the shipped walk times (dump_geometry). Each point looks at most TIGHT_AHEAD points on,
+-- and the pass runs twice, so a long trail costs a few line tests a point, not one for every point after it.
+RoadNet.TIGHT_AHEAD = 40
+
+local function pullPass(blocked, water, k, P, sc, ahead)
+    local n, slack = #P, RoadNet.END_SLACK
+    local out, outSc = { P[1] }, {}
+    local i = 1
+    while i < n do
+        local best, bestSc, acc, pi = i + 1, sc[i], sc[i], P[i]
+        for j = i + 1, math.min(n - 1, i + ahead) do
+            acc = acc + sc[j]                                   -- the way's score from i to j + 1
+            local t = j + 1
+            local pt = P[t]
+            local chord = k * math.sqrt((pt.x - pi.x) ^ 2 + (pt.y - pi.y) ^ 2)
+            if chord <= acc + 1e-6 and not (water and wetYards(water, pi.x, pi.y, pt.x, pt.y) > 0) then
+                if crosses(blocked, pi.x, pi.y, pt.x, pt.y, i == 1 and slack or 0, t == n and slack or 0) then break end
+                best, bestSc = t, chord
+            end
+        end
+        out[#out + 1] = P[best]
+        outSc[#outSc + 1] = bestSc
+        i = best
+    end
+    return out, outSc
+end
+
+-- `points`, `weights` as route builds them; returns the points to draw between A and B, tightened.
+local function tighten(blocked, water, k, ax, ay, bx, by, points, weights)
+    local P, sc = { { x = ax, y = ay } }, {}
+    for _, p in ipairs(points) do P[#P + 1] = p end
+    P[#P + 1] = { x = bx, y = by }
+    for i = 1, #P - 1 do
+        local a, b = P[i], P[i + 1]
+        local w = (i == 1 or i == #P - 1) and k or weights[i - 1] or k
+        sc[i] = w * math.sqrt((b.x - a.x) ^ 2 + (b.y - a.y) ^ 2)
+    end
+    local ahead = RoadNet.TIGHT_AHEAD
+    P, sc = pullPass(blocked, water, k, P, sc, ahead)
+    P = pullPass(blocked, water, k, P, sc, ahead)
+    local out = {}
+    for i = 2, #P - 1 do out[#out + 1] = P[i] end
+    return out
+end
+-- The same on a continent's blocked ground and water, for tests: `weights` as route's (1 a yard of road, else k).
+function RoadNet:Tighten(continent, k, ax, ay, bx, by, points, weights)
+    return tighten(blockedFor(continent), waterFor(continent), k, ax, ay, bx, by, points, weights)
+end
+
 route = function(self, continent, ax, ay, bx, by, k, near)
     local straight = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
     local blocked = blockedFor(continent)
@@ -856,7 +915,12 @@ route = function(self, continent, ax, ay, bx, by, k, near)
         if swum > 0 then return straight + (self.SWIM - 1) * swum, straight, {} end
         return nil, straight
     end
-    if not bestPoints then
+    -- What each stretch between two drawn points scored a yard (weights[i]: point i to i + 1): 1 along a road, k on a
+    -- trail or a hop across open ground. tighten needs it to keep the scoring the search went by.
+    local weights
+    if bestPoints then
+        weights = { 1 }                              -- on and off one stretch of road
+    else
         local chain = {}
         local v = bestVia
         while v do
@@ -864,13 +928,30 @@ route = function(self, continent, ax, ay, bx, by, k, near)
             if entry[v] then break end
             v = prev[v]
         end
-        bestPoints = { entry[chain[1]] }
-        for _, c in ipairs(chain) do
-            local e = bestPoints[#bestPoints]
-            if not (e.x == vx[c] and e.y == vy[c]) then bestPoints[#bestPoints + 1] = { x = vx[c], y = vy[c] } end
+        local function roadBetween(u, w)
+            if trail[u] and trail[w] then return false end
+            local list = adj[u]
+            for n = 1, #list, 2 do
+                if list[n] == w then return true end
+            end
+            return false                             -- a hop
         end
-        if bestExit then bestPoints[#bestPoints + 1] = bestExit end
+        bestPoints, weights = { entry[chain[1]] }, {}
+        for i, c in ipairs(chain) do
+            local e = bestPoints[#bestPoints]
+            if not (e.x == vx[c] and e.y == vy[c]) then
+                -- Into the chain's first vertex from where the road was joined: along that road (or trail).
+                local w = (i == 1) and (trail[c] and k or 1) or (roadBetween(chain[i - 1], c) and 1 or k)
+                weights[#bestPoints] = w
+                bestPoints[#bestPoints + 1] = { x = vx[c], y = vy[c] }
+            end
+        end
+        if bestExit then
+            weights[#bestPoints] = 1                 -- left part way along a road
+            bestPoints[#bestPoints + 1] = bestExit
+        end
     end
+    bestPoints = tighten(blocked, water, k, ax, ay, bx, by, bestPoints, weights)
     local length, px, py = 0, ax, ay
     for _, p in ipairs(bestPoints) do
         length = length + math.sqrt((p.x - px) ^ 2 + (p.y - py) ^ 2)
@@ -893,6 +974,7 @@ end
 -- otherwise they keep the measured city factors (PathFactors.lua).
 local function containerOf(place)
     local World = addon.World
+    if place.floorContainer then return place.floorContainer end          -- the player, on a level (Floor.lua)
     return place.id and World and World.GetNodeContainer and World:GetNodeContainer(place.id) or nil
 end
 
