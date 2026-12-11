@@ -188,6 +188,16 @@ function QuestArrow.HookTracker()
     end
 end
 
+-- The highest arrow on screen, for the guided tour to point at (UI/GuideStops.lua); nil when none shows.
+function QuestArrow.First()
+    local best, bestTop
+    for _, b in pairs(blockArrows) do
+        local top = b:IsVisible() and b:GetTop()
+        if top and (not bestTop or top > bestTop) then best, bestTop = b, top end
+    end
+    return best
+end
+
 -- Every arrow placed again, outside a layout of the tracker.
 function QuestArrow.Refresh()
     for module in pairs(hooked) do onLayout(module) end

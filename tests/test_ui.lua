@@ -2498,3 +2498,121 @@ do
     C_Map.GetBestMapForUnit = function() return 1453 end
     addon.GetPlayerStart = realStart
 end
+
+-- The guided tour (UI/Guide.lua, UI/GuideStops.lua) over the panel's stand-ins. Their frames have no place on screen,
+-- so nothing is lit and the card sits in the middle: this runs every stop's own code and checks the tour puts the
+-- panel back as it found it.
+do
+    local Guide, Panel, Navigator = addon.Guide, addon.Panel, addon.Navigator
+    UIParent.GetWidth = function() return 1920 end
+    UIParent.GetHeight = function() return 1080 end
+    if addon.Navigation:IsActive() then Navigator:Stop() end
+    WorldMapFrame._shown = false
+    local frame = Panel:GetFrame()
+    if frame:IsVisible() then Panel:Toggle() end
+    check(not frame:IsVisible(), "the panel starts away")
+
+    local list, finished, seen = Guide:List(), nil, {}
+    check(Guide:Run(list, { finished = function(how) finished = how end }), "the tour starts")
+    check(Guide.widgets.layer:IsShown(), "and covers the screen")
+    while Guide:Running() and #seen <= #list do
+        local id = Guide:StepID()
+        seen[#seen + 1] = id
+        local state = Panel:GetState()
+        if id == "search" or id == "picks" or id == "stops" then
+            check(frame:IsVisible() and state.view == "list", id .. ": the panel is open on its list")
+        elseif id == "route" then
+            check(state.view == "route" and state.plan and state.entry.key == "inn", "route: the nearest innkeeper's route")
+            check(not addon.Navigation:IsActive(), "planned, not started")
+        elseif id == "trip" then
+            check(Navigator:InPreview() and Navigator.widgets.frame:IsShown(), "trip: the trip window's preview")
+            check(Navigator.widgets.step:GetText() == state.plan.steps[1].text, "showing the route's first step")
+            check(not addon.Navigation:IsActive(), "and no trip runs")
+        elseif id == "map" then
+            check(Guide.widgets.text:GetText():find(addon.L["GUIDE_MAP_WAIT"], 1, true), "map: with the map shut, it says to open it")
+        end
+        check(Guide.widgets.title:GetText() ~= "", id .. " has its title on the card")
+        Guide:Next()
+    end
+    check(finished == "done" and #seen == #list, "Next through every stop finishes it: " .. table.concat(seen, ","))
+    check(not Guide.widgets.layer:IsShown(), "the screen is clear again")
+    check(not Navigator:InPreview() and not Navigator.widgets.frame:IsShown(), "the preview is gone")
+    check(Panel:GetState().view == "list", "the panel is back on its list")
+    check(not frame:IsVisible(), "and away again, as it was")
+
+    -- Back, and Escape skips.
+    Guide:Run(Guide:List())
+    Guide:Next()
+    Guide:Back()
+    check(Guide:StepID() == "welcome", "Back goes back")
+    Guide.widgets.back._scripts.OnClick()
+    check(Guide:StepID() == "welcome", "and goes nowhere from the first")
+    Guide:Next(); Guide:Next(); Guide:Next(); Guide:Next()
+    check(Guide:StepID() == "route" and Panel:GetState().view == "route", "on the route stop")
+    Guide.widgets.layer:Hide()
+    Guide.widgets.layer._scripts.OnHide()             -- Escape closes the game's special frames, ours too
+    check(not Guide:Running(), "Escape ends it")
+    check(Panel:GetState().view == "list" and not frame:IsVisible(), "and puts the panel back too")
+
+    -- A fight pauses it where it was, and /mz tour carries on from there.
+    MapzerothRebuildDB.guide = nil
+    Guide:StartTour(true)
+    Guide:Next(); Guide:Next()
+    Guide:Stop("combat")
+    local g = Guide.DB()
+    check(g.resume == "search" and g.done, "a fight remembers the stop: " .. tostring(g.resume))
+    check(Guide.widgets.toast:IsShown() and Guide.widgets.toast.text:GetText() == addon.L["GUIDE_PAUSED"], "and says so")
+    SlashCmdList["MAPZEROTH"]("tour")
+    check(Guide:StepID() == "search" and g.resume == nil, "/mz tour carries on from it")
+    Guide:Stop("skip")
+    check(Guide.widgets.toast.text:GetText() == addon.L["GUIDE_SKIPPED"], "a skip says how to see it again")
+    check(not frame:IsVisible(), "the panel is put away again")
+
+    -- With a trip on, the trip stop shows the real window: no preview.
+    Panel:Toggle()
+    Panel:Query("ironforge flight")
+    for i, r in ipairs(Panel:GetState().results) do
+        if r.group == "flight" then Panel:Choose(i) break end
+    end
+    Panel:StartRoute()
+    check(addon.Navigation:IsActive(), "a trip is on")
+    Guide:Run(Guide:List({ "trip" }))
+    check(not Navigator:InPreview(), "the trip stop leaves a real trip's window alone")
+    Guide:Stop("done")
+    check(addon.Navigation:IsActive() and Navigator.widgets.frame:IsShown(), "and the trip goes on")
+    Navigator:Stop()
+
+    -- At login: a new install is asked, up to three times; an old one gets what's new, once.
+    MapzerothRebuildDB.guide = nil
+    Guide:SetFresh(true)
+    Guide:Greet()
+    g = Guide.DB()
+    check(g.newPlayer and g.notesSeen == Guide.LatestNews(), "a new install is a new player, caught up on what's new")
+    local notice = Guide.widgets.notice
+    check(Guide:NoticeShown() and notice.title:GetText() == addon.L["GUIDE_ASK_TITLE"], "asked whether to take the tour")
+    check(notice.buttons[1].label:GetText() == addon.L["GUIDE_ASK_YES"] and notice.buttons[3]:IsShown(), "three answers")
+    notice.buttons[2]._scripts.OnClick(notice.buttons[2])
+    check(not Guide:NoticeShown() and not Guide:Running() and g.asked == 1, "Not now: closed, asked once")
+    Guide:Greet(); notice.buttons[2]._scripts.OnClick(notice.buttons[2])
+    Guide:Greet(); notice.buttons[1]._scripts.OnClick(notice.buttons[1])
+    check(Guide:Running() and Guide:StepID() == "welcome", "Take the tour starts it")
+    Guide:Stop("done")
+    Guide:Greet()
+    check(not Guide:NoticeShown(), "once taken, not asked again (and nothing new)")
+
+    MapzerothRebuildDB.guide = nil
+    Guide:SetFresh(false)
+    Guide:Greet()
+    g = Guide.DB()
+    local version = addon.WHATS_NEW[1].forever
+    check(not g.newPlayer and g.notesSeen == version, "a player from before sees what's new: " .. tostring(g.notesSeen))
+    check(notice.title:GetText() == addon.L["NEWS_TITLE"]:format(version), "titled with the version")
+    check(notice.buttons[1].label:GetText() == addon.L["NEWS_SHOW"] and notice.buttons[2]:IsShown()
+          and not notice.buttons[3]:IsShown(), "Show me and Got it")
+    notice.buttons[1]._scripts.OnClick(notice.buttons[1])
+    check(Guide:Running() and #Guide:List() == 11 and Guide:StepID() == "welcome", "Show me runs the whole tour")
+    Guide:Stop("skip")
+    Guide:Greet()
+    check(not Guide:NoticeShown(), "and it shows once")
+    Guide:SetFresh(nil)
+end

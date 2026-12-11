@@ -486,6 +486,7 @@ end
 -- Begin showing the trip that Navigation has been started on.
 function Navigator:Show()
     if not ui then build() end
+    ui.preview = nil                    -- a trip started from the tour's preview: it's the real thing now
     ui.useStep = nil
     ui.arrivedAt = nil
     ui.moment = nil
@@ -529,4 +530,48 @@ function Navigator:Stop()
     if addon.MinimapLines then addon.MinimapLines:Follow(nil) end
     self:Hide()
     tripUpdate(nil)
+end
+
+-- The guided tour's look at the window with no trip on (UI/GuideStops.lua): the first step of `plan` (the route on
+-- the panel) as it would show on foot, written straight into the window. Nothing is followed, drawn on the map or
+-- told to anyone, and the clock doesn't run. False when it can't: in combat, or with a trip on (the tour shows that).
+Navigator.PREVIEW_HEADING = 0.6         -- the arrow, turned a little to the left
+Navigator.PREVIEW_YARDS = 120
+function Navigator:Preview(plan, destination)
+    local step = plan and plan.steps and plan.steps[1]
+    if not step or InCombatLockdown() or Navigation:IsActive() then return false end
+    if not ui then build() end
+    ui.preview = true
+    self:Place()
+    ui.title:SetText(destination or "")
+    ui.count:SetText(L["NAV_STEP_OF"]:format(1, #plan.steps))
+    ui.step:SetText(step.text or "")
+    ui.stop.label:SetText(L["NAV_STOP"])
+    ui.recalc:Show()
+    ui.skip:Show()
+    ui.bar:Hide()
+    ui.use:Hide()
+    ui.arrow:Show()
+    ui.arrow:SetRotation(Navigator.PREVIEW_HEADING)
+    ui.status:ClearAllPoints()
+    ui.status:SetPoint("TOPLEFT", PAD + ARROW + 8, -88)
+    ui.status:SetWidth(INNER - 90 - ARROW - 8)
+    ui.status:SetText(distanceText(Navigator.PREVIEW_YARDS))
+    ui.left:ClearAllPoints()
+    ui.left:SetPoint("TOPRIGHT", -PAD, -88)
+    ui.left:SetText(L["NAV_LEFT"]:format(Journey:FormatTime(plan.cost or 0)))
+    ui.frame:Show()
+    return true
+end
+
+-- The preview over: the window goes, unless a trip has started meanwhile (its next update redraws it).
+function Navigator:EndPreview()
+    if not (ui and ui.preview) then return end
+    ui.preview = nil
+    ui.moment = nil
+    if not Navigation:IsActive() then setShown(false) end
+end
+
+function Navigator:InPreview()
+    return ui ~= nil and ui.preview == true
 end
