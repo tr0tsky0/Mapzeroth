@@ -75,6 +75,7 @@ Pathfinder.lua
 Search.lua
 Destinations.lua
 Sections.lua
+Floor.lua
 Location.lua
 Journey.lua
 MultiRoute.lua

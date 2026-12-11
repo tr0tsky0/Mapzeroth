@@ -102,6 +102,10 @@ function addon:GetPlayerStart()
     if not knownID then return nil, "unknown map" end
     -- The id names the spot (distances are cached by id), rounded so standing still reuses it.
     local id = ("YOU_%d_%d_%d"):format(knownID, math.floor(kx * 2000 + 0.5), math.floor(ky * 2000 + 0.5))
+    -- On a map with two levels (Undercity's ruins over its city), the level the player is on when it isn't the map's
+    -- own container (Floor.lua, which may be absent): the start walks among that level's nodes.
+    local floor = addon.Floor and addon.Floor:Container(knownID)
+    if floor then return { id = id .. "_up", mapID = knownID, x = kx, y = ky, floorContainer = floor } end
     return { id = id, mapID = knownID, x = kx, y = ky }
 end
 

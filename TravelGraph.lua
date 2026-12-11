@@ -802,7 +802,8 @@ end
 -- live phases Journey:Build set), or for a place pinned to a side (AddDestination) among that side's.
 function TravelGraph:AddStart(graph, ctx, start)
     local pin = graph.pinned and graph.pinned[start.id]
-    local container = pin and pin.container or addon.World:GetContainerForMap(start.mapID, graph.phase, start.x, start.y)
+    local container = pin and pin.container or start.floorContainer      -- the level the player is on (Floor.lua)
+        or addon.World:GetContainerForMap(start.mapID, graph.phase, start.x, start.y)
     if not container then return false end
     return departure(graph.adjacency, ctx, start, container)
 end
