@@ -36,7 +36,7 @@ RouteLines.LOOK = LOOK              -- for tests
 -- where it leaves (portOut) and one with an arrow into it where it lands (portIn), in the teleport colour, never a
 -- line. Each is a white picture (Media/, from tools/gen_media.py, drawn for these sizes) tinted, over its own dark
 -- edge picture tinted with the casing colour.
-local MARKER = { step = 7, edge = 14, portOut = 20, portIn = 20, stop = 11, dest = 15, bucket = 18 }
+local MARKER = { step = 7, edge = 14, portOut = 20, portIn = 20, stop = 11, dest = 15, bucket = 18, drop = 13 }
 local PICTURE = {
     step = { MEDIA .. "Step", MEDIA .. "StepEdge" },
     stop = { MEDIA .. "Stop", MEDIA .. "StopEdge" },
@@ -45,6 +45,7 @@ local PICTURE = {
     portOut = { MEDIA .. "PortOut", MEDIA .. "PortOutEdge" },
     portIn = { MEDIA .. "PortIn", MEDIA .. "PortInEdge" },
     bucket = { MEDIA .. "Bucket", MEDIA .. "BucketEdge" },
+    drop = { MEDIA .. "Drop", MEDIA .. "DropEdge" },
 }
 RouteLines.PICTURE = PICTURE       -- for tests
 -- A holiday route's stops (and its last one) drawn as that holiday's picture instead (plan.holiday, an addon.HOLIDAYS key).
@@ -271,6 +272,9 @@ function RouteLines.StyleBadge(badge, marker, current, holiday)
         done = current and marker.step < current
     elseif marker.kind == "stop" then
         r, g, b = Theme:MapColor("stop", holiday)
+        done = current and marker.step < current
+    elseif marker.kind == "drop" then
+        r, g, b = Theme:MapColor("foot", holiday)
         done = current and marker.step < current
     else
         r, g, b = Theme:MapColor(LOOK[marker.style] and marker.style or "foot", holiday)

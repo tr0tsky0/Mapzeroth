@@ -46,6 +46,7 @@ Data\Forever\Game.lua
 Data\Forever\PathFactors.lua
 Data\Forever\Roads.lua
 Data\Forever\Blocked.lua
+Data\Forever\Drops.lua
 Data\Forever\CityPaths.lua
 Data\Forever\NodeNames_enUS.lua
 Data\Forever\TownNames_enUS.lua

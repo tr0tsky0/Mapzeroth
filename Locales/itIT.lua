@@ -164,6 +164,7 @@ addon:RegisterLocale("itIT", {
     NAV_WAIT_FLIGHT   = "Parla con il maestro di volo",
     NAV_FLYING        = "In volo",
     NAV_LONGER        = "Più lungo del previsto",
+    NAV_DROP_DOWN     = "Salta giù qui",
     NAV_WAIT_BOARD    = "Sali a bordo e attendi la partenza",
     NAV_UNDERWAY      = "In viaggio",
     NAV_PORTAL        = "Entra nel portale",

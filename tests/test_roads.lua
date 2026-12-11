@@ -229,6 +229,37 @@ do
     check(#kept == 3, "Safest keeps to the road round its corner: " .. #kept)
     local cut = RoadNet:Tighten(8, 1.1, 0, -10, 1010, 1000, bend, { 1, 1 })
     check(#cut < 3, "Fastest cuts it: " .. #cut)
+
+    -- Drops (RoadDrops): a cliff, two cells of blocked ground from x 400 to 420 right across continent 9, a trail along
+    -- its top (x 505) and one along its foot (x 305), each with a point at y -5, and one drop from the top's edge
+    -- (row 957, column 1000: x 425, y -5) three rows down to its foot (x 395), a fall of 8 yd. Down is the drop; up
+    -- has no way.
+    addon.RoadBlocked = grid({ { 400, 420, -3000, 3000 } }, { 9 })
+    addon.RoadTrails = { [9] = {
+        num(949) .. num(1030) .. num(0) .. num(59) .. num(0) .. num(59),
+        num(969) .. num(1030) .. num(0) .. num(59) .. num(0) .. num(59),
+    } }
+    addon.RoadDrops = nil
+    RoadNet:Reset()
+    check(select(4, RoadNet:Route(9, 600, -5, 200, -5)) == true, "no drop: no way down the cliff")
+    -- The drop's string: its fall, 2 cells up to its top, then the cells: the top trail's point (949, 1000), the top,
+    -- the foot, the foot trail's point (969, 1000).
+    addon.RoadDrops = { [9] = { num(8) .. num(2) .. num(949) .. num(1000) .. num(16) .. num(0) .. num(6) .. num(0)
+        .. num(18) .. num(0) } }
+    RoadNet:Reset()
+    local downLen, _, downPoints, downNoWay = RoadNet:Route(9, 600, -5, 200, -5)
+    local dropAt
+    for _, p in ipairs(downPoints or {}) do if p.drop then dropAt = p end end
+    check(downLen and not downNoWay and downLen < 450, "with it, down the cliff by the drop: " .. tostring(downLen))
+    check(dropAt and dropAt.drop == 8 and dropAt.x == 425 and dropAt.y == -5,
+        "and the drop's top is marked, with its fall: " .. tostring(dropAt and dropAt.drop))
+    check(select(4, RoadNet:Route(9, 200, -5, 600, -5)) == true, "but up it there is still no way")
+    check(select(4, RoadNet:Route(9, 390, -5, 600, -5)) == true, "not even from right under the drop's foot")
+    RoadNet.noDrops = true                                   -- as dump_geometry prices a walk without them
+    check(select(4, RoadNet:Route(9, 600, -5, 200, -5)) == true, "noDrops: the way down as if there were none")
+    RoadNet.noDrops = nil
+    check(RoadNet:Route(9, 600, -5, 200, -5) == downLen, "and with drops again, the drop")
+    addon.RoadDrops = nil
     addon.RoadData[9] = nil
     addon.RoadBlocked, addon.RoadTrails = shippedBlocked, shippedTrails
     RoadNet:Reset()

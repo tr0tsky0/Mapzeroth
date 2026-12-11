@@ -164,6 +164,7 @@ local strings = {
     NAV_WAIT_FLIGHT   = "Habla con el maestro de vuelo",
     NAV_FLYING        = "En vuelo",
     NAV_LONGER        = "Tarda más de lo previsto",
+    NAV_DROP_DOWN     = "Salta hacia abajo aquí",
     NAV_WAIT_BOARD    = "Sube a bordo y espera la salida",
     NAV_UNDERWAY      = "En camino",
     NAV_PORTAL        = "Entra en el portal",

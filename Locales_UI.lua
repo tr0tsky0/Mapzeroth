@@ -172,6 +172,7 @@ addon:RegisterLocale("enUS", {
     NAV_WAIT_FLIGHT   = "Speak to the flight master",
     NAV_FLYING        = "In flight",
     NAV_LONGER        = "Taking longer than planned",
+    NAV_DROP_DOWN     = "Drop down here",
     NAV_WAIT_BOARD    = "Board and wait to depart",
     NAV_UNDERWAY      = "Underway",
     NAV_PORTAL        = "Walk into the portal",

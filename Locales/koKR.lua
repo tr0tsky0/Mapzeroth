@@ -164,6 +164,7 @@ addon:RegisterLocale("koKR", {
     NAV_WAIT_FLIGHT   = "비행 조련사에게 말을 거세요",
     NAV_FLYING        = "비행 중",
     NAV_LONGER        = "예상보다 오래 걸립니다",
+    NAV_DROP_DOWN     = "여기서 뛰어내리세요",
     NAV_WAIT_BOARD    = "탑승 후 출발을 기다리세요",
     NAV_UNDERWAY      = "이동 중",
     NAV_PORTAL        = "차원문으로 들어가세요",

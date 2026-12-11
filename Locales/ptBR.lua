@@ -163,6 +163,7 @@ addon:RegisterLocale("ptBR", {
     NAV_WAIT_FLIGHT   = "Fale com o mestre de voo",
     NAV_FLYING        = "Em voo",
     NAV_LONGER        = "Demorando mais que o previsto",
+    NAV_DROP_DOWN     = "Pule para baixo aqui",
     NAV_WAIT_BOARD    = "Embarque e aguarde a partida",
     NAV_UNDERWAY      = "A caminho",
     NAV_PORTAL        = "Entre no portal",

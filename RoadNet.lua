@@ -21,6 +21,10 @@ local addonName, addon = ...
 -- steep to climb, walls, buildings, big rocks) is a wall: no stretch across open ground goes through it. Where no road
 -- goes round, trails do (addon.RoadTrails, the middle lines of the open ground): they join the road graph, and a yard
 -- of trail scores as a yard of open ground. When nothing gets round, the walk has no way (Route's fourth answer).
+-- Drops (addon.RoadDrops, Data/Forever/Drops.lua, tools/roads/gen_drops.py) are the one way down a wall: a short fall
+-- off a ledge, walked from its top to its foot and never back, so a walk's way and length can differ by direction.
+-- The top of a drop taken carries `drop` (the fall in yards) among the points to draw. RoadNet.noDrops (set by
+-- dump_geometry's pricing, TravelGraph) finds the way as if there were none.
 --
 -- The player picks OFFROAD in the route picker ("routeMode", MODES below): Safest keeps to roads, Fastest goes as
 -- straight as the walls allow. Walk times shipped in Geometry.lua are worked out for both (dump_geometry).
@@ -151,6 +155,60 @@ local function build(key)
             lines[#lines + 1] = line
         end
     end
+    -- Drops (addon.RoadDrops, Drops.lua): a short fall off a ledge, top to foot, walked down only, with the ways over
+    -- open ground from a trail point to its top and from its foot to a trail point (worked out by gen_drops.py, so
+    -- joining them takes no line tests here). Their points are trail vertices ("t" ids: the first and last are the
+    -- trails' own points, so they join), bar the top and foot ("d" ids, shared by drops that start or land in one
+    -- cell). The fall is an edge from the top to the foot alone. None of it is in the grid of segments, so a walk's
+    -- ends never join it directly (a join is a line test with END_SLACK, which could reach a foot from the top of a
+    -- thin cliff, or a top from its foot), and its top and foot get no hops (hopsFor).
+    local drop, fall, extra = {}, {}, {}
+    local drops = not mapID and addon.RoadDrops and addon.RoadDrops[key]
+    if drops and blocked then
+        local cell, origin = blocked.cell, blocked.origin
+        local function link(a, b)
+            if a == b then return end
+            local d = math.sqrt((vx[a] - vx[b]) ^ 2 + (vy[a] - vy[b]) ^ 2)
+            local la, lb = adj[a], adj[b]
+            la[#la + 1] = b; la[#la + 1] = d
+            lb[#lb + 1] = a; lb[#lb + 1] = d
+            extra[a], extra[b] = (extra[a] or 0) + 2, (extra[b] or 0) + 2
+        end
+        for _, str in ipairs(drops) do
+            local nums, k = numbers(str)
+            local yards, up = nums[1], nums[2]
+            local r, c = nums[3], nums[4]
+            local count = (k - 4) / 2 + 1
+            local prev, top
+            for i = 1, count do
+                if i > 1 then
+                    local dr, dc = nums[3 + 2 * (i - 1)], nums[4 + 2 * (i - 1)]
+                    r = r + (dr % 2 == 0 and dr / 2 or -(dr + 1) / 2)
+                    c = c + (dc % 2 == 0 and dc / 2 or -(dc + 1) / 2)
+                end
+                local isEnd = i == up or i == up + 1
+                local v = vertex(origin - (r + 0.5) * cell, origin - (c + 0.5) * cell, (isEnd and "d" or "t") .. r .. ":" .. c)
+                trail[v] = true
+                if isEnd then drop[v] = true end
+                if i == up then
+                    top = v
+                    if prev then link(prev, v) end
+                elseif i == up + 1 then
+                    if top ~= v then                     -- the fall: down only
+                        local list = adj[top]
+                        list[#list + 1] = v
+                        list[#list + 1] = math.sqrt((vx[top] - vx[v]) ^ 2 + (vy[top] - vy[v]) ^ 2)
+                        extra[top] = (extra[top] or 0) + 2
+                        fall[top] = fall[top] or {}
+                        fall[top][v] = yards
+                    end
+                elseif prev then
+                    link(prev, v)
+                end
+                prev = v
+            end
+        end
+    end
     for _, line in ipairs(lines) do
         local n = line.trail and #line * 2 / 3 or #line     -- a trail's ids follow its points
         local function at(k)
@@ -183,7 +241,8 @@ local function build(key)
         end
     end
     if failed then return false end                  -- a city the client can't place (yet): no streets
-    return { vx = vx, vy = vy, adj = adj, sa = sa, sb = sb, grid = grid, trail = trail }
+    return { vx = vx, vy = vy, adj = adj, sa = sa, sb = sb, grid = grid, trail = trail, drop = drop, fall = fall,
+        extra = extra }
 end
 
 local function graphFor(key)
@@ -428,8 +487,9 @@ local function hopsFor(g, continent)
     end
     local hops = {}
     g.hops = hops
-    if count < 2 then return hops end
     local blocked, water = blockedFor(continent), waterFor(continent)
+    local drop = g.drop or EMPTY            -- a drop's top and foot: no hops (they stand a cell from their cliff)
+    local extra = g.extra or EMPTY          -- the ends drops' ways added to a vertex: not counted as a junction
     local made = {}
     local function hop(i, j, d)
         local key = math.min(i, j) * (n + 1) + math.max(i, j)
@@ -493,9 +553,11 @@ local function hopsFor(g, continent)
     end
     -- Trails to roads and roads to trails: from each junction or end of one, the nearest clear vertex of the other.
     local C = RoadNet.CONNECT
-    local byKind = { [true] = grid(C, function(i) return trail[i] end), [false] = grid(C, function(i) return not trail[i] end) }
+    local byKind = { [true] = grid(C, function(i) return trail[i] and not drop[i] end),
+                     [false] = grid(C, function(i) return not trail[i] end) }
     for i = 1, n do
-        if #adj[i] ~= 4 then
+        local own = #adj[i] - (extra[i] or 0)
+        if own > 0 and own ~= 4 and not drop[i] then
             local others = byKind[not trail[i]]
             local cx, cy = math.floor(vx[i] / C), math.floor(vy[i] / C)
             local near = {}
@@ -698,7 +760,7 @@ local route
 -- player's spot to a nearby node, TravelGraph's spotWalks: the route goes on from another node if this one is far round).
 function RoadNet:Route(continent, ax, ay, bx, by, k, near)
     k = k or self:Offroad()
-    local key = table.concat({ tostring(continent), ax, ay, bx, by, k, near and "n" or "" }, ",")
+    local key = table.concat({ tostring(continent), ax, ay, bx, by, k, near and "n" or "", self.noDrops and "x" or "" }, ",")
     local hit = routes[key]
     if hit then
         if not hit[1] then return nil, hit[2], nil, hit[4] end
@@ -792,14 +854,17 @@ route = function(self, continent, ax, ay, bx, by, k, near)
     end
     if type(continent) == "string" then return streetsOnly(g, ax, ay, bx, by, straight) end
     local vx, vy, adj, sa, sb, trail = g.vx, g.vy, g.adj, g.sa, g.sb, g.trail
+    local drop, fall = g.drop or EMPTY, g.fall or EMPTY
+    local noFalls = self.noDrops
     local hops = hopsFor(g, continent)
     -- A stretch across open ground: what it scores over its length, through water WATER times more, and never
     -- through blocked ground (math.huge).
     local water = waterFor(continent)
     local extra = k * (self.WATER - 1)
     local INF = math.huge
-    local function open(x1, y1, x2, y2)
-        if crosses(blocked, x1, y1, x2, y2) then return INF end
+    -- `strict`: no END_SLACK at the first end (from a drop's end, which stands a cell from its cliff).
+    local function open(x1, y1, x2, y2, strict)
+        if crosses(blocked, x1, y1, x2, y2, strict and 0 or nil) then return INF end
         return water and extra * wetYards(water, x1, y1, x2, y2) or 0
     end
     local direct = clear and (k * straight + (water and extra * wetYards(water, ax, ay, bx, by) or 0)) or INF
@@ -876,13 +941,15 @@ route = function(self, continent, ax, ay, bx, by, k, near)
             local du = dist[u]
             local hu = h(u)
             local off = hu <= reach and du + k * hu or INF
-            if off < best then off = off + open(vx[u], vy[u], bx, by) end
+            if off < best then off = off + open(vx[u], vy[u], bx, by, drop[u]) end
             if off < best then best, bestVia, bestExit, bestPoints = off, u, nil, nil end
             local list = adj[u]
             local onTrail = trail[u]
             for n = 1, #list, 2 do
                 local v, w = list[n], list[n + 1]
-                if onTrail and trail[v] then
+                if noFalls and fall[u] and fall[u][v] then
+                    w = INF                                  -- RoadNet.noDrops: the fall isn't taken
+                elseif onTrail and trail[v] then
                     w = k * w
                 else
                     -- Leaving part way along the road u -> v.
@@ -943,6 +1010,9 @@ route = function(self, continent, ax, ay, bx, by, k, near)
                 -- Into the chain's first vertex from where the road was joined: along that road (or trail).
                 local w = (i == 1) and (trail[c] and k or 1) or (roadBetween(chain[i - 1], c) and 1 or k)
                 weights[#bestPoints] = w
+                -- Down a drop: its top is where to step off (drop: the fall in yards), for the map and the arrow.
+                local onto = i > 1 and fall[chain[i - 1]] and fall[chain[i - 1]][c]
+                if onto then bestPoints[#bestPoints].drop = onto end
                 bestPoints[#bestPoints + 1] = { x = vx[c], y = vy[c] }
             end
         end
@@ -1077,7 +1147,7 @@ function RoadNet:Expand(path)
         local _, _, points, continent = self:Between(path[i - 1], path[i])
         if points then
             for _, p in ipairs(points) do
-                out[#out + 1] = { world = { x = p.x, y = p.y, continent = continent } }
+                out[#out + 1] = { world = { x = p.x, y = p.y, continent = continent }, drop = p.drop }
             end
         end
         out[#out + 1] = path[i]

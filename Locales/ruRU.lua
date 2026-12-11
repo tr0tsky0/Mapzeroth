@@ -165,6 +165,7 @@ addon:RegisterLocale("ruRU", {
     NAV_WAIT_FLIGHT   = "Поговорите с распорядителем полетов",
     NAV_FLYING        = "В полете",
     NAV_LONGER        = "Дольше, чем ожидалось",
+    NAV_DROP_DOWN     = "Спрыгните здесь",
     NAV_WAIT_BOARD    = "Поднимитесь на борт и ждите отправления",
     NAV_UNDERWAY      = "В пути",
     NAV_PORTAL        = "Войдите в портал",

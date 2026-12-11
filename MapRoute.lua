@@ -49,6 +49,8 @@ end
 --                                          says nothing the two ends don't, and a tour's criss-cross them
 --                                          everywhere. (A teleport cast from wherever the player stands has no
 --                                          start point, only its landing.)
+--   { kind = "drop", step, fall, x, y }    where a walk steps off a ledge to drop down (RoadNet's drops: one way,
+--                                          down only), `fall` yards
 --   { kind = "stop", leg, step, x, y }     each stop of a tour (every leg's end but the last)
 --   { kind = "dest", x, y }                where the route ends
 -- A marker only shows where its place is on this map: a route that runs off the map has no end marker where
@@ -58,7 +60,7 @@ end
 function MapRoute:Pieces(plan, mapID, project)
     local pieces, markers = {}, {}
     local steps = plan and plan.steps or {}
-    local edges, ports = {}, {}
+    local edges, ports, drops = {}, {}, {}
     local function place(point)
         if point then
             if project then return project(point) end
@@ -84,6 +86,7 @@ function MapRoute:Pieces(plan, mapID, project)
             for _, point in ipairs(self:DrawnPath(step)) do
                 local x, y = place(point)
                 if x then run[#run + 1] = { x = x, y = y } else offMap = true flush() end
+                if x and point.drop then drops[#drops + 1] = { kind = "drop", step = index, fall = point.drop, x = x, y = y } end
             end
             flush()
             if offMap then
@@ -99,6 +102,7 @@ function MapRoute:Pieces(plan, mapID, project)
         if x then markers[#markers + 1] = { kind = "step", index = index, style = self:StyleOf(steps[index].method), x = x, y = y } end
     end
     for _, edge in ipairs(edges) do markers[#markers + 1] = edge end
+    for _, drop in ipairs(drops) do markers[#markers + 1] = drop end
     for _, port in ipairs(ports) do markers[#markers + 1] = port end
     local function lastPoint(step)
         local path = step and step.path

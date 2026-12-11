@@ -436,9 +436,13 @@ end
 -- (The arrow's showing and the text beside it are laid out by Render; this only changes what it already shows.)
 function Navigator:Point()
     if not (ui and ui.pointing) then return end
-    local distance, heading = Navigation:Pointer()
+    local distance, heading, drop = Navigation:Pointer()
     if heading and ui.arrow:IsShown() then ui.arrow:SetRotation(heading) end
-    if distance then ui.status:SetText(distanceText(distance)) end
+    if drop then
+        ui.status:SetText(L["NAV_DROP_DOWN"])        -- a ledge close ahead, the way down (RoadNet's drops)
+    elseif distance then
+        ui.status:SetText(distanceText(distance))
+    end
 end
 
 -- One update: read where the player is, move the trip on, redraw.

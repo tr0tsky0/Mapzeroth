@@ -214,6 +214,7 @@ local function buildStaticGeometry(opts)
 
     -- Walking: every pair of nodes in one container (into an inn only, never out of one or between two).
     local cutOff = {}           -- pairs blocked ground leaves no way between: { a, b, straight yards, leafA, leafB }
+    local allPairs = {}         -- every pair walked between, the same way
     World:ForEachContainer(function(container)
         local list = container.nodes
         if #list < 2 then return end
@@ -223,30 +224,75 @@ local function buildStaticGeometry(opts)
                 local leafA, leafB = isLeaf(a), isLeaf(b)
                 local dist = not (leafA and leafB) and insideCity(a) == insideCity(b) and TravelGraph.DistanceProvider(a, b)
                 if dist then
-                    local dtf, fast = dist * pathFactor(a, b), nil
-                    if roads then
-                        local road, straight, _, _, drawOnly, noWay = roads:Between(a, b, roads:Offroad("safest"))
+                    -- One way's yards in both modes, and whether either way goes down a drop. Drops (RoadNet) go
+                    -- down only, so with roads the two ways are priced apart: b to a may be longer than a to b, or
+                    -- have no way at all. Where neither uses a drop, a to b's price stands for both, as before (the
+                    -- search isn't exactly symmetric: an end on blocked ground, a near-tie of two ways).
+                    local function usesDrop(points)
+                        for _, p in ipairs(points or {}) do
+                            if p.drop then return true end
+                        end
+                        return false
+                    end
+                    local function price(from, to, ratios)
+                        local dtf, fast = dist * pathFactor(a, b), nil
+                        if not roads then return dtf, fast, false end
+                        local road, straight, points, _, drawOnly, noWay = roads:Between(from, to, roads:Offroad("safest"))
                         if noWay then
                             dtf = false
                         elseif road and not drawOnly then
                             dtf = road
-                            if a.mapID == b.mapID and opts.ratios then
+                            if ratios and a.mapID == b.mapID and opts.ratios then
                                 local list = opts.ratios[a.mapID] or {}
                                 opts.ratios[a.mapID] = list
                                 list[#list + 1] = road / straight
                             end
                         end
-                        local froad, _, _, _, fdraw, fnoWay = roads:Between(a, b, roads:Offroad("fastest"))
+                        local froad, _, fpoints, _, fdraw, fnoWay = roads:Between(from, to, roads:Offroad("fastest"))
                         if fnoWay then
                             fast = false
                         else
                             fast = froad and not fdraw and froad or dist * pathFactor(a, b)
                         end
                         if fast == dtf then fast = nil end
+                        return dtf, fast, usesDrop(points) or usesDrop(fpoints)
                     end
-                    if dtf or fast then
+                    local dtf, fast, dropThere = price(a, b, true)
+                    local back, backFast = dtf, fast
+                    if roads and addon.RoadDrops then
+                        local dropBack
+                        back, backFast, dropBack = price(b, a, false)
+                        if not (dropThere or dropBack) then
+                            back, backFast = dtf, fast
+                        else
+                            -- With a drop either way, each way is the better of its own and a to b's without drops
+                            -- (what it was before drops), so no walk comes out longer than it was for them.
+                            roads.noDrops = true
+                            local plain, plainFast = price(a, b, false)
+                            roads.noDrops = nil
+                            local function better(x, y)
+                                if not x then return y end
+                                if not y then return x end
+                                return math.min(x, y)
+                            end
+                            local function inMode(d, f, mode) if mode == "fastest" and f ~= nil then return f end return d end
+                            local function both(d, f)
+                                local s = better(d, plain)
+                                local q = better(inMode(d, f, "fastest"), inMode(plain, plainFast, "fastest"))
+                                if q == s then q = nil end
+                                return s, q
+                            end
+                            dtf, fast = both(dtf, fast)
+                            back, backFast = both(back, backFast)
+                        end
+                    end
+                    local there, home = dtf or fast, back or backFast
+                    allPairs[#allPairs + 1] = { a, b, dist * pathFactor(a, b), leafA, leafB }
+                    if there or home then
+                        -- A way that has none back (or the reverse) is still linked, with no yards in either mode, so
+                        -- the shipped file can tell it from a pair priced the same both ways.
                         if not leafA then link(a.id, b.id, dtf, "walk", fast) end
-                        if not leafB then link(b.id, a.id, dtf, "walk", fast) end
+                        if not leafB then link(b.id, a.id, back, "walk", backFast) end
                     else
                         cutOff[#cutOff + 1] = { a, b, dist * pathFactor(a, b), leafA, leafB }
                     end
@@ -262,7 +308,7 @@ local function buildStaticGeometry(opts)
     local walks = {}
     for from, list in pairs(geometry) do
         for _, e in ipairs(list) do
-            if e[3] == "walk" then walks[from] = true; walks[e[1]] = true end
+            if e[3] == "walk" and (e[2] or e[4]) then walks[from] = true; walks[e[1]] = true end
         end
     end
     local nearest = {}
@@ -279,6 +325,42 @@ local function buildStaticGeometry(opts)
             local a, b, yards, leafA, leafB = pair[1], pair[2], pair[3], pair[4], pair[5]
             if not leafA then link(a.id, b.id, yards, "walk") end
             if not leafB then link(b.id, a.id, yards, "walk") end
+        end
+    end
+
+    -- Likewise a node a drop (RoadNet: down only) left with ways out but none in, or in but none out (a pocket below a
+    -- ledge, a dig site in a pit): one straight walk the missing way, from or to its nearest node. Only where drops are.
+    if roads and addon.RoadDrops then
+        local into, outOf = {}, {}
+        for from, list in pairs(geometry) do
+            for _, e in ipairs(list) do
+                if e[3] == "walk" and (e[2] or e[4]) then outOf[from] = true; into[e[1]] = true end
+            end
+        end
+        local function set(from, to, yards)
+            for _, e in ipairs(geometry[from] or {}) do
+                if e[1] == to and e[3] == "walk" then
+                    e[2], e[4] = yards, nil
+                    return
+                end
+            end
+            link(from, to, yards, "walk")
+        end
+        local near = {}
+        for _, pair in ipairs(allPairs) do
+            for side = 1, 2 do
+                local node = pair[side].id
+                if walks[node] and not (into[node] and outOf[node]) and (not near[node] or pair[3] < near[node][3]) then
+                    near[node] = pair
+                end
+            end
+        end
+        for id, pair in pairs(near) do
+            local a, b, yards, leafA, leafB = pair[1], pair[2], pair[3], pair[4], pair[5]
+            local other, otherLeaf, ownLeaf = b, leafB, leafA
+            if b.id == id then other, otherLeaf, ownLeaf = a, leafA, leafB end
+            if not into[id] and not otherLeaf then set(other.id, id, yards) end
+            if not outOf[id] and not ownLeaf then set(id, other.id, yards) end
         end
     end
 
@@ -342,9 +424,10 @@ end
 
 -- addon.GeometryPacked is the shipped file's compact form (written by tools/dump_geometry.py): `ids` lists every
 -- node that has an edge, and `walk` / `gate` / `fly` are rows { from, to, dtf, to, dtf, ... } of 1-based
--- indexes into `ids`, each pair written once (every edge has an identical reverse, so it's mirrored here).
+-- indexes into `ids`, each pair written once (an edge's reverse is the same unless walkBack says otherwise).
 -- `walkFast` (Forever) has the same rows for the walks Fastest prices differently from Safest, and a dtf of -1 in
--- either is no way in that mode. Unpacking gives the { to, dtf, kind, fast } lists above.
+-- either is no way in that mode. `walkBack` / `walkBackFast` (Forever, since drops: RoadNet) give the way from high to
+-- low where it isn't the same as low to high. Unpacking gives the { to, dtf, kind, fast } lists above.
 local PACKED_KINDS = { "walk", "gate", "fly" }
 
 local function unpackGeometry(packed)
@@ -354,12 +437,18 @@ local function unpackGeometry(packed)
         if not list then list = {}; geometry[from] = list end
         list[#list + 1] = { to, dtf, kind, fast }
     end
-    local fasts = {}
-    for _, row in ipairs(packed.walkFast or {}) do
-        for i = 2, #row, 2 do
-            fasts[row[1] .. ":" .. row[i]] = row[i + 1] >= 0 and row[i + 1] or false
+    local function pairs_(rows)
+        local out = {}
+        for _, row in ipairs(rows or {}) do
+            for i = 2, #row, 2 do
+                out[row[1] .. ":" .. row[i]] = row[i + 1] >= 0 and row[i + 1] or false
+            end
         end
+        return out
     end
+    local fasts = pairs_(packed.walkFast)
+    -- A walk priced differently the other way (a drop, down only): row { low, high, dtf, ... } gives high to low.
+    local backs, backFasts = pairs_(packed.walkBack), pairs_(packed.walkBackFast)
     -- Each pair is stored once and mirrored here, except out of an inn: the geometry only leads into one (isLeaf).
     local World = addon.World
     local leaf = {}
@@ -369,12 +458,16 @@ local function unpackGeometry(packed)
             local from = ids[row[1]]
             for i = 2, #row, 2 do
                 local to, dtf, fast = ids[row[i]], row[i + 1], nil
+                local backDtf, backFast
                 if kind == "walk" then
-                    fast = fasts[row[1] .. ":" .. row[i]]
+                    local key = row[1] .. ":" .. row[i]
+                    fast = fasts[key]
                     if dtf < 0 then dtf = false end
+                    backDtf, backFast = backs[key], backFasts[key]
                 end
+                if backDtf == nil then backDtf, backFast = dtf, fast end
                 if not leaf[from] then link(from, to, dtf, kind, fast) end
-                if not leaf[to] then link(to, from, dtf, kind, fast) end
+                if not leaf[to] then link(to, from, backDtf, kind, backFast) end
             end
         end
     end

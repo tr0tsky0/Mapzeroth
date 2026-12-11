@@ -129,6 +129,8 @@ MARKERS = {   # name: (design size, shape)
     "Step": (7, lambda x, y: math.hypot(x - 3.5, y - 3.5) - 2.3),
     "Stop": (11, rounded_square(5.5, 5.5, 4.0, 1.6)),
     "Dest": (15, union(ring(7.5, 7.5, 5.0, 1.25), lambda x, y: math.hypot(x - 7.5, y - 7.5) - 1.9)),
+    # A one-way drop off a ledge (RoadNet's drops): an arrow pointing down onto the ground it lands on.
+    "Drop": (13, union(arrow(6.5, 1.2, 6.5, 9.6, 1.0, 4.2), lambda x, y: seg_dist(x, y, 2.0, 11.6, 11.0, 11.6) - 0.9)),
 }
 HALO = ring(20, 20, 15, 2.2)       # 128 x 128 over 40 x 40 design px
 

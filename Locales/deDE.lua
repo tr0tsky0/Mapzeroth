@@ -165,6 +165,7 @@ addon:RegisterLocale("deDE", {
     NAV_WAIT_FLIGHT   = "Sprecht mit dem Flugmeister",
     NAV_FLYING        = "Im Flug",
     NAV_LONGER        = "Dauert länger als geplant",
+    NAV_DROP_DOWN     = "Hier hinunterspringen",
     NAV_WAIT_BOARD    = "Einsteigen und auf die Abfahrt warten",
     NAV_UNDERWAY      = "Unterwegs",
     NAV_PORTAL        = "Geht in das Portal",

@@ -163,6 +163,7 @@ addon:RegisterLocale("zhTW", {
     NAV_WAIT_FLIGHT   = "與飛行管理員對話",
     NAV_FLYING        = "飛行中",
     NAV_LONGER        = "比預計時間更久",
+    NAV_DROP_DOWN     = "從這裡跳下去",
     NAV_WAIT_BOARD    = "登船並等待出發",
     NAV_UNDERWAY      = "航行中",
     NAV_PORTAL        = "走進傳送門",

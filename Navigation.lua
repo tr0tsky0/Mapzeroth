@@ -172,7 +172,7 @@ local function roadLine(step, mapID)
     if RoadNet and addon.RoadData and step.path and #step.path >= 2 and xScale then
         local points = RoadNet:Expand(step.path)
         if #points > #step.path then                   -- a road went in somewhere: there is a line to follow
-            line = { x = {}, y = {}, along = {}, n = 0, at = 1 }
+            line = { x = {}, y = {}, along = {}, drop = {}, n = 0, at = 1 }
             for _, point in ipairs(points) do
                 local px, py = Navigation.MapPoint(point, mapID)
                 if not px then
@@ -181,6 +181,7 @@ local function roadLine(step, mapID)
                 end
                 local n = line.n + 1
                 line.x[n], line.y[n] = px * xScale, py * yScale
+                line.drop[n] = point.drop and true or nil
                 line.along[n] = n == 1 and 0
                     or line.along[n - 1] + math.sqrt((line.x[n] - line.x[n - 1]) ^ 2 + (line.y[n] - line.y[n - 1]) ^ 2)
                 line.n = n
@@ -219,8 +220,12 @@ local function pointAlong(line, s, from)
     return line.x[line.n], line.y[line.n]
 end
 
--- For a walk step: the yards left along its road and the turn toward a spot LOOK_AHEAD yards on (nil when it has
--- no road line here, or the player is off it).
+-- A drop (RoadNet's: a short fall off a ledge, one way) this many yards ahead along the line, or just passed: the arrow
+-- points at its edge, not past it, and the window says to drop down there.
+local DROP_NEAR, DROP_PAST = 30, 4
+
+-- For a walk step: the yards left along its road, the turn toward a spot LOOK_AHEAD yards on, and whether that spot
+-- is a drop's edge close ahead (nil when it has no road line here, or the player is off it).
 local function roadPointer(step, sample)
     if not (sample and sample.mapID and sample.x) then return nil end
     local line = roadLine(step, sample.mapID)
@@ -234,24 +239,31 @@ local function roadPointer(step, sample)
     line.at = i
     local s = line.along[i] + t * (line.along[i + 1] - line.along[i])
     local left = line.along[line.n] - s + math.sqrt(d)
+    local dropAt
+    for j = i, line.n do
+        if line.along[j] > s + DROP_NEAR then break end
+        if line.drop[j] and line.along[j] >= s - DROP_PAST then dropAt = j; break end
+    end
     local heading
     if sample.facing then
-        local tx, ty = pointAlong(line, s + LOOK_AHEAD, i)
+        local tx, ty
+        if dropAt then tx, ty = line.x[dropAt], line.y[dropAt] else tx, ty = pointAlong(line, s + LOOK_AHEAD, i) end
         heading = turnToward(tx - px, -(ty - py), sample.facing)
     end
-    return left, heading
+    return left, heading, dropAt ~= nil
 end
 
 -- A walk step's yards left and turn: along its road where there is one, else straight to its end.
 local function walkPointer(step, sample)
-    local left, heading = roadPointer(step, sample)
-    if left then return left, heading end
+    local left, heading, drop = roadPointer(step, sample)
+    if left then return left, heading, drop end
     local node = nodeOf(step.nodeID)
     return distance(sample, node), Navigation:Heading(sample, node)
 end
 
 -- Between updates, for the arrow: the yards to the current step's destination and which way to turn, read from
--- where the player is now, on a step on foot (or flying yourself); nil otherwise. Moves nothing on.
+-- where the player is now, on a step on foot (or flying yourself); nil otherwise. A third answer, true, when the
+-- way drops off a ledge close ahead (the arrow then points at its edge). Moves nothing on.
 function Navigation:Pointer()
     if not active or active.finished or active.offRoute then return nil end
     local step = active.steps[active.index]
