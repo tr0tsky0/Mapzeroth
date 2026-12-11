@@ -69,13 +69,6 @@ local definitions = {
     corpseWith = { default = "ask", choices = { ask = true, mapzeroth = true, tomtom = true, both = true } },
     stepMarkers = { default = "icon" },                                   -- a route step shows how it travels: "icon" (a picture) or "chip" (a coloured bar)
     units = { default = defaultUnits(), choices = { yards = true, metres = true } },   -- distances shown (UI/Navigator.lua)
-    -- Ley line and convergence sightings shared with Skyborne Ley Line & Convergence Marker's users (LeyShare.lua):
-    -- off until the player says yes to the question (UI/SharePrompt.lua), asked once per account.
-    shareSightings = { default = false, boolean = true },
-    shareAsked = { default = false, boolean = true },
-    -- While sharing: ley line and convergence blips on the minimap are found without hovering them and shared (LeyScan.lua).
-    -- No control since 2026-11-16: LeyScan.lua is out of the .toc (Forever's minimap tooltips are secret to addons).
-    detectMinimapNodes = { default = true, boolean = true },
 }
 
 -- "showPick_<key>": whether the picker offers that pick (a top pick or one of Nearest's) (Sections.lua names the

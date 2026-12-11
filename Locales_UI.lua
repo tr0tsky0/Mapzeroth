@@ -140,7 +140,6 @@ addon:RegisterLocale("enUS", {
     OPT_SECTION_PLANNING = "Planning routes",
     OPT_SECTION_FOLLOWING = "Following a route",
     OPT_SECTION_LOOK  = "Appearance",
-    OPT_SHARING_TITLE = "Ley line sharing",
     OPT_SHOW_NAVIGATOR ="Show the navigator when a route starts",
     OPT_SHOW_NAVIGATOR_DESC = "Opens the step-by-step window when you start a route. Off: follow the route on the map and minimap, and bring the window up from the button on the Mapzeroth window whenever you need it.",
     NAV_HIDE_WINDOW   = "Hide navigator",
@@ -280,13 +279,7 @@ addon:RegisterLocale("enUS", {
     TIP_PROF_BOOK     = "Sells the book for your next %s rank.",
     TIP_PROF_QUEST    = "Gives the quest for your next %s rank.",
     TIP_CONVERGENCE   = "A potential elemental convergence: one can appear here, but it may not be up right now.",
-    -- Sharing sightings (LeyShare.lua, UI/SharePrompt.lua). The addon's name stays in English.
     DISCORD_TITLE     = "Mapzeroth on Discord",
-    SHARE_TITLE       = "Share ley line and convergence sightings?",
-    SHARE_TEXT        = "When your Skyborne character's racial confirms a ley line or elemental convergence, Mapzeroth can send where it is to players using Skyborne Ley Line & Convergence Marker. That addon adds new locations to the world map.\n\nWith that addon installed too, Nearest Ley Line or Nearest Elemental Convergence uses its locations. That addon then does the sharing itself.",
-    SHARE_LATER       = "You can change this later in Mapzeroth's settings.",
-    SHARE_ENABLE      = "Share",
-    SHARE_DECLINE     = "Leave Off",
     -- Asked when a new waypoint is set on the map (UI/WaypointPrompt.lua). %s: the zone it is in.
     WAYPOINT_ASK_TITLE = "Route to your waypoint?",
     WAYPOINT_ASK_TEXT = "Mapzeroth can plan the quickest way to the waypoint you just set in %s and start you on it.",
@@ -299,21 +292,6 @@ addon:RegisterLocale("enUS", {
     -- Asked on releasing your spirit when TomTom is installed (corpseWith "ask"); the answer is kept.
     CORPSE_ASK_TITLE  = "Back to your corpse",
     CORPSE_ASK_TEXT   = "Which should take you back: Mapzeroth's route, TomTom's arrow, or both? You can change this later in Mapzeroth's settings.",
-    -- The "How it works" link on the prompt and the settings page, and the tooltip it shows (UI/SharePrompt.lua).
-    -- An example message sits between SHARE_HOW_SENT and SHARE_HOW_SENT_KEY; it is the wire format, not translated.
-    SHARE_HOW         = "How it works",
-    SHARE_HOW_TITLE   = "Ley line sharing: how it works",
-    SHARE_HOW_INTRO   = "On Skyborne characters, Mapzeroth can share ley line and elemental convergence sightings with other players. It uses WoW's built-in addon messaging. The addon joins a hidden Blizzard chat channel for your faction and removes it from your chat windows. Messages go only through Blizzard's own servers. There's no external server and no web traffic. Mapzeroth and Skyborne Ley Line & Convergence Marker (SLLCM) use the same channel and message format, so SLLCM users learn from your sightings too.",
-    SHARE_HOW_SENT_HEAD = "What gets sent",
-    SHARE_HOW_SENT    = "When your racial confirms a node, Mapzeroth sends one short message. For example:",
-    SHARE_HOW_SENT_KEY = "From left to right, that's the message type, protocol version, faction, a field that's always 0 (it used to be your phase), map ID (here The Barrens), x and y coordinates (45.21, 30.87) and the server time it was seen. Nothing about your character, gear or account is sent. The game attaches your character name to every chat message, but Mapzeroth doesn't store it or show it.",
-    SHARE_HOW_USE_HEAD = "What it's used for",
-    SHARE_HOW_USE     = "Players using SLLCM add new locations from your sightings to their world map. With SLLCM installed, \"Nearest Ley Line\" and \"Nearest Elemental Convergence\" use its locations.",
-    SHARE_HOW_OFF_HEAD = "Turning it off",
-    SHARE_HOW_OFF     = "You're asked once on your first Skyborne login. After that, use %s in Mapzeroth's options. Turning it off leaves the channel, so Mapzeroth stops sending. If SLLCM is installed, Mapzeroth doesn't join the channel at all. SLLCM does the sharing, and its own setting controls it.",
-    OPT_SHARE         = "Share ley line sightings",
-    OPT_SHARE_DESC    = "Skyborne only. Sends where your racial confirms ley lines and elemental convergences to players using Skyborne Ley Line & Convergence Marker, whose maps add them.",
-    OPT_SHARE_SLLCM_TITLE = "Share ley line sightings (Disabled, SLLCM installed)",
     TIP_TOUR_TOMTOM   = "Visits your TomTom waypoints in the quickest order. Untick any you want to leave out.",
     TIP_TOUR_PASTE    = "Paste /way coordinates and Mapzeroth visits them all, in the quickest order.",
     CMD_HELP          = "Mapzeroth: /mapzeroth shows or hides the window, /mapzeroth find [place] opens the quick search, /mapzeroth settings opens the settings.",

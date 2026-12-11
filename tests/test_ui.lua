@@ -1365,57 +1365,22 @@ pw.assumeFlights:Select(true)
 check(Options:Get("assumeFlightsFound") == true and pw.assumeFlights.button.label._text:find("On", 1, true), "and the dropdown turns it on")
 pw.assumeFlights:Select(false)
 
--- The main page is in sections, each row under the last; sharing has its own page.
-local sharing = subPages[addon.L["OPT_SHARING_TITLE"]]
-check(sharing and sharing.parent:GetID() == 42 and sharing.frame == addon.OptionsPanel.sharingFrame,
-      "Forever: a Ley line sharing page is registered under Mapzeroth's")
+-- The main page is in sections, each row under the last; no ley line sharing page since SLLCM 1.7.3.
+check(next(subPages) ~= nil and subPages["Ley line sharing"] == nil and addon.OptionsPanel.sharingFrame == nil,
+      "no Ley line sharing page")
 check(pw.showNavigator and pw.dropTomTom and pw.hideMinimap, "every main-page setting is built")
 -- Forever's mage teleports use up a rune: the least saving to spend one, beside the longest cooldown.
 check(pw.reagentSaving and pw.reagentSaving.value._text == "2m 00s", "Forever: the reagent saving row shows 2 minutes: "
     .. tostring(pw.reagentSaving and pw.reagentSaving.value._text))
 check(pw.reagentSaving.format(45) == "45 s" and pw.reagentSaving.format(300) == "5m 00s", "under a minute in seconds, else minutes")
 
--- Sharing ley line sightings (Forever): a normal row without SLLCM; greyed out with the reason in its title with it.
-check(pw.share and pw.share.title:GetText() == "Share ley line sightings" and not pw.share.disabled, "the sharing row is there")
-check(pw.share.button.label._text == "Off  v", "off until asked: " .. tostring(pw.share.button.label._text))
-pw.share:SetEnabled(false)
-check(pw.share.disabled and pw.share.button.label._text == "Off" and not pw.share.menu._shown, "a disabled dropdown loses its arrow and stays shut")
-pw.share:SetEnabled(true)
-check(pw.share.button.label._text == "Off  v", "and gets it back")
-local realLoaded = C_AddOns
-C_AddOns = { IsAddOnLoaded = function(name) return name == "SkyborneLeyLineConvergenceMarker" end }
-local savedShare = pw.share
-addon.OptionsPanel:BuildSharing()
-local sw = addon.OptionsPanel.widgets.share
-check(sw.title:GetText() == "Share ley line sightings (Disabled, SLLCM installed)" and sw.disabled, "with SLLCM loaded the row says why and is greyed out")
-check(sw.hint:GetText() == addon.L["OPT_SHARE_DESC"], "and still describes the setting")
--- "How it works", under the setting and on the first-run prompt: pointing at either shows the same details.
-do
-    local realTip, shown = GameTooltip, {}
-    GameTooltip = { SetOwner = function() end, AddLine = function(_, text) shown[#shown + 1] = text end,
-                    Show = function() end, Hide = function() end, IsOwned = function() return true end }
-    local how = addon.OptionsPanel.widgets.shareHow
-    check(how and how.label:GetText() == addon.L["SHARE_HOW"], "the sharing setting has a How it works link")
-    how._scripts.OnEnter()
-    check(shown[1] == addon.L["SHARE_HOW_TITLE"] and #shown == #addon.SharePrompt:HowItWorksLines(), "pointing at it shows the details")
-    local example = false
-    for _, text in ipairs(shown) do example = example or text:find("^R:1:[AH]:%d+:%d+:%d+:%d+:%d+$") ~= nil end
-    check(example, "with an example message in the wire format")
-    check(shown[#shown]:find(addon.L["OPT_SHARE"], 1, true), "and names the setting that turns it off")
-    addon.SharePrompt:Show()
-    local prompt = addon.SharePrompt.widgets
-    shown = {}
-    prompt.how._scripts.OnClick()
-    check(prompt.how.label:GetText() == addon.L["SHARE_HOW"] and shown[1] == addon.L["SHARE_HOW_TITLE"], "and so does the prompt's")
-    prompt.frame:Hide()
-    GameTooltip = realTip
-end
-Options:Set("shareSightings", true)
-addon.OptionsPanel:Sync()
-check(sw.button.label._text == "Off", "and shows Off, whatever is saved: " .. tostring(sw.button.label._text))
-Options:Set("shareSightings", false)
-C_AddOns = realLoaded
-addon.OptionsPanel.widgets.share = savedShare
+-- A disabled dropdown row loses its arrow and stays shut.
+local row = pw.assumeFlights
+check(row.button.label._text:find("  v$") ~= nil, "a dropdown row has its arrow: " .. tostring(row.button.label._text))
+row:SetEnabled(false)
+check(row.disabled and not row.button.label._text:find("  v$") and not row.menu._shown, "a disabled dropdown loses its arrow and stays shut")
+row:SetEnabled(true)
+check(row.button.label._text:find("  v$") ~= nil, "and gets it back")
 
 -- The "About" page, filed under ours: the Discord button (Discord's colours and logo in any theme) offers the invite to
 -- copy, nothing to dismiss; then the author's other addons for this client (the shared AboutPage.lua's list), each

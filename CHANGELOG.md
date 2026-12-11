@@ -15,6 +15,7 @@
 ### Changed
 - **Riding counts.** Once you've learned riding, walks you'll make on your mount read "Ride to" with a mount icon and are timed at mounted speed. Being seen on your mount is enough for Mapzeroth to know your riding rank.
 - **Forever: faster re-planning** when a quest updates, now that walks have to find their way round blocked ground.
+- **Forever: ley line sharing is gone, in step with Skyborne Leyline & Convergence Marker 1.7.3.** Mapzeroth no longer sends your sightings or joins that addon's channel, and the sharing question and settings page are removed. Nearest Ley Line and Nearest Elemental Convergence still use that addon's locations when it's installed.
 - **A walk that runs along a zone border is one walk.** From Rebel Camp the way south no longer reads as "walk to the Stranglethorn Vale / Duskwood border".
 
 ### Fixed

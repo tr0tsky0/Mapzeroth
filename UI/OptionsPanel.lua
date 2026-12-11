@@ -7,8 +7,7 @@ local addonName, addon = ...
 -- how they are kept is Options.lua's; this file only draws them.
 --
 -- The main page is in sections (planning routes, following one, the look). Pages under it: "Picker", a checkbox
--- for each pick the picker can offer above its places (Sections:PickChoices); "Ley line sharing" (Forever); and
--- "About", the version, the Discord invite and the author's other addons.
+-- for each pick the picker can offer above its places (Sections:PickChoices); and "About", the version, the Discord invite and the author's other addons.
 
 local OptionsPanel = {}
 addon.OptionsPanel = OptionsPanel
@@ -19,7 +18,6 @@ local Options = addon.Options
 
 local PAD = 20
 local START_HEIGHT = 400       -- a page's height until its rows are laid out (it scrolls when the window is shorter)
-local SHARE_ROW = 104           -- the sharing row, with its "How it works" link between its title and description
 local widgets = {}
 local menuHost                  -- where the dropdowns' lists go: outside the scrolled part, so they aren't clipped
 
@@ -455,43 +453,6 @@ function OptionsPanel:Build()
     return frame
 end
 
--- The "Ley line sharing" page (Forever, where there are ley lines): its own use, apart from planning routes. Sharing
--- sightings with Skyborne Ley Line & Convergence Marker's users, with How it works under its title, and finding nodes
--- on the minimap. With that addon loaded it does both instead (with its own settings): the rows say so, greyed out.
-function OptionsPanel:BuildSharing()
-    if not addon.LeyLineSpell then return nil end
-    local frame = CreateFrame("Frame", "MapzerothRebuildOptionsSharing", UIParent)
-    frame:Hide()                                      -- a new frame is shown, and OnShow (which fits it) only runs on a change
-    frame.name = L["OPT_SHARING_TITLE"]
-    frame.parent = L["OPT_TITLE"]                     -- older clients' options window files it under ours by this
-    self.sharingFrame = frame
-
-    local panel, box, fit, scroll = scrolledPage(frame, START_HEIGHT)
-    local mainHost = menuHost
-    menuHost = panel                                  -- this page's dropdowns open on this page
-    widgets.sharingScroll = scroll
-    pageTitle(box, L["OPT_SHARING_TITLE"])
-
-    local y = FIRST_ROW
-    widgets.share = toggleRow(box, y, "shareSightings", L["OPT_SHARE"], L["OPT_SHARE_DESC"])
-    widgets.shareHow = Theme:Link(box, L["SHARE_HOW"], function() return addon.SharePrompt:HowItWorksLines() end)
-    -- Under the sharing title, ahead of its description: it covers both rows.
-    widgets.shareHow:SetPoint("TOPLEFT", box, "TOPLEFT", PAD, -(y + 20))
-    widgets.share.hint:ClearAllPoints()
-    widgets.share.hint:SetPoint("TOPLEFT", widgets.shareHow, "BOTTOMLEFT", 0, -6)
-    y = y + SHARE_ROW
-    if addon.LeyShare:SllcmLoaded() then
-        widgets.share.title:SetText(L["OPT_SHARE_SLLCM_TITLE"])
-        Theme:SetTextStyle(widgets.share.title, "dim")
-        widgets.share:SetEnabled(false)
-    end
-    scroll.setHeight(y + PAD)
-    menuHost = mainHost
-
-    settingsHooks(frame, fit)
-    return frame
-end
-
 -- Show the current settings in the controls.
 function OptionsPanel:Sync()
     if not self.frame then return end
@@ -520,8 +481,6 @@ function OptionsPanel:Sync()
     widgets.autoQuest:SetValue(Options:Get("autoQuestRoute"))
     widgets.corpse:SetValue(Options:Get("routeToCorpse"))
     widgets.corpseWith:SetValue(Options:Get("corpseWith"))
-    -- Off while SLLCM is loaded, whatever is saved: Mapzeroth isn't sharing then.
-    if widgets.share then widgets.share:SetValue(not widgets.share.disabled and Options:Get("shareSightings")) end
     for _, check in ipairs(widgets.picks or {}) do check:SetChecked(Options:ShowsPick(check.key)) end
 end
 
@@ -530,22 +489,17 @@ function OptionsPanel:Register()
     if self.registered then return true end
     if not self.frame then self:Build() end
     if not self.picksFrame then self:BuildPicks() end
-    if not self.sharingFrame then self:BuildSharing() end
     if not self.aboutFrame then self:BuildAbout() end
     if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
         self.category = Settings.RegisterCanvasLayoutCategory(self.frame, self.frame.name)
         if Settings.RegisterCanvasLayoutSubcategory then
             self.picksCategory = Settings.RegisterCanvasLayoutSubcategory(self.category, self.picksFrame, self.picksFrame.name)
-            if self.sharingFrame then
-                self.sharingCategory = Settings.RegisterCanvasLayoutSubcategory(self.category, self.sharingFrame, self.sharingFrame.name)
-            end
             self.aboutCategory = Settings.RegisterCanvasLayoutSubcategory(self.category, self.aboutFrame, self.aboutFrame.name)
         end
         Settings.RegisterAddOnCategory(self.category)
     elseif InterfaceOptions_AddCategory then
         InterfaceOptions_AddCategory(self.frame)            -- older clients
         InterfaceOptions_AddCategory(self.picksFrame)
-        if self.sharingFrame then InterfaceOptions_AddCategory(self.sharingFrame) end
         InterfaceOptions_AddCategory(self.aboutFrame)
     else
         return false
