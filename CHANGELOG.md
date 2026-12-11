@@ -1,13 +1,28 @@
 # Changelog
 
-## Unreleased
+## 1.9.0 (Forever) and 2.6.0 (Retail)
 
 ### Added
+- **Forever: walks go round walls and mountains.** Mapzeroth now knows where the ground can't be walked, worked out from the game's own terrain and models for Eastern Kingdoms and Kalimdor, and walking routes go round cliffs, ridges, canyon edges and city walls instead of straight over them. Piers, bridges, tunnels and the rope bridges between Thousand Needles' mesas are crossed where they really are.
+- **Forever: Fastest or Safest walking.** A new pair on the route, in place of the Walking routes slider. Safest keeps to the roads; Fastest cuts across open ground where that's quicker. Your choice is kept for the next route.
+- **New map waypoints: Off, Ask or On.** The waypoint setting can now start the route straight away without asking. If you had it switched off it stays off, and if it was on it asks, as before.
 - **Routes with several stops can keep your order.** Tick In Order in the paste box, on the list of stops to pick from, or on the route itself, and the stops are visited in the order you listed them, for a trail that goes to a cave's mouth before what's inside it. Untick it for the quickest order, as before. A saved route remembers its own choice; pasted waypoints and TomTom's use the last one you made.
 - **Skip a step.** A new arrow button beside Recalculate in the trip window moves on to the next step without reaching the exact spot, for when the general area was all you needed. It's hidden in flight and at sea, where the step ends by itself.
 - **For addon authors: stops in your order.** `MapzerothAPI.RouteTo` takes `{ inOrder = true }` to visit several points in the order given instead of the quickest order. `MapzerothAPI.version` is now 3; older versions ignore the option.
+- **Forever: more banks.** Powderfuse Port's bank in Riverglades, and the trade hub banks: the Uninspected Shipment in Redridge for the Alliance, and the one west of the Crossroads for the Horde.
+- **Forever: Artisan Enchanting.** An Expert enchanter at 225 is now sent to Annora, the Master Enchanter inside Uldaman. The route ends at the dungeon's entrance, and the tooltip says she's inside.
+
+### Changed
+- **Riding counts.** Once you've learned riding, walks you'll make on your mount read "Ride to" with a mount icon and are timed at mounted speed. Being seen on your mount is enough for Mapzeroth to know your riding rank.
+- **Forever: faster re-planning** when a quest updates, now that walks have to find their way round blocked ground.
+- **A walk that runs along a zone border is one walk.** From Rebel Camp the way south no longer reads as "walk to the Stranglethorn Vale / Duskwood border".
 
 ### Fixed
+- **Forever: quests east of Splintertree Post.** An Alliance player routing to a quest in eastern Ashenvale got no route, because the only ways tried led through the Horde camp.
+- **Forever: Thousand Needles to Tanaris.** The crossing between the two zones is now where the road really crosses.
+- **Forever: Dalaran from the south.** A second Hillsbrad/Alterac crossing, below Dalaran, so a route up to the city comes in from the south.
+- **Forever: Stormwind's streets.** A walk past a place is drawn straight past it, instead of up its alley and back.
+- **Forever: Nat Pagle and Thorium Point.** Nat Pagle's islet is a swim from the Dustwallow shore or from Theramore Isle, and Thorium Point's eastern flight point has a walk down to it from the path.
 - **Forever: Riverglades' western highlands.** The road from the Redridge and Burning Steppes crossings down to the Swamp of Sorrows is walled off from the Riverglades valley by a ridge. Routes from there into the valley (to The Lost Scout, say) now go round by Twilight's Shroud instead of straight over the mountains.
 - **Forever: Redridge's east strip and Rut'theran Village.** Standing on the road down Redridge's east side, routes no longer walk straight over the mountains to Lakeshire, and from Rut'theran's shore they go up by the portal to Darnassus instead of up the tree. Redridge's skinning trainer and Rut'theran's fishing trainer are now reached the way they really are.
 - **Forever: Coldridge Valley, Dalaran and Nijel's Point.** Routes out of Coldridge Valley go through the Coldridge Pass tunnel, routes in and out of Dalaran use its south gate, and routes to Nijel's Point go up its ramp, instead of walking straight over mountains and walls.
