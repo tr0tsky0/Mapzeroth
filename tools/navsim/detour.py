@@ -1,6 +1,7 @@
 """Recast/Detour navmesh for a window or a whole continent (recast/navbridge.dll), and the queries compare.py needs.
 
     python tools/navsim/detour.py stv            # build.py's window -> cache/stv_dt/navmesh.bin
+    python tools/navsim/detour.py cover          # every continent's cover.npz again, from its built mesh
     python tools/navsim/detour.py world          # each continent -> cache/w<instance>_dt/navmesh.bin, and cover.npz
 
 Build the DLL first (VS 2022 with the C++ workload; Recast cloned to WoW Addons\\tools\\recastnavigation):
@@ -50,7 +51,8 @@ def lib():
     d.nb_build.restype = i
     d.nb_flood.argtypes = [p, f, i, f]
     d.nb_flood.restype = i
-    d.nb_cover.argtypes = [p, f, i, ctypes.c_float, ctypes.c_float, ctypes.c_float, ub]
+    d.nb_steps.argtypes = [p, i, i, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.POINTER(ctypes.c_short), ub, ub, i, ctypes.c_float]
+    d.nb_cover.argtypes = [p, f, i, ctypes.c_float, ctypes.c_float, ctypes.c_float, ub, ctypes.POINTER(ctypes.c_short)]
     d.nb_open.argtypes = [ctypes.c_char_p]
     d.nb_open.restype = p
     d.nb_close.argtypes = [p]
@@ -339,10 +341,30 @@ class DtField:
         return None if best is None else best[1:]
 
 
+STEP_RISE = 3.0        # yd: quads' ground closer in height than this isn't step-tested (nb_steps)
+
+
+def mark_steps(m, cover, hts, R0, C0, threads=20):
+    """Mark open quads a step on the mesh can't cross as 4 (blocked), in place (nb_steps); returns how many. A quad's
+    cover only says some reached ground touches it, so a cliff's top and its foot left neighbouring quads open, and
+    canyon edges came out as patches a route slipped between (Durotar, Redridge, 2026-12-11). An earlier try compared
+    the quads' heights instead and changed nothing."""
+    import quads
+    H, W = cover.shape
+    out = np.zeros((H, W), np.uint8)
+    ch = np.ascontiguousarray(hts[..., 0])
+    m.lib.nb_steps(m.h, H, W, quads.ORIGIN - (C0 + 0.5) * quads.SP, quads.ORIGIN - (R0 + 0.5) * quads.SP, quads.SP,
+                   ch.ctypes.data_as(ctypes.POINTER(ctypes.c_short)), cover.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
+                   out.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)), threads, STEP_RISE)
+    hit = out.astype(bool) & np.isin(cover, (1, 2))
+    cover[hit] = 4
+    return int(hit.sum())
+
+
 def cover(name, seeds, ext=(4.0, 30.0, 4.0)):
     """cache/<name>_dt/cover.npz: for each terrain quad (4.17 yd) of the mesh's map tiles, what the mesh has over it,
     as nb_cover gives it (0 nothing, 1 ground reached from one of `seeds` (world x, y, z), 2 swim only, 3 only pieces
-    not reached), with the quads' absolute (row, col) of [0, 0]."""
+    not reached, 4 open but a step on the mesh can't cross it: mark_steps), with the quads' absolute (row, col) of [0, 0]."""
     import quads
     m = Mesh(name)
     d = m.lib
@@ -353,6 +375,7 @@ def cover(name, seeds, ext=(4.0, 30.0, 4.0)):
     R0, C0 = ty0 * Q, tx0 * Q
     H, W = (ty1 - ty0 + 1) * Q, (tx1 - tx0 + 1) * Q
     out = np.zeros((H, W), np.uint8)
+    hts = np.empty((H, W, 4), np.int16)
     t = time.time()
     Y = quads.ORIGIN - (C0 + np.arange(W) + 0.5) * quads.SP
     for r0 in range(0, H, 512):
@@ -360,11 +383,16 @@ def cover(name, seeds, ext=(4.0, 30.0, 4.0)):
         X = quads.ORIGIN - (R0 + rr + 0.5) * quads.SP
         xz = np.ascontiguousarray(np.stack(np.broadcast_arrays(Y[None, :], X[:, None]), -1).reshape(-1, 2), np.float32)
         o = np.zeros(len(xz), np.uint8)
-        d.nb_cover(m.h, fptr(xz), len(xz), quads.SP / 2, -2000.0, 4000.0, o.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)))
+        hh = np.empty((len(xz), 4), np.int16)
+        d.nb_cover(m.h, fptr(xz), len(xz), quads.SP / 2, -2000.0, 4000.0, o.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
+                   hh.ctypes.data_as(ctypes.POINTER(ctypes.c_short)))
         out[rr] = o.reshape(len(rr), W)
+        hts[rr] = hh.reshape(len(rr), W, 4)
+    cliffs = mark_steps(m, out, hts, R0, C0)
+    del hts
     np.savez_compressed(os.path.join(CACHE, name + "_dt", "cover.npz"), cover=out, r0=R0, c0=C0)
-    print("  %d seeds, %d polygons reached; quads: %s (%.0fs)" % (
-        len(sd), n, np.bincount(out.ravel(), minlength=4).tolist(), time.time() - t), flush=True)
+    print("  %d seeds, %d polygons reached; quads: %s, %d of them blocked by step tests (%.0fs)" % (
+        len(sd), n, np.bincount(out.ravel(), minlength=5).tolist(), cliffs, time.time() - t), flush=True)
     return out, R0, C0
 
 
@@ -372,5 +400,10 @@ if __name__ == "__main__":
     a = sys.argv[1] if len(sys.argv) > 1 else "stv"
     if a == "world":
         build_world()
+    elif a == "cover":                          # the continents' cover again, from the meshes already built
+        import quads
+        for _, instance, cname in quads.CONTINENTS:
+            print(cname, flush=True)
+            cover("w%d" % instance, seeds(instance))
     else:
         build(a)

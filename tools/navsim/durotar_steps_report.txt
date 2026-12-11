@@ -1,0 +1,353 @@
+Detour navmesh, navsim durotar: slope 50 deg, climb 1.0 yd, 0.5 yd columns; Fastest routes
+8024 lines (221 stretches in the zone), 328 node pairs, 400 sampled pairs; flagged: {'ours shorter': 26, 'field: no way': 104, 'ours longer': 21, 'ours: no way': 22}
+
+== 1. Our lines over ground the field can't walk (grouped by 100 yd; steps that failed) ==
+ 10  1411 61.4,60.4 (world -320,-5209)  ['trail']  ['dz +24', 'dz +9', 'dz -16', 'dz -7']
+ 10  1411 42.1,67.8 (world -581,-4191)  ['trail']  ['dz +1', 'dz +3', 'dz +9', 'dz -1']
+  8  1411 45.9,66.1 (world -523,-4392)  ['trail']  ['dz +0', 'dz +1', 'dz +16', 'dz +2']
+  6  1411 57.7,45.2 (world 216,-5014)  ['road', 'trail']  ['dz +1', 'dz -0', 'dz -1', 'dz -2']
+  6  1411 43.7,39.4 (world 420,-4276)  ['trail']  ['dz +8', 'dz -1', 'dz -9', 'off']
+  6  1411 44.3,61.7 (world -365,-4306)  ['trail']  ['dz +10', 'dz +2', 'dz -1', 'dz -10']
+  6  1411 51.9,70.8 (world -686,-4708)  ['trail']  ['dz +12', 'dz +13', 'dz +5', 'dz -1']
+  5  1411 38.7,39.7 (world 410,-4011)  ['trail']  ['dz +0', 'dz +11', 'dz +8', 'dz -6']
+  5  1411 46.2,62.7 (world -403,-4407)  ['trail']  ['dz +1', 'dz +3', 'dz +7', 'dz -16']
+  5  1411 44.1,60.8 (world -335,-4293)  ['trail']  ['dz +12', 'dz +2', 'dz +6', 'dz +7']
+  5  1411 51.9,17.3 (world 1197,-4705)  ['trail']  ['dz +26', 'dz -1', 'dz -6', 'off']
+  4  1411 44.1,67.7 (world -577,-4293)  ['road', 'trail']  ['dz +10', 'dz +8', 'dz -1', 'dz -9']
+  4  1411 50.3,50.9 (world 15,-4620)  ['trail']  ['dz -2', 'dz -8']
+  4  1411 50.1,56.7 (world -191,-4613)  ['trail']  ['dz -4', 'off']
+  4  1411 44.3,50.7 (world 22,-4306)  ['trail']  ['dz +2', 'dz +4', 'dz -0', 'dz -16']
+  4  1411 40.6,30.8 (world 724,-4111)  ['trail']  ['dz +12', 'dz -30', 'off']
+  4  1411 50.0,77.9 (world -936,-4608)  ['trail']  ['dz +18', 'dz +40', 'dz -1', 'off']
+  4  1411 49.7,78.5 (world -960,-4588)  ['trail']  ['dz +4', 'dz +6', 'dz -11', 'off']
+  4  1411 51.9,43.6 (world 271,-4708)  ['trail']  ['dz +0', 'dz +1', 'dz -2']
+  4  1411 54.4,36.2 (world 531,-4840)  ['trail']  ['dz +9', 'dz -12', 'dz -4', 'dz -7']
+  4  1411 54.1,43.1 (world 288,-4821)  ['trail']  ['dz +0', 'dz +1', 'dz -0']
+  4  1411 49.4,68.1 (world -591,-4576)  ['trail']  ['dz +0', 'dz +1', 'dz -1', 'dz -2']
+  3  1411 49.4,32.7 (world 656,-4573)  ['road']  ['dz +1', 'dz -1', 'dz -15']
+  3  1411 51.6,51.4 (world -4,-4693)  ['trail']  ['dz +10', 'dz +5', 'dz -14']
+  3  1411 54.9,47.5 (world 133,-4863)  ['trail']  ['dz +2', 'dz +8', 'dz -13']
+  3  1411 50.2,14.0 (world 1315,-4615)  ['trail']  ['dz +2', 'dz -1']
+  3  1411 55.6,50.4 (world 33,-4902)  ['trail']  ['dz +3', 'dz -0', 'dz -1']
+  3  1411 51.6,54.5 (world -112,-4691)  ['trail']  ['dz +6', 'dz -2']
+  3  1411 46.5,31.7 (world 690,-4422)  ['trail']  ['dz +33', 'dz -0', 'dz -1']
+  3  1411 50.1,36.5 (world 521,-4612)  ['trail']  ['dz -8', 'off']
+  3  1411 55.3,53.8 (world -87,-4886)  ['trail']  ['dz +1', 'dz -1', 'dz -2']
+  3  1411 53.0,18.2 (world 1165,-4767)  ['trail']  ['dz +6', 'dz -1', 'off']
+  3  1411 42.3,70.7 (world -685,-4202)  ['trail']  ['dz +2', 'dz +5', 'dz -1']
+  3  1411 57.6,54.6 (world -115,-5009)  ['trail']  ['dz +0', 'dz -0']
+  3  1411 48.2,68.4 (world -603,-4509)  ['trail']  ['dz +1', 'dz +24', 'dz -26']
+  2  1411 38.7,38.4 (world 456,-4011)  ['trail']  ['dz +9', 'dz -12']
+  2  1411 36.4,33.2 (world 638,-3890)  ['trail']  ['dz +4', 'dz -14']
+  2  1411 47.8,16.2 (world 1238,-4490)  ['trail']  ['dz -0']
+  2  1411 46.9,45.4 (world 209,-4440)  ['trail']  ['dz +1', 'dz +2']
+  2  1411 57.1,71.3 (world -705,-4984)  ['trail']  ['dz +0', 'dz -3']
+  2  1411 45.7,48.9 (world 85,-4377)  ['trail']  ['off']
+  2  1411 51.2,32.3 (world 670,-4669)  ['trail']  ['dz +1', 'dz +22']
+  2  1411 37.0,24.9 (world 929,-3917)  ['trail']  ['dz -0', 'dz -1']
+  2  1411 45.3,50.1 (world 42,-4358)  ['trail']  ['dz +11']
+  2  1411 39.4,27.6 (world 837,-4044)  ['trail']  ['dz +16', 'dz -18']
+  2  1411 42.7,59.5 (world -289,-4220)  ['trail']  ['off']
+  2  1411 37.3,39.5 (world 417,-3935)  ['trail']  ['dz +1']
+  2  1411 57.2,23.0 (world 999,-4985)  ['trail']  ['dz +23', 'dz -9']
+  2  1411 39.8,42.3 (world 317,-4069)  ['trail']  ['dz +6', 'dz -9']
+  2  1411 42.5,62.0 (world -376,-4209)  ['trail']  ['dz -10', 'dz -6']
+  2  1411 51.4,65.8 (world -511,-4681)  ['trail']  ['dz -3', 'dz -4']
+  2  1411 62.0,56.0 (world -167,-5240)  ['trail']  ['dz +3', 'off']
+  2  1411 48.7,78.7 (world -965,-4539)  ['trail']  ['off']
+  2  1411 41.2,47.6 (world 129,-4139)  ['trail']  ['dz +9', 'dz -14']
+  2  1411 49.7,41.7 (world 338,-4591)  ['trail']  ['dz +7', 'dz -13']
+  2  1411 59.8,57.9 (world -232,-5123)  ['trail']  ['dz +0']
+  2  1411 55.3,29.7 (world 761,-4888)  ['trail']  ['off']
+  1  1411 45.0,66.6 (world -540,-4344)  ['road']  ['dz +7']
+  1  1411 48.9,33.0 (world 646,-4549)  ['road']  ['dz +6']
+  1  1411 51.3,83.5 (world -1136,-4673)  ['trail']  ['dz +7']
+  1  1411 43.7,38.4 (world 453,-4273)  ['trail']  ['dz -15']
+  1  1411 39.5,39.5 (world 416,-4050)  ['trail']  ['dz +6']
+  1  1411 50.7,49.8 (world 51,-4641)  ['trail']  ['dz -11']
+  1  1411 42.3,57.3 (world -210,-4197)  ['trail']  ['dz -10']
+  1  1411 43.3,31.8 (world 686,-4252)  ['trail']  ['dz +1']
+  1  1411 45.7,33.0 (world 646,-4379)  ['trail']  ['dz -27']
+  1  1411 51.2,33.0 (world 646,-4671)  ['trail']  ['dz +2']
+  1  1411 39.6,28.8 (world 795,-4058)  ['trail']  ['dz +34']
+  1  1411 38.9,41.8 (world 336,-4017)  ['trail']  ['dz -10']
+  1  1411 57.3,72.6 (world -751,-4991)  ['trail']  ['dz +1']
+  1  1411 43.1,18.7 (world 1148,-4241)  ['trail']  ['dz +14']
+  1  1411 43.3,18.7 (world 1150,-4253)  ['trail']  ['dz -10']
+  1  1411 47.2,65.8 (world -509,-4459)  ['trail']  ['dz -0']
+  1  1411 51.0,13.6 (world 1328,-4658)  ['trail']  ['dz -1']
+  1  1411 50.5,12.9 (world 1355,-4630)  ['trail']  ['dz +3']
+  1  1411 49.7,18.8 (world 1144,-4590)  ['trail']  ['dz -4']
+  1  1411 44.4,69.9 (world -654,-4312)  ['trail']  ['dz -14']
+  1  1411 42.4,66.8 (world -546,-4204)  ['trail']  ['dz +2']
+  1  1411 40.9,65.0 (world -485,-4125)  ['trail']  ['dz -19']
+  1  1411 48.5,78.1 (world -944,-4529)  ['trail']  ['dz +4']
+  1  1411 40.7,46.9 (world 155,-4113)  ['trail']  ['dz +16']
+  1  1411 41.5,48.1 (world 112,-4157)  ['trail']  ['dz -14']
+  1  1411 53.2,44.2 (world 250,-4775)  ['trail']  ['dz -2']
+  1  1411 54.4,35.4 (world 562,-4837)  ['trail']  ['dz +13']
+  1  1411 54.8,41.1 (world 360,-4861)  ['trail']  ['dz -1']
+
+== 2. Our walks going through something (ours shorter, or the field has no way): spots on our line ==
+ 49 walks  1411 55.4,74.2 (world -807,-4894)  ['dz +0', 'dz +1', 'dz -0']
+ 26 walks  1411 54.0,42.7 (world 305,-4816)  ['dz +0', 'dz +1', 'dz -0']
+ 21 walks  1411 51.8,43.2 (world 284,-4701)  ['dz +0', 'dz +1', 'dz +2']
+ 19 walks  1411 51.9,70.7 (world -685,-4707)  ['dz +1', 'dz +12', 'dz +13']
+ 17 walks  1411 49.2,68.1 (world -592,-4562)  ['dz +1', 'dz +3', 'dz -1']
+ 17 walks  1411 48.1,68.5 (world -605,-4505)  ['dz +1', 'dz -1', 'dz -26']
+ 17 walks  1411 42.0,68.8 (world -617,-4184)  ['dz +14', 'dz +30', 'dz +5']
+ 17 walks  1411 50.3,42.9 (world 296,-4620)  ['dz +0', 'dz +13', 'dz +4']
+ 16 walks  1411 50.6,12.9 (world 1352,-4640)  ['dz +1', 'dz -1']
+ 12 walks  1411 55.7,50.8 (world 16,-4909)  ['dz +1', 'dz +2', 'dz -0']
+ 12 walks  1411 57.7,45.2 (world 216,-5014)  ['dz +0', 'dz +1', 'dz +2']
+ 11 walks  1411 51.9,40.7 (world 372,-4709)  ['dz +0', 'dz +1', 'dz +2']
+  9 walks  1411 54.0,73.3 (world -775,-4819)  ['dz +0', 'dz +2', 'dz -0']
+  9 walks  1411 51.6,45.0 (world 223,-4689)  ['dz +1', 'dz +2', 'dz +4']
+  8 walks  1411 41.1,68.7 (world -614,-4133)  ['dz +16', 'dz +6', 'dz -16']
+  8 walks  1411 64.4,49.4 (world 66,-5365)  ['dz -1', 'off']
+  8 walks  1411 63.3,48.2 (world 109,-5307)  ['off']
+  6 walks  1411 53.6,53.2 (world -67,-4799)  ['dz +1', 'dz -1']
+  6 walks  1411 55.1,54.0 (world -96,-4878)  ['dz +1', 'dz -0', 'dz -1']
+  6 walks  1411 56.9,54.1 (world -99,-4973)  ['dz +0', 'dz -0', 'dz -1']
+  5 walks  1411 45.9,11.9 (world 1390,-4391)  ['dz +0', 'dz +4', 'dz -23']
+  4 walks  1411 45.4,68.9 (world -620,-4362)  ['dz +0', 'dz +1', 'dz -0']
+  4 walks  1411 53.8,45.7 (world 198,-4806)  ['dz +0', 'dz +1', 'dz +2']
+  4 walks  1411 49.5,41.3 (world 352,-4577)  ['dz -9']
+  3 walks  1411 54.8,41.2 (world 357,-4862)  ['dz +1']
+  3 walks  1411 55.5,36.6 (world 519,-4899)  ['dz +1', 'dz +3', 'dz -8']
+  3 walks  1411 64.6,85.1 (world -1191,-5379)  ['dz +0', 'dz +1', 'dz +2']
+  2 walks  1411 38.8,38.3 (world 458,-4013)  ['dz +9', 'dz -12']
+  2 walks  1411 48.5,78.4 (world -957,-4529)  ['off']
+  2 walks  1411 43.7,39.2 (world 427,-4275)  ['dz +1', 'dz +8', 'off']
+  2 walks  1411 43.7,38.4 (world 453,-4273)  ['dz -15']
+  2 walks  1411 54.5,36.3 (world 530,-4845)  ['dz +15', 'dz +5']
+  2 walks  1411 54.8,35.5 (world 558,-4858)  ['dz -10']
+  1 walks  1411 47.5,20.0 (world 1103,-4474)  ['dz +1']
+  1 walks  1411 48.5,15.3 (world 1270,-4528)  ['dz -1']
+  1 walks  1411 49.6,18.9 (world 1143,-4584)  ['dz +9', 'dz -4']
+  1 walks  1411 51.9,17.3 (world 1197,-4705)  ['dz +26', 'dz -1', 'dz -6']
+  1 walks  1411 53.0,18.2 (world 1165,-4767)  ['dz +6', 'dz -1', 'off']
+  1 walks  1411 53.4,20.1 (world 1101,-4786)  ['dz +1', 'dz +2', 'dz -0']
+  1 walks  1411 51.1,32.0 (world 682,-4666)  ['dz -26']
+  1 walks  1411 59.8,57.9 (world -232,-5123)  ['dz +0']
+  1 walks  1411 40.3,30.3 (world 739,-4095)  ['dz +14', 'dz -29']
+  1 walks  1411 39.9,29.4 (world 773,-4070)  ['dz +15', 'dz +2', 'dz -36']
+  1 walks  1411 39.4,27.6 (world 837,-4044)  ['dz +18', 'dz -16']
+  1 walks  1411 39.1,23.4 (world 985,-4032)  ['off']
+  1 walks  1411 39.5,39.5 (world 416,-4050)  ['dz +6']
+  1 walks  1411 39.2,39.0 (world 434,-4033)  ['dz +8', 'dz -6', 'dz -7']
+  1 walks  1411 35.6,32.3 (world 670,-3845)  ['off']
+  1 walks  1411 57.2,23.0 (world 999,-4985)  ['dz +23', 'dz -9']
+  1 walks  1411 49.0,15.5 (world 1262,-4555)  ['dz +1']
+  1 walks  1411 47.8,16.2 (world 1238,-4490)  ['dz +0']
+  1 walks  1411 60.1,88.1 (world -1299,-5143)  ['dz +0']
+  1 walks  1411 61.1,74.0 (world -802,-5196)  ['dz -0']
+  1 walks  1411 56.6,52.2 (world -33,-4957)  ['dz +0']
+  1 walks  1411 54.9,43.4 (world 278,-4864)  ['dz -1']
+  1 walks  1411 43.1,32.1 (world 677,-4242)  ['dz -0']
+
+== 3. Ways we miss (ours longer, or we have no way): blocked ground the field walks across ==
+ 14 walks  1411 52.4,37.1 (world 502,-4733)
+  7 walks  1411 52.4,27.5 (world 838,-4734)
+  7 walks  1411 53.0,27.8 (world 830,-4765)
+  6 walks  1411 52.1,34.5 (world 591,-4719)
+  6 walks  1411 51.6,32.4 (world 667,-4691)
+  6 walks  1411 50.4,29.6 (world 765,-4627)
+  6 walks  1411 27.9,13.3 (world 1340,-3438)
+  6 walks  1411 27.7,11.9 (world 1390,-3426)
+  5 walks  1411 39.2,30.7 (world 728,-4034)
+  5 walks  1411 52.0,13.3 (world 1338,-4712)
+  5 walks  1411 29.9,7.0 (world 1561,-3542)
+  4 walks  1411 49.2,84.5 (world -1169,-4565)
+  4 walks  1411 45.6,83.3 (world -1127,-4372)
+  4 walks  1411 40.6,79.5 (world -993,-4109)
+  4 walks  1411 39.8,77.5 (world -922,-4065)
+  4 walks  1411 52.6,39.8 (world 406,-4742)
+  4 walks  1411 52.9,36.5 (world 522,-4762)
+  3 walks  1411 53.2,40.2 (world 392,-4777)
+  3 walks  1411 36.9,58.0 (world -235,-3913)
+  2 walks  1411 55.2,35.7 (world 551,-4883)
+  2 walks  1411 47.2,34.7 (world 584,-4460)
+  1 walks  1411 39.8,24.9 (world 932,-4068)
+  1 walks  1411 39.4,26.3 (world 882,-4044)
+  1 walks  1411 39.6,32.6 (world 658,-4058)
+  1 walks  1411 62.3,64.9 (world -479,-5258)
+  1 walks  1411 40.0,41.7 (world 338,-4079)
+  1 walks  1411 57.6,9.1 (world 1486,-5010)
+  1 walks  1411 38.8,29.4 (world 771,-4013)
+  1 walks  1411 50.5,32.1 (world 675,-4632)
+
+== Flagged walks ==
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_SHAMAN_3173               ours    1258  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_DEMON_6027                ours    1248  field       -  swum 0
+field: no way  TRAINER_ROGUE_3170|ZEPPELIN_ORGRIMMAR_GROMGOL                ours    1238  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_BLACKSMITHING_3174        ours    1138  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_ENGINEERING_11025         ours    1142  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_WARRIOR_3169              ours    1243  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_PRIEST_3706               ours    1255  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|ENTRANCE_C1411_455_119            ours     381  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_HUNTER_3171               ours    1239  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_FIRSTAID_5943             ours    1231  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_WARLOCK_3172              ours    1229  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_MINING_3175               ours    1149  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TRAINER_PET_3620                  ours    1238  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|TOWN_RAZOR_HILL                   ours    1184  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|STABLE_9987                       ours    1179  field       -  swum 0
+field: no way  ZEPPELIN_ORGRIMMAR_GROMGOL|INN_6928                          ours    1181  field       -  swum 0
+field: no way  TRAINER_ROGUE_3170|TRAINER_ALCHEMY_3184                      ours    1100  field       -  swum 0
+field: no way  TRAINER_MAGE_5884|TRAINER_HERBALISM_3185                     ours     789  field       -  swum 0
+field: no way  TRAINER_MAGE_5884|TRAINER_ALCHEMY_3184                       ours     769  field       -  swum 0
+field: no way  TRAINER_ROGUE_3170|TRAINER_HERBALISM_3185                    ours    1135  field       -  swum 0
+field: no way  TRAINER_WARRIOR_3153|TRAINER_HERBALISM_3185                  ours     774  field       -  swum 0
+field: no way  TRAINER_WARRIOR_3153|TRAINER_ALCHEMY_3184                    ours     755  field       -  swum 0
+field: no way  TRAINER_ROGUE_3155|TRAINER_ALCHEMY_3184                      ours     884  field       -  swum 0
+field: no way  TRAINER_SHAMAN_3173|TRAINER_ALCHEMY_3184                     ours    1123  field       -  swum 0
+field: no way  TRAINER_ROGUE_3155|TRAINER_HERBALISM_3185                    ours     904  field       -  swum 0
+field: no way  TRAINER_WARLOCK_3156|TRAINER_HERBALISM_3185                  ours     952  field       -  swum 0
+field: no way  TRAINER_SHAMAN_3173|TRAINER_HERBALISM_3185                   ours    1158  field       -  swum 0
+field: no way  TRAINER_WARLOCK_3156|TRAINER_ALCHEMY_3184                    ours     932  field       -  swum 0
+field: no way  TRAINER_DEMON_6027|TRAINER_ALCHEMY_3184                      ours    1160  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_BLACKSMITHING_3174            ours    1250  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_ENGINEERING_11025             ours    1249  field       -  swum 0
+field: no way  BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_HERBALISM_3185         ours    2071  field       -  swum 0
+field: no way  TRAINER_DEMON_6027|TRAINER_HERBALISM_3185                    ours    1195  field       -  swum 0
+field: no way  BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_ALCHEMY_3184           ours    2036  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TOWN_RAZOR_HILL                       ours    1206  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|STABLE_9987                           ours    1209  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_MINING_3175                   ours    1246  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_PET_3620                      ours    1135  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_HUNTER_3171                   ours    1136  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_DEMON_12776                   ours     952  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_WARRIOR_3169                  ours    1157  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_PRIEST_3706                   ours    1147  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_FIRSTAID_5943                 ours    1174  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_WARLOCK_3172                  ours    1203  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_SHAMAN_3157                   ours     794  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_HUNTER_3154                   ours     773  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|INN_6928                              ours    1205  field       -  swum 0
+field: no way  TRAINER_HERBALISM_3185|TRAINER_PRIEST_3707                   ours     794  field       -  swum 0
+field: no way  TRAINER_BLACKSMITHING_3174|TRAINER_ALCHEMY_3184              ours    1216  field       -  swum 0
+field: no way  TRAINER_WARRIOR_3169|TRAINER_ALCHEMY_3184                    ours    1122  field       -  swum 0
+field: no way  TRAINER_SHAMAN_3157|TRAINER_ALCHEMY_3184                     ours     774  field       -  swum 0
+field: no way  TRAINER_PRIEST_3706|TRAINER_ALCHEMY_3184                     ours    1112  field       -  swum 0
+field: no way  TRAINER_ALCHEMY_3184|TRAINER_MINING_3175                     ours    1211  field       -  swum 0
+field: no way  TRAINER_DEMON_12776|TRAINER_ALCHEMY_3184                     ours     932  field       -  swum 0
+field: no way  TOWN_RAZOR_HILL|TRAINER_ALCHEMY_3184                         ours    1172  field       -  swum 0
+field: no way  TRAINER_FIRSTAID_5943|TRAINER_ALCHEMY_3184                   ours    1139  field       -  swum 0
+field: no way  TRAINER_ENGINEERING_11025|TRAINER_ALCHEMY_3184               ours    1214  field       -  swum 0
+field: no way  TRAINER_ALCHEMY_3184|TRAINER_PET_3620                        ours    1100  field       -  swum 0
+field: no way  TRAINER_ALCHEMY_3184|INN_6928                                ours    1170  field       -  swum 0
+field: no way  -62,-4966|284,-4390                                          ours     678  field       -  swum 0
+field: no way  TRAINER_ALCHEMY_3184|TRAINER_PRIEST_3707                     ours     774  field       -  swum 0
+field: no way  TRAINER_HUNTER_3154|TRAINER_ALCHEMY_3184                     ours     754  field       -  swum 0
+field: no way  56,-5380|852,-4627                                           ours    1463  field       -  swum 0
+field: no way  1059,-4537|1682,-3927                                        ours    1236  field       -  swum 0
+field: no way  -62,-4966|470,-3992                                          ours    1119  field       -  swum 0
+field: no way  -921,-4509|297,-4616                                         ours    1702  field       -  swum 0
+field: no way  56,-5380|502,-4952                                           ours    1024  field       -  swum 0
+field: no way  1240,-4558|1682,-3927                                        ours    1043  field       -  swum 0
+field: no way  -96,-5116|297,-4616                                          ours     653  field       -  swum 0
+field: no way  TRAINER_HUNTER_3171|TRAINER_ALCHEMY_3184                     ours    1102  field       -  swum 0
+field: no way  -62,-4966|956,-4807                                          ours    2158  field       -  swum 0
+field: no way  56,-5380|140,-5006                                           ours     545  field       -  swum 0
+field: no way  297,-4616|1059,-4537                                         ours     864  field       -  swum 0
+field: no way  STABLE_9987|TRAINER_ALCHEMY_3184                             ours    1175  field       -  swum 0
+field: no way  297,-4616|643,-4787                                          ours     603  field       -  swum 0
+field: no way  -749,-4626|56,-5380                                          ours    1610  field       -  swum 0
+field: no way  -942,-4784|56,-5380                                          ours    1765  field       -  swum 0
+field: no way  297,-4616|548,-4231                                          ours     504  field       -  swum 0
+field: no way  -316,-5132|-62,-4966                                         ours     460  field       -  swum 0
+field: no way  470,-3992|1682,-3927                                         ours    1889  field       -  swum 0
+field: no way  56,-5380|297,-4616                                           ours     902  field       -  swum 0
+field: no way  TRAINER_WARLOCK_3172|TRAINER_ALCHEMY_3184                    ours    1168  field       -  swum 0
+field: no way  -278,-4928|297,-4616                                         ours     655  field       -  swum 0
+field: no way  297,-4616|1248,-3971                                         ours    1361  field       -  swum 0
+field: no way  56,-5380|712,-4329                                           ours    1544  field       -  swum 0
+field: no way  -62,-4966|704,-3828                                          ours    1449  field       -  swum 0
+field: no way  -62,-4966|522,-4347                                          ours     881  field       -  swum 0
+field: no way  56,-5380|237,-4977                                           ours     490  field       -  swum 0
+field: no way  643,-4787|1682,-3927                                         ours    2306  field       -  swum 0
+field: no way  -699,-5130|-62,-4966                                         ours     960  field       -  swum 0
+field: no way  -1304,-5145|-62,-4966                                        ours    1367  field       -  swum 0
+field: no way  56,-5380|855,-4995                                           ours    1423  field       -  swum 0
+field: no way  -62,-4966|483,-4579                                          ours     756  field       -  swum 0
+field: no way  -1256,-5421|56,-5380                                         ours    2300  field       -  swum 0
+field: no way  -896,-5357|-62,-4966                                         ours    1238  field       -  swum 0
+field: no way  56,-5380|1059,-4537                                          ours    1697  field       -  swum 0
+field: no way  -62,-4966|855,-4995                                          ours     990  field       -  swum 0
+field: no way  140,-5006|297,-4616                                          ours     421  field       -  swum 0
+field: no way  -1295,-5504|56,-5380                                         ours    2391  field       -  swum 0
+field: no way  -92,-4799|56,-5380                                           ours     885  field       -  swum 0
+field: no way  -921,-4509|-62,-4966                                         ours    1349  field       -  swum 0
+field: no way  -1256,-5421|-62,-4966                                        ours    1470  field       -  swum 0
+field: no way  312,-3964|1682,-3927                                         ours    2244  field       -  swum 0
+field: no way  -660,-4787|56,-5380                                          ours    1485  field       -  swum 0
+ours longer    -460,-4804|-316,-5132                                        ours     873  field     438  swum 0
+ours longer    -316,-5132|956,-4807                                         ours    2528  field    1687  swum 0
+ours longer    -749,-4626|-690,-4026                                        ours    3360  field    1423  swum 726
+ours longer    483,-4579|727,-3970                                          ours    1093  field     671  swum 0
+ours longer    502,-4952|956,-4807                                          ours    1954  field    1090  swum 0
+ours longer    548,-4231|643,-4787                                          ours    1068  field     684  swum 0
+ours longer    -1256,-5421|-316,-5132                                       ours    1892  field    1023  swum 445
+ours longer    483,-4579|1273,-4999                                         ours    1525  field    1010  swum 0
+ours longer    548,-4231|727,-3970                                          ours     662  field     348  swum 0
+ours longer    502,-4952|727,-3970                                          ours    1547  field    1067  swum 0
+ours longer    483,-4579|1498,-4917                                         ours    1677  field    1241  swum 0
+ours longer    -1066,-4832|-690,-4026                                       ours    3558  field    1168  swum 724
+ours longer    643,-4787|761,-4220                                          ours    1332  field     784  swum 0
+ours longer    872,-4382|1449,-3423                                         ours    2088  field    1346  swum 0
+ours longer    502,-4952|483,-4579                                          ours     663  field     385  swum 0
+ours longer    312,-3964|956,-4807                                          ours    1883  field    1310  swum 0
+ours longer    -1295,-5504|-1066,-4832                                      ours    1377  field     736  swum 335
+ours longer    502,-4952|909,-3921                                          ours    1628  field    1202  swum 0
+ours longer    448,-4740|872,-4382                                          ours     977  field     686  swum 0
+ours longer    643,-4787|956,-4807                                          ours    1836  field    1146  swum 0
+ours longer    643,-4787|1047,-4794                                         ours    1715  field    1239  swum 0
+ours shorter   TRAINER_RIDING_7953|TRAINER_ROGUE_3155                       ours     903  field    1070  swum 0
+ours shorter   TRAINER_MAGE_5884|TRAINER_WARLOCK_3156                       ours     119  field     465  swum 0
+ours shorter   TRAINER_MAGE_5884|TRAINER_DEMON_12776                        ours     119  field     465  swum 0
+ours shorter   TRAINER_WARRIOR_3153|TRAINER_WARLOCK_3156                    ours     126  field     467  swum 0
+ours shorter   TRAINER_WARRIOR_3153|TRAINER_DEMON_12776                     ours     126  field     467  swum 0
+ours shorter   TRAINER_WARLOCK_3156|TRAINER_SHAMAN_3157                     ours     116  field     468  swum 0
+ours shorter   TRAINER_WARLOCK_3156|TRAINER_PRIEST_3707                     ours     116  field     465  swum 0
+ours shorter   TRAINER_WARLOCK_3156|TRAINER_HUNTER_3154                     ours     128  field     461  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|TOWN_RAZOR_HILL                ours     932  field    1191  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_HUNTER_3171            ours     899  field    1168  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|INN_6928                       ours     936  field    1187  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_BLACKSMITHING_3174     ours     980  field    1214  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_ENGINEERING_11025      ours     991  field    1207  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|STABLE_9987                    ours     955  field    1170  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_FIRSTAID_5943          ours    1046  field    1260  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_WARRIOR_3169           ours    1048  field    1271  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_PRIEST_3706            ours    1042  field    1267  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_MINING_3175            ours     968  field    1210  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_PET_3620               ours     910  field    1161  swum 0
+ours shorter   BORDER_DUROTAR_TO_THE_BARRENS|TRAINER_WARLOCK_3172           ours    1066  field    1278  swum 0
+ours shorter   TRAINER_FISHING_5941|TRAINER_WARRIOR_3169                    ours    1390  field    1635  swum 0
+ours shorter   TRAINER_FISHING_5941|TRAINER_PRIEST_3706                     ours    1379  field    1630  swum 0
+ours shorter   TRAINER_SHAMAN_3157|TRAINER_DEMON_12776                      ours     116  field     468  swum 0
+ours shorter   TRAINER_HUNTER_3154|TRAINER_DEMON_12776                      ours     128  field     461  swum 0
+ours shorter   TRAINER_DEMON_12776|TRAINER_PRIEST_3707                      ours     116  field     465  swum 0
+ours shorter   -1066,-4832|-92,-4799                                        ours     979  field    1164  swum 0
+ours: no way   -921,-4509|-690,-4026                                        ours       -  field    1353  swum 726
+ours: no way   -354,-4124|-128,-3811                                        ours       -  field    2413  swum 0
+ours: no way   -735,-4177|-239,-3946                                        ours       -  field    2298  swum 0
+ours: no way   -1648,-5350|-278,-4928                                       ours       -  field    1531  swum 383
+ours: no way   954,-4156|1901,-5173                                         ours       -  field    2161  swum 460
+ours: no way   956,-4807|1647,-3628                                         ours       -  field    2208  swum 39
+ours: no way   -1516,-5316|-699,-5130                                       ours       -  field     880  swum 468
+ours: no way   1121,-4305|1901,-5173                                        ours       -  field    1250  swum 460
+ours: no way   1132,-4220|1647,-3628                                        ours       -  field    1411  swum 39
+ours: no way   909,-3921|1665,-4993                                         ours       -  field    1405  swum 142
+ours: no way   1336,-4372|1647,-3628                                        ours       -  field    1558  swum 0
+ours: no way   -1648,-5350|-749,-4626                                       ours       -  field    1219  swum 273
+ours: no way   -239,-3946|704,-3828                                         ours       -  field    1089  swum 4
+ours: no way   -690,-4026|-557,-4332                                        ours       -  field    1861  swum 781
+ours: no way   1047,-4794|1647,-3628                                        ours       -  field    2301  swum 39
+ours: no way   -239,-3946|293,-5161                                         ours       -  field    1537  swum 0
+ours: no way   483,-4579|1665,-4993                                         ours       -  field    1455  swum 142
+ours: no way   -718,-5718|77,-4737                                          ours       -  field    1322  swum 379
+ours: no way   1273,-4999|1901,-5173                                        ours       -  field     676  swum 504
+ours: no way   1665,-4993|1647,-3628                                        ours       -  field    2384  swum 157
+ours: no way   448,-4740|1665,-4993                                         ours       -  field    1478  swum 142
+ours: no way   -1516,-5316|-921,-4509                                       ours       -  field    1052  swum 357

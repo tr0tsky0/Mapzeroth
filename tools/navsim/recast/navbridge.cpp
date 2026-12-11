@@ -20,6 +20,7 @@
 #include "DetourNavMesh.h"
 #include "DetourNavMeshBuilder.h"
 #include "DetourNavMeshQuery.h"
+#include "DetourCommon.h"
 #include "Recast.h"
 
 #define API extern "C" __declspec(dllexport)
@@ -313,7 +314,9 @@ API int nb_flood(void* hp, const float* seeds, int n, const float* ext)
 
 // For n square centres (x, z: Recast axes; half: half the square's side), out[i]: 0 nothing walkable over the
 // square, 1 reached ground, 2 reached swim only, 3 only unreached polygons (a roof, a walled-off piece).
-API void nb_cover(void* hp, const float* xz, int n, float half, float y0, float y1, unsigned char* out)
+// hts (optional, 4 per square, half yards, -32768 none): the reached ground's lowest and highest height straight
+// over the square's centre, then the lowest and highest of the reached ground touching the square anywhere.
+API void nb_cover(void* hp, const float* xz, int n, float half, float y0, float y1, unsigned char* out, short* hts)
 {
     Handle* h = (Handle*)hp;
     const float ext[3] = {half, (y1 - y0) / 2, half};
@@ -323,7 +326,9 @@ API void nb_cover(void* hp, const float* xz, int n, float half, float y0, float 
         int m = 0;
         h->query->queryPolygons(c, ext, &h->filter, polys, &m, 256);
         unsigned char best = 0;
-        for (int k = 0; k < m && best != 1; k++) {
+        float cmin = 1e9f, cmax = -1e9f, tmin = 1e9f, tmax = -1e9f;
+        for (int k = 0; k < m; k++) {
+            if (!hts && best == 1) break;
             float cp[3];
             bool over = false;
             if (dtStatusFailed(h->query->closestPointOnPoly(polys[k], c, cp, &over))) continue;
@@ -332,7 +337,119 @@ API void nb_cover(void* hp, const float* xz, int n, float half, float y0, float 
             unsigned char area = 0;
             h->mesh->getPolyArea(polys[k], &area);
             best = area == AREA_SWIM ? (best == 0 || best == 3 ? 2 : best) : 1;
+            if (area == AREA_SWIM) continue;
+            tmin = fminf(tmin, cp[1]); tmax = fmaxf(tmax, cp[1]);
+            float hy;
+            if (over && dtStatusSucceed(h->query->getPolyHeight(polys[k], c, &hy))) { cmin = fminf(cmin, hy); cmax = fmaxf(cmax, hy); }
         }
         out[i] = best;
+        if (hts) {
+            short* o = hts + i * 4;
+            o[0] = cmin < 1e8f ? (short)lrintf(cmin * 2) : -32768;
+            o[1] = cmax > -1e8f ? (short)lrintf(cmax * 2) : -32768;
+            o[2] = tmin < 1e8f ? (short)lrintf(tmin * 2) : -32768;
+            o[3] = tmax > -1e8f ? (short)lrintf(tmax * 2) : -32768;
+        }
     }
+}
+
+// Which open quads a step on the mesh can't cross (out[i] = 1: block it). A quad is open when reached ground touches
+// it, so the ground at a cliff's top and at its foot left neighbouring quads open, and a route stepped down the cliff
+// between them, or slipped through gaps in a canyon's edge (Durotar, Redridge, 2026-12-11). The grid: quad (r, c) is
+// centred at recast (x0 - c * step, z0 - r * step); ch the lowest reached ground straight over each centre (half
+// yards, -32768 none); cover nb_cover's codes (1, 2 open).
+// Only between ground more than `rise` yd apart, and steeper than 0.8 yd a yard (with the 3-quad reach, any hillside
+// with a tree on it counted: 912 -> 1029 flagged): tested everywhere, every tree and fence blocked the quads round it,
+// and routes lost their ways (eight zones: 912 -> 1304 flagged, "we have no way" 139 -> 527).
+//  - Two side-by-side quads with ground over their centres: blocked both if the mesh can't walk straight between.
+//  - A quad without (a cliff face, a wall): blocked if the nearest such quads on either side of it, along any of four
+//    lines within 3 quads, can't be walked between.
+static bool centrePoly(dtNavMeshQuery* q, const Handle* h, float x, float y, float z, dtPolyRef* ref)
+{
+    const float c[3] = {x, y, z}, ext[3] = {0.1f, 1.5f, 0.1f};
+    dtPolyRef polys[32];
+    int m = 0;
+    q->queryPolygons(c, ext, &h->filter, polys, &m, 32);
+    for (int k = 0; k < m; k++) {
+        if (!h->reach.count(polys[k])) continue;
+        float hy;
+        if (dtStatusSucceed(q->getPolyHeight(polys[k], c, &hy)) && fabsf(hy - y) < 1.0f) { *ref = polys[k]; return true; }
+    }
+    return false;
+}
+
+API void nb_steps(void* hp, int H, int W, float x0, float z0, float step, const short* ch, const unsigned char* cover,
+                  unsigned char* out, int threads, float rise)
+{
+    Handle* h = (Handle*)hp;
+    const short NONE = -32768;
+    auto open = [&](long i) { return cover[i] == 1 || cover[i] == 2; };
+    auto has = [&](long i) { return ch[i] != NONE && cover[i] == 1; };
+    std::atomic<int> nextRow(0);
+    auto work = [&]() {
+        dtNavMeshQuery* q = dtAllocNavMeshQuery();
+        q->init(h->mesh, 1024);
+        dtPolyRef path[64];
+        float hitN[3];
+        auto walk = [&](int r1, int c1, int r2, int c2) -> bool {      // true: the mesh walks straight between centres
+            long i1 = (long)r1 * W + c1, i2 = (long)r2 * W + c2;
+            float dist = step * sqrtf((float)((r2 - r1) * (r2 - r1) + (c2 - c1) * (c2 - c1)));
+            if (abs(ch[i1] - ch[i2]) * 0.5f <= std::max(rise, 0.8f * dist)) return true;   // a slope, a tree, a wall: not a cliff
+            float a[3] = {x0 - c1 * step, ch[i1] * 0.5f, z0 - r1 * step};
+            float b[3] = {x0 - c2 * step, ch[i2] * 0.5f, z0 - r2 * step};
+            dtPolyRef ra;
+            if (!centrePoly(q, h, a[0], a[1], a[2], &ra)) return true;   // can't tell: leave it to the cover
+            float t = 0;
+            int n = 0;
+            if (dtStatusFailed(q->raycast(ra, a, b, &h->filter, &t, hitN, path, &n, 64))) return true;
+            if (t >= 1.0f) {
+                float hy;
+                if (!(dtStatusSucceed(q->getPolyHeight(path[n - 1], b, &hy)) && fabsf(hy - b[1]) > 3.0f)) return true;
+            }
+            // Not straight (a tree, a rock, another level): a short way round still counts as a step.
+            dtPolyRef rb;
+            if (!centrePoly(q, h, b[0], b[1], b[2], &rb)) return true;
+            if (dtStatusFailed(q->findPath(ra, rb, a, b, &h->filter, path, &n, 64)) || n == 0 || path[n - 1] != rb) return false;
+            float sp[3 * 16];
+            int ns = 0;
+            if (dtStatusFailed(q->findStraightPath(a, b, path, n, sp, nullptr, nullptr, &ns, 16))) return false;
+            float len = 0;
+            for (int k = 1; k < ns; k++) len += dtVdist(sp + 3 * (k - 1), sp + 3 * k);
+            return ns > 0 && len <= 2.5f * dist + 4.0f;
+        };
+        static const int D[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+        for (int r = nextRow++; r < H; r = nextRow++) {
+            for (int c = 0; c < W; c++) {
+                long i = (long)r * W + c;
+                if (!open(i)) continue;
+                if (has(i)) {
+                    for (auto& d : D) {
+                        int r2 = r + d[0], c2 = c + d[1];
+                        if (r2 < 0 || r2 >= H || c2 < 0 || c2 >= W) continue;
+                        long j = (long)r2 * W + c2;
+                        if (has(j) && !walk(r, c, r2, c2)) { out[i] = 1; out[j] = 1; }
+                    }
+                } else {
+                    for (auto& d : D) {
+                        int ra = -1, ca = -1, rb = -1, cb = -1;
+                        for (int s = 1; s <= 3 && ra < 0; s++) {
+                            int rr = r - d[0] * s, cc = c - d[1] * s;
+                            if (rr < 0 || rr >= H || cc < 0 || cc >= W) break;
+                            if (has((long)rr * W + cc)) { ra = rr; ca = cc; }
+                        }
+                        for (int s = 1; s <= 3 && rb < 0; s++) {
+                            int rr = r + d[0] * s, cc = c + d[1] * s;
+                            if (rr < 0 || rr >= H || cc < 0 || cc >= W) break;
+                            if (has((long)rr * W + cc)) { rb = rr; cb = cc; }
+                        }
+                        if (ra >= 0 && rb >= 0 && !walk(ra, ca, rb, cb)) { out[i] = 1; break; }
+                    }
+                }
+            }
+        }
+        dtFreeNavMeshQuery(q);
+    };
+    std::vector<std::thread> pool;
+    for (int k = 0; k < std::max(1, threads); k++) pool.emplace_back(work);
+    for (auto& t : pool) t.join();
 }

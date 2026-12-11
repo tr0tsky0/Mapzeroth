@@ -1,0 +1,521 @@
+Detour navmesh, navsim ashenvale: slope 50 deg, climb 1.0 yd, 0.5 yd columns; Fastest routes
+8024 lines (714 stretches in the zone), 143 node pairs, 400 sampled pairs; flagged: {'ours: no way': 38, 'ours longer': 37, 'field: no way': 20, 'ours shorter': 2}
+
+== 1. Our lines over ground the field can't walk (grouped by 100 yd; steps that failed) ==
+ 14  1440 39.8,31.3 (world 3471,-596)  ['trail']  ['dz +1', 'off']
+ 13  1440 83.6,77.4 (world 1697,-3121)  ['trail']  ['dz +14', 'dz +22', 'dz +7', 'dz -0']
+ 11  1440 24.3,48.8 (world 2797,297)  ['trail']  ['dz +17', 'dz +18', 'dz +2', 'dz +5']
+ 10  1440 81.1,52.2 (world 2666,-2976)  ['trail']  ['dz +0', 'dz +1', 'dz +22', 'dz +3']
+ 10  1440 41.7,33.6 (world 3382,-707)  ['trail']  ['off']
+  9  1440 49.8,64.0 (world 2212,-1173)  ['trail']  ['dz +0', 'dz +2', 'dz +4', 'dz -1']
+  9  1440 90.2,56.9 (world 2486,-3503)  ['trail']  ['dz +0', 'dz +1', 'dz +3', 'dz -0']
+  9  1440 41.8,35.1 (world 3323,-709)  ['trail']  ['dz +13', 'dz +8', 'dz +9', 'off']
+  8  1440 40.4,64.4 (world 2197,-629)  ['trail']  ['dz +0', 'dz +2', 'dz +9', 'dz -1']
+  8  1440 40.2,32.4 (world 3426,-616)  ['trail']  ['dz +13', 'off']
+  8  1440 24.5,33.7 (world 3376,286)  ['trail']  ['dz +0', 'dz +1', 'dz +2', 'dz +3']
+  8  1440 51.7,38.0 (world 3213,-1280)  ['trail']  ['dz +0', 'dz +1', 'dz -1', 'dz -17']
+  8  1440 41.5,74.2 (world 1821,-690)  ['trail']  ['dz +15', 'dz +8', 'dz -3', 'dz -5']
+  7  1440 88.0,66.9 (world 2103,-3372)  ['trail']  ['dz -1', 'dz -10', 'dz -5', 'dz -9']
+  7  1440 16.6,25.3 (world 3700,745)  ['trail']  ['dz +0', 'dz +7', 'dz -10', 'dz -6']
+  7  1440 87.4,40.1 (world 3130,-3339)  ['trail']  ['dz +0', 'dz +1', 'dz +2', 'dz -0']
+  7  1440 83.5,56.6 (world 2496,-3116)  ['trail']  ['dz +7', 'dz -0', 'dz -1', 'dz -2']
+  7  1440 43.2,67.1 (world 2093,-789)  ['trail']  ['dz +2', 'dz -9', 'off']
+  7  1440 24.0,30.5 (world 3501,314)  ['trail']  ['dz +2', 'dz +5', 'dz +7', 'dz -0']
+  7  1440 91.9,52.2 (world 2668,-3599)  ['trail']  ['dz +11', 'dz +13', 'dz +6', 'dz -10']
+  7  1440 79.9,56.7 (world 2494,-2909)  ['trail']  ['dz +3', 'dz -2', 'off']
+  7  1440 80.1,59.1 (world 2401,-2917)  ['trail']  ['dz +1', 'dz +13', 'dz +2', 'dz +3']
+  6  1440 19.1,31.2 (world 3474,598)  ['trail']  ['dz +2', 'dz -1', 'off']
+  6  1440 45.1,59.7 (world 2378,-902)  ['trail']  ['dz -11', 'dz -16', 'dz -6', 'dz -8']
+  6  1440 55.6,71.9 (world 1910,-1508)  ['trail']  ['dz +1', 'dz +6', 'dz -2', 'dz -8']
+  6  1440 28.1,35.8 (world 3298,80)  ['trail']  ['dz +1', 'dz +12', 'dz +3', 'dz +9']
+  6  1440 38.3,40.6 (world 3112,-506)  ['trail']  ['dz +1', 'dz +5', 'dz +7', 'dz -14']
+  6  1440 57.1,54.4 (world 2581,-1593)  ['trail']  ['dz +1', 'dz +6', 'dz +8', 'dz -21']
+  6  1440 44.6,44.2 (world 2974,-871)  ['trail']  ['dz +10', 'dz +20', 'off']
+  6  1440 18.6,32.4 (world 3426,625)  ['trail']  ['dz +1', 'dz +10', 'dz +9', 'dz -11']
+  6  1440 87.0,56.2 (world 2514,-3319)  ['trail']  ['dz +3', 'dz -0', 'dz -1', 'dz -3']
+  6  1440 73.2,48.8 (world 2795,-2523)  ['trail']  ['dz +1', 'dz +2', 'dz -1', 'dz -12']
+  6  1440 34.7,41.3 (world 3085,-300)  ['trail']  ['dz +11', 'off']
+  6  1440 42.1,72.3 (world 1895,-726)  ['trail']  ['dz +0', 'dz +3', 'dz +9', 'dz -8']
+  6  1440 87.7,45.9 (world 2908,-3355)  ['trail']  ['dz +1', 'dz +3', 'dz +9', 'dz -0']
+  6  1440 85.1,48.2 (world 2820,-3207)  ['trail']  ['dz +1', 'dz +14', 'dz +4', 'dz +6']
+  6  1440 81.6,78.9 (world 1641,-3005)  ['trail']  ['dz +8', 'off']
+  5  1440 56.8,74.2 (world 1820,-1574)  ['trail']  ['dz +0', 'dz +11', 'dz +3', 'dz -1']
+  5  1440 55.5,75.3 (world 1779,-1498)  ['trail']  ['dz +1', 'dz +8', 'dz -11', 'dz -4']
+  5  1440 45.3,48.0 (world 2826,-910)  ['trail']  ['dz -15', 'dz -4', 'off']
+  5  1440 48.4,61.4 (world 2314,-1090)  ['trail']  ['dz +10', 'dz +19', 'dz +20', 'dz +3']
+  5  1440 45.4,53.5 (world 2616,-916)  ['trail']  ['dz +1', 'dz +6', 'dz -10']
+  5  1440 89.6,64.1 (world 2208,-3466)  ['trail']  ['dz +1', 'dz +2', 'dz +5', 'dz +9']
+  5  1440 41.4,64.6 (world 2188,-690)  ['trail']  ['dz +12', 'dz +2', 'dz +3', 'dz +6']
+  5  1440 86.7,64.5 (world 2193,-3302)  ['trail']  ['dz +4', 'dz +6', 'dz -1']
+  5  1440 27.5,20.2 (world 3895,113)  ['trail']  ['dz +0', 'dz +2', 'dz +3', 'dz -11']
+  5  1440 74.5,64.3 (world 2202,-2594)  ['trail']  ['dz +1', 'dz +2', 'dz +3', 'dz +9']
+  5  1440 41.8,62.2 (world 2280,-713)  ['trail']  ['dz +2', 'dz +3', 'dz -2', 'dz -8']
+  5  1440 64.1,59.3 (world 2393,-1998)  ['trail']  ['dz +10', 'dz -1', 'dz -9', 'off']
+  5  1440 76.9,64.1 (world 2208,-2735)  ['trail']  ['dz -2', 'off']
+  4  1440 70.7,67.0 (world 2097,-2379)  ['road', 'trail']  ['dz +1', 'dz +2', 'dz +4']
+  4  1440 88.5,51.3 (world 2700,-3404)  ['trail']  ['dz +0', 'dz +1', 'dz -0', 'dz -1']
+  4  1440 30.7,55.2 (world 2553,-70)  ['trail']  ['dz +5', 'dz -2']
+  4  1440 82.7,54.3 (world 2586,-3069)  ['trail']  ['dz +2', 'dz +4', 'dz +8', 'off']
+  4  1440 26.2,50.6 (world 2729,189)  ['trail']  ['dz +6', 'dz -0', 'dz -7', 'dz -9']
+  4  1440 26.3,32.9 (world 3407,182)  ['trail']  ['dz +4', 'dz -1', 'dz -3']
+  4  1440 16.9,27.1 (world 3631,724)  ['trail']  ['dz +2', 'off']
+  4  1440 91.8,53.3 (world 2626,-3596)  ['trail']  ['dz -0', 'dz -5', 'off']
+  4  1440 83.4,59.3 (world 2392,-3108)  ['trail']  ['dz +2', 'dz -1']
+  4  1440 54.1,33.6 (world 3382,-1422)  ['trail']  ['dz +2', 'dz +6', 'dz -5']
+  4  1440 84.5,58.4 (world 2427,-3173)  ['trail']  ['dz +0', 'dz -2', 'dz -4']
+  4  1440 60.9,74.4 (world 1813,-1813)  ['trail']  ['dz +3', 'dz +8', 'dz -1', 'dz -4']
+  4  1440 18.8,28.8 (world 3565,615)  ['trail']  ['dz +0', 'dz +2', 'dz +4', 'dz -1']
+  4  1440 69.5,82.7 (world 1494,-2311)  ['trail']  ['dz +0', 'dz +5', 'dz +6', 'dz -1']
+  4  1440 25.9,40.5 (world 3117,207)  ['trail']  ['dz +0', 'dz +2', 'off']
+  4  1440 57.5,35.7 (world 3301,-1615)  ['trail']  ['dz +0', 'dz +1', 'dz +2', 'dz -0']
+  4  1440 46.2,59.3 (world 2392,-961)  ['trail']  ['dz +0', 'dz +14', 'dz -14', 'dz -7']
+  4  1440 74.5,55.6 (world 2536,-2594)  ['trail']  ['dz +1', 'dz +3', 'dz +5', 'dz -1']
+  4  1440 62.4,43.4 (world 3006,-1901)  ['trail']  ['dz +1', 'dz +2', 'dz +3']
+  4  1440 63.8,43.0 (world 3020,-1980)  ['trail']  ['dz +8', 'off']
+  4  1440 37.2,69.5 (world 2002,-443)  ['trail']  ['dz +1', 'dz +11', 'dz +5', 'dz -4']
+  4  1440 87.4,66.9 (world 2101,-3338)  ['trail']  ['off']
+  4  1440 24.2,35.4 (world 3310,306)  ['trail']  ['dz +4', 'dz -1', 'dz -2', 'dz -6']
+  4  1440 54.8,64.5 (world 2193,-1463)  ['trail']  ['dz +9', 'dz -1', 'dz -3', 'off']
+  4  1440 73.4,67.7 (world 2070,-2531)  ['trail']  ['dz +1', 'dz -2', 'dz -3', 'dz -4']
+  4  1440 39.4,43.1 (world 3018,-575)  ['trail']  ['dz +9', 'dz -10', 'off']
+  4  1440 58.6,40.2 (world 3127,-1681)  ['trail']  ['dz +0', 'dz +3', 'dz -8']
+  4  1440 62.2,53.2 (world 2626,-1886)  ['trail']  ['dz +14', 'dz -13', 'dz -14', 'dz -18']
+  4  1440 62.8,57.2 (world 2474,-1920)  ['trail']  ['dz +1', 'dz +7', 'dz +9', 'dz -16']
+  4  1440 41.2,41.5 (world 3077,-675)  ['trail']  ['dz +5', 'dz +8', 'dz -2', 'dz -5']
+  4  1440 60.6,67.4 (world 2084,-1794)  ['trail']  ['dz +6', 'dz -4', 'off']
+  4  1440 36.4,40.5 (world 3115,-400)  ['trail']  ['dz +1', 'dz +17', 'dz -22', 'dz -8']
+  4  1440 42.7,69.9 (world 1986,-761)  ['trail']  ['dz +1', 'dz +4', 'dz +5', 'dz -15']
+  4  1440 62.1,47.9 (world 2834,-1881)  ['trail']  ['off']
+  4  1440 43.7,44.6 (world 2959,-818)  ['trail']  ['dz -1', 'dz -11', 'dz -4', 'off']
+  4  1440 76.4,66.8 (world 2104,-2706)  ['trail']  ['dz +2', 'dz -1', 'dz -7']
+  4  1440 86.7,47.8 (world 2837,-3298)  ['trail']  ['dz -1', 'dz -18', 'dz -20', 'dz -26']
+  4  1440 36.8,71.5 (world 1924,-425)  ['trail']  ['dz +4', 'dz +8', 'dz -11', 'dz -4']
+  4  1440 63.8,82.4 (world 1506,-1981)  ['trail']  ['dz -7', 'off']
+  4  1440 63.5,80.3 (world 1587,-1959)  ['trail']  ['dz -3', 'off']
+  4  1440 70.3,63.9 (world 2217,-2355)  ['trail']  ['dz +1', 'dz -16', 'dz -4']
+  3  1440 23.1,49.6 (world 2766,368)  ['trail']  ['dz +3', 'dz -1', 'dz -2']
+  3  1440 22.1,51.5 (world 2693,425)  ['trail']  ['dz -18', 'dz -3', 'dz -4']
+  3  1440 87.9,54.9 (world 2563,-3370)  ['trail']  ['dz +11', 'dz -16', 'off']
+  3  1440 43.6,60.9 (world 2333,-813)  ['trail']  ['dz -1', 'dz -12', 'dz -14']
+  3  1440 54.8,67.7 (world 2072,-1460)  ['trail']  ['dz +11', 'dz +3']
+  3  1440 28.6,24.6 (world 3729,53)  ['trail']  ['dz +8', 'dz -0']
+  3  1440 16.3,37.5 (world 3231,760)  ['trail']  ['dz +0', 'dz -16']
+  3  1440 59.3,74.8 (world 1799,-1717)  ['trail']  ['dz +1', 'dz +12']
+  3  1440 23.9,24.8 (world 3721,322)  ['trail']  ['dz +11', 'off']
+  3  1440 28.5,23.8 (world 3756,59)  ['trail']  ['dz +0', 'dz +7', 'dz -8']
+  3  1440 26.2,47.9 (world 2830,189)  ['trail']  ['dz +16', 'off']
+  3  1440 39.8,41.6 (world 3074,-594)  ['trail']  ['dz +1', 'dz -1', 'dz -9']
+  3  1440 50.0,58.7 (world 2418,-1185)  ['trail']  ['dz -6', 'off']
+  3  1440 34.3,45.1 (world 2939,-281)  ['trail']  ['dz +0', 'dz -4', 'off']
+  3  1440 57.3,55.4 (world 2545,-1607)  ['trail']  ['dz -1', 'dz -2', 'off']
+  3  1440 42.3,66.3 (world 2123,-739)  ['trail']  ['dz -16', 'off']
+  3  1440 66.1,51.0 (world 2712,-2109)  ['trail']  ['dz +11', 'dz -0', 'dz -10']
+  3  1440 56.6,32.5 (world 3423,-1565)  ['trail']  ['dz +1', 'dz -1', 'dz -2']
+  3  1440 47.1,61.6 (world 2304,-1019)  ['trail']  ['dz +4', 'dz -3', 'dz -8']
+  3  1440 76.3,54.1 (world 2592,-2697)  ['trail']  ['dz +2', 'off']
+  3  1440 91.8,40.2 (world 3127,-3595)  ['trail']  ['dz +0', 'dz -11']
+  3  1440 87.8,56.0 (world 2520,-3361)  ['trail']  ['dz +2', 'dz +8', 'off']
+  3  1440 87.8,79.4 (world 1622,-3362)  ['trail']  ['dz +1', 'dz +12', 'dz -11']
+  3  1440 27.1,28.5 (world 3579,136)  ['trail']  ['dz -10', 'off']
+  3  1440 88.3,61.9 (world 2295,-3394)  ['trail']  ['dz +0', 'dz +3', 'dz -1']
+  3  1440 64.8,60.9 (world 2331,-2034)  ['trail']  ['dz +10', 'dz -8', 'off']
+  3  1440 85.1,55.4 (world 2542,-3207)  ['trail']  ['dz -6', 'off']
+  3  1440 58.9,71.1 (world 1939,-1699)  ['trail']  ['dz +6', 'dz -0', 'dz -7']
+  3  1440 18.8,51.5 (world 2694,613)  ['trail']  ['dz +1', 'dz -0', 'dz -2']
+  3  1440 41.4,42.7 (world 3031,-688)  ['trail']  ['dz -0', 'dz -7', 'dz -8']
+  3  1440 67.1,76.8 (world 1721,-2167)  ['trail']  ['dz +1', 'dz +6', 'dz -1']
+  3  1440 43.4,60.3 (world 2356,-805)  ['trail']  ['dz -1', 'dz -13', 'dz -9']
+  3  1440 76.7,52.2 (world 2667,-2725)  ['trail']  ['dz +1', 'dz +9', 'dz -5']
+  3  1440 77.2,53.2 (world 2629,-2755)  ['trail']  ['dz -9', 'off']
+  3  1440 58.7,77.3 (world 1701,-1687)  ['trail']  ['dz +3', 'off']
+  3  1440 21.2,47.0 (world 2866,477)  ['trail']  ['off']
+  3  1440 19.0,42.7 (world 3031,607)  ['trail']  ['dz +6', 'dz +9', 'dz -10']
+  3  1440 79.4,82.8 (world 1490,-2877)  ['trail']  ['off']
+  3  1440 76.9,61.9 (world 2293,-2735)  ['trail']  ['dz +1', 'dz +13', 'dz +9']
+  3  1440 74.4,68.3 (world 2049,-2592)  ['trail']  ['dz -2', 'off']
+  3  1440 27.9,49.6 (world 2768,92)  ['trail']  ['dz +0', 'dz +10', 'dz +6']
+  3  1440 80.4,53.2 (world 2628,-2934)  ['trail']  ['dz +1', 'dz +3', 'dz +5']
+  3  1440 87.7,44.3 (world 2969,-3357)  ['trail']  ['dz +3', 'dz -0', 'dz -1']
+  3  1440 84.4,74.3 (world 1815,-3165)  ['trail']  ['dz +1', 'dz -2']
+  3  1440 38.3,27.8 (world 3604,-507)  ['trail']  ['dz +24', 'off']
+  3  1440 78.1,81.9 (world 1527,-2801)  ['trail']  ['dz +15', 'dz +2', 'dz -3']
+  3  1440 66.3,75.1 (world 1786,-2121)  ['trail']  ['dz +1', 'dz -0', 'dz -1']
+  3  1440 64.6,77.1 (world 1710,-2025)  ['trail']  ['dz +0', 'dz -0', 'dz -1']
+  3  1440 31.3,41.9 (world 3061,-105)  ['trail']  ['dz +11', 'off']
+  3  1440 70.2,66.1 (world 2134,-2346)  ['trail']  ['off']
+  3  1440 71.4,56.5 (world 2499,-2418)  ['trail']  ['dz +1', 'dz +2', 'dz +8']
+  2  1440 56.7,70.2 (world 1975,-1572)  ['road', 'trail']  ['dz +0', 'dz +1']
+  2  1440 57.6,76.8 (world 1721,-1620)  ['trail']  ['dz +2', 'dz +4']
+  2  1440 32.8,43.8 (world 2988,-194)  ['trail']  ['dz +17', 'dz -4']
+  2  1440 27.5,45.6 (world 2919,117)  ['trail']  ['dz +4', 'dz -3']
+  2  1440 21.3,34.1 (world 3364,471)  ['trail']  ['dz +1', 'dz +5']
+  2  1440 20.9,35.1 (world 3323,494)  ['trail']  ['off']
+  2  1440 55.6,69.6 (world 1997,-1505)  ['trail']  ['dz +0', 'dz +5']
+  2  1440 15.4,30.8 (world 3490,814)  ['trail']  ['dz -1', 'dz -10']
+  2  1440 65.2,87.7 (world 1303,-2059)  ['trail']  ['dz +8', 'dz -12']
+  2  1440 36.6,57.0 (world 2482,-410)  ['trail']  ['dz +2', 'off']
+  2  1440 53.5,62.1 (world 2287,-1386)  ['trail']  ['dz -0', 'dz -4']
+  2  1440 16.5,22.9 (world 3794,748)  ['trail']  ['off']
+  2  1440 80.8,69.0 (world 2019,-2962)  ['trail']  ['dz +4', 'dz -1']
+  2  1440 79.9,61.8 (world 2298,-2907)  ['trail']  ['dz +2', 'dz +6']
+  2  1440 78.8,62.0 (world 2289,-2845)  ['trail']  ['dz +5', 'dz -4']
+  2  1440 58.2,39.0 (world 3175,-1656)  ['trail']  ['dz +0', 'dz -0']
+  2  1440 58.1,63.5 (world 2233,-1648)  ['trail']  ['dz -11', 'dz -14']
+  2  1440 59.5,66.3 (world 2123,-1732)  ['trail']  ['dz +11', 'dz -1']
+  2  1440 25.7,53.2 (world 2629,219)  ['trail']  ['dz +0', 'dz +1']
+  2  1440 24.0,54.7 (world 2569,319)  ['trail']  ['dz +1', 'dz -1']
+  2  1440 30.0,21.7 (world 3837,-31)  ['trail']  ['dz +1']
+  2  1440 30.6,20.8 (world 3873,-66)  ['trail']  ['dz -0', 'dz -11']
+  2  1440 22.6,31.0 (world 3483,395)  ['trail']  ['dz -1']
+  2  1440 50.1,53.8 (world 2607,-1191)  ['trail']  ['dz +7', 'off']
+  2  1440 19.6,58.6 (world 2419,570)  ['trail']  ['dz -0', 'dz -3']
+  2  1440 88.8,38.7 (world 3184,-3420)  ['trail']  ['dz -10', 'off']
+  2  1440 21.1,29.4 (world 3542,485)  ['trail']  ['dz +2', 'dz -9']
+  2  1440 27.4,16.5 (world 4040,119)  ['trail']  ['dz +3', 'dz -2']
+  2  1440 60.4,56.8 (world 2489,-1784)  ['trail']  ['dz +10', 'dz +2']
+  2  1440 88.2,48.6 (world 2804,-3386)  ['trail']  ['dz -1', 'dz -3']
+  2  1440 35.9,58.1 (world 2441,-369)  ['trail']  ['off']
+  2  1440 22.8,27.9 (world 3601,385)  ['trail']  ['off']
+  2  1440 21.0,47.9 (world 2830,488)  ['trail']  ['dz -10', 'dz -2']
+  2  1440 54.5,64.8 (world 2183,-1445)  ['trail']  ['dz +0', 'off']
+  2  1440 45.0,46.6 (world 2883,-894)  ['trail']  ['dz -1', 'dz -11']
+  2  1440 18.1,32.8 (world 3412,658)  ['trail']  ['dz +7', 'dz -0']
+  2  1440 43.5,65.2 (world 2166,-810)  ['trail']  ['dz +3', 'dz -6']
+  2  1440 45.3,52.3 (world 2662,-915)  ['trail']  ['dz +3', 'dz -1']
+  2  1440 31.8,69.2 (world 2012,-132)  ['trail']  ['dz +2', 'dz +4']
+  2  1440 26.7,46.4 (world 2888,159)  ['trail']  ['off']
+  2  1440 62.5,51.2 (world 2703,-1902)  ['trail']  ['dz +6', 'dz -1']
+  2  1440 27.1,53.7 (world 2608,137)  ['trail']  ['dz +0', 'dz -2']
+  2  1440 33.0,70.7 (world 1956,-200)  ['trail']  ['dz +2', 'dz -1']
+  2  1440 66.4,58.3 (world 2433,-2129)  ['trail']  ['dz +1', 'dz +6']
+  2  1440 65.3,62.1 (world 2284,-2063)  ['trail']  ['dz +0', 'dz +19']
+  2  1440 84.2,62.0 (world 2291,-3156)  ['trail']  ['dz +1', 'dz +2']
+  2  1440 83.8,62.1 (world 2284,-3131)  ['trail']  ['dz +0', 'dz -0']
+  2  1440 25.9,18.1 (world 3977,209)  ['trail']  ['dz +14', 'dz +3']
+  2  1440 66.9,53.7 (world 2610,-2160)  ['trail']  ['dz +9', 'dz -10']
+  2  1440 16.1,15.3 (world 4083,772)  ['trail']  ['dz -0', 'dz -2']
+  2  1440 52.5,61.6 (world 2306,-1327)  ['trail']  ['dz +1', 'dz +2']
+  2  1440 55.0,52.8 (world 2642,-1472)  ['trail']  ['dz +12', 'dz +8']
+  2  1440 55.0,52.1 (world 2671,-1470)  ['trail']  ['dz +16', 'dz +6']
+  2  1440 71.4,71.3 (world 1932,-2416)  ['trail']  ['dz +4', 'dz -1']
+  2  1440 73.4,75.5 (world 1772,-2535)  ['trail']  ['dz +8', 'dz -0']
+  2  1440 48.3,49.4 (world 2773,-1083)  ['trail']  ['off']
+  2  1440 60.3,76.3 (world 1741,-1780)  ['trail']  ['dz +0', 'dz -3']
+  2  1440 90.7,46.1 (world 2902,-3528)  ['trail']  ['dz +1']
+  2  1440 90.4,52.0 (world 2675,-3513)  ['trail']  ['dz -0', 'dz -1']
+  2  1440 38.3,30.1 (world 3517,-510)  ['trail']  ['dz +1', 'dz -0']
+  2  1440 76.9,56.0 (world 2522,-2735)  ['trail']  ['dz +5', 'dz -4']
+  2  1440 29.3,49.7 (world 2762,8)  ['trail']  ['dz -2', 'dz -6']
+  2  1440 40.5,51.9 (world 2677,-638)  ['trail']  ['dz -1', 'dz -4']
+  2  1440 40.1,68.3 (world 2046,-615)  ['trail']  ['dz +0', 'dz -7']
+  2  1440 82.1,49.1 (world 2787,-3037)  ['trail']  ['dz +0', 'off']
+  2  1440 50.6,52.5 (world 2657,-1216)  ['trail']  ['dz +1', 'off']
+  2  1440 50.9,74.1 (world 1826,-1233)  ['trail']  ['off']
+  2  1440 85.2,68.0 (world 2059,-3210)  ['trail']  ['off']
+  2  1440 78.1,80.6 (world 1574,-2804)  ['trail']  ['dz +10', 'dz +2']
+  2  1440 73.0,79.2 (world 1627,-2508)  ['trail']  ['dz +1', 'dz -0']
+  2  1440 67.6,71.8 (world 1914,-2201)  ['trail']  ['off']
+  2  1440 70.4,70.5 (world 1961,-2357)  ['trail']  ['dz +0', 'dz -1']
+  2  1440 55.8,77.4 (world 1697,-1519)  ['trail']  ['dz +1', 'dz -2']
+  2  1440 85.3,73.2 (world 1859,-3220)  ['trail']  ['dz -6', 'off']
+  2  1440 70.5,58.0 (world 2443,-2366)  ['trail']  ['dz +4', 'dz -0']
+  2  1440 73.3,54.6 (world 2573,-2527)  ['trail']  ['dz -2', 'dz -3']
+  1  1440 32.2,45.5 (world 2925,-157)  ['trail']  ['dz -0']
+  1  1440 65.9,46.4 (world 2887,-2100)  ['trail']  ['dz -10']
+  1  1440 21.9,34.4 (world 3352,439)  ['trail']  ['dz -13']
+  1  1440 81.4,52.8 (world 2644,-2992)  ['trail']  ['dz +3']
+  1  1440 28.8,35.3 (world 3316,40)  ['trail']  ['dz +7']
+  1  1440 16.4,27.5 (world 3617,753)  ['trail']  ['dz -3']
+  1  1440 28.6,25.2 (world 3704,49)  ['trail']  ['dz +0']
+  1  1440 22.8,39.3 (world 3160,384)  ['trail']  ['dz -9']
+  1  1440 14.5,29.9 (world 3525,862)  ['trail']  ['dz +0']
+  1  1440 65.0,86.1 (world 1363,-2049)  ['trail']  ['dz +5']
+  1  1440 36.3,55.0 (world 2559,-394)  ['trail']  ['dz +0']
+  1  1440 38.9,42.3 (world 3048,-541)  ['trail']  ['off']
+  1  1440 80.0,63.8 (world 2219,-2911)  ['trail']  ['dz -0']
+  1  1440 58.1,62.8 (world 2258,-1648)  ['trail']  ['dz -9']
+  1  1440 50.7,56.7 (world 2494,-1225)  ['trail']  ['dz +0']
+  1  1440 49.0,60.2 (world 2358,-1125)  ['trail']  ['dz -1']
+  1  1440 49.1,55.1 (world 2556,-1133)  ['trail']  ['off']
+  1  1440 49.0,55.3 (world 2548,-1123)  ['trail']  ['off']
+  1  1440 33.9,44.7 (world 2953,-252)  ['trail']  ['off']
+  1  1440 21.6,50.1 (world 2746,452)  ['trail']  ['dz +14']
+  1  1440 46.9,50.4 (world 2736,-1002)  ['trail']  ['dz -12']
+  1  1440 26.0,39.5 (world 3155,200)  ['trail']  ['off']
+  1  1440 42.5,34.1 (world 3364,-753)  ['trail']  ['off']
+  1  1440 88.9,39.6 (world 3150,-3429)  ['trail']  ['off']
+  1  1440 23.6,23.9 (world 3754,342)  ['trail']  ['dz +9']
+  1  1440 59.8,57.0 (world 2482,-1749)  ['trail']  ['dz -7']
+  1  1440 35.4,58.5 (world 2425,-341)  ['trail']  ['dz -8']
+  1  1440 23.6,29.1 (world 3553,336)  ['trail']  ['dz -12']
+  1  1440 17.0,31.2 (world 3472,718)  ['trail']  ['dz +10']
+  1  1440 23.9,50.1 (world 2748,320)  ['trail']  ['dz +3']
+  1  1440 53.5,36.2 (world 3283,-1383)  ['trail']  ['dz +18']
+  1  1440 43.4,51.3 (world 2700,-801)  ['trail']  ['dz +13']
+  1  1440 22.5,55.5 (world 2538,401)  ['trail']  ['dz -16']
+  1  1440 41.1,68.3 (world 2049,-672)  ['trail']  ['dz +8']
+  1  1440 40.3,67.4 (world 2083,-626)  ['trail']  ['dz +4']
+  1  1440 30.1,55.1 (world 2556,-35)  ['trail']  ['dz -7']
+  1  1440 33.4,71.5 (world 1923,-227)  ['trail']  ['dz -3']
+  1  1440 66.6,57.6 (world 2459,-2140)  ['trail']  ['dz +3']
+  1  1440 38.8,35.6 (world 3305,-536)  ['trail']  ['dz -1']
+  1  1440 72.6,63.0 (world 2250,-2485)  ['trail']  ['dz -1']
+  1  1440 87.2,68.4 (world 2044,-3331)  ['trail']  ['dz -18']
+  1  1440 80.8,61.1 (world 2326,-2958)  ['trail']  ['dz -1']
+  1  1440 67.3,52.5 (world 2656,-2178)  ['trail']  ['dz -4']
+  1  1440 89.9,58.3 (world 2432,-3483)  ['trail']  ['dz +0']
+  1  1440 42.1,59.9 (world 2372,-730)  ['trail']  ['dz +16']
+  1  1440 59.1,32.5 (world 3423,-1708)  ['trail']  ['dz +18']
+  1  1440 61.6,73.5 (world 1846,-1853)  ['trail']  ['dz +2']
+  1  1440 27.1,40.7 (world 3107,137)  ['trail']  ['dz -6']
+  1  1440 33.7,41.6 (world 3074,-246)  ['trail']  ['off']
+  1  1440 73.0,50.2 (world 2742,-2508)  ['trail']  ['dz -2']
+  1  1440 20.5,18.1 (world 3978,516)  ['trail']  ['dz -12']
+  1  1440 22.2,62.5 (world 2271,419)  ['trail']  ['dz +2']
+  1  1440 13.4,12.0 (world 4211,925)  ['trail']  ['off']
+  1  1440 65.0,63.4 (world 2238,-2049)  ['trail']  ['dz -1']
+  1  1440 63.5,67.0 (world 2098,-1961)  ['trail']  ['dz +1']
+  1  1440 62.8,67.7 (world 2069,-1921)  ['trail']  ['dz +5']
+  1  1440 54.5,73.4 (world 1853,-1444)  ['trail']  ['dz +1']
+  1  1440 82.5,49.0 (world 2790,-3055)  ['trail']  ['off']
+  1  1440 84.2,76.2 (world 1745,-3153)  ['trail']  ['dz -3']
+  1  1440 51.2,74.3 (world 1817,-1253)  ['trail']  ['dz +2']
+  1  1440 65.1,76.6 (world 1727,-2052)  ['trail']  ['dz +1']
+  1  1440 56.4,42.5 (world 3040,-1554)  ['trail']  ['dz -5']
+  1  1440 56.2,42.4 (world 3042,-1542)  ['trail']  ['dz -3']
+  1  1440 15.3,17.6 (world 3995,815)  ['trail']  ['dz -2']
+  1  1440 15.9,20.3 (world 3894,785)  ['trail']  ['dz +2']
+  1  1440 31.8,42.6 (world 3035,-135)  ['trail']  ['dz +11']
+  1  1440 70.2,65.5 (world 2157,-2348)  ['trail']  ['dz -27']
+  1  1440 72.0,55.7 (world 2534,-2451)  ['trail']  ['dz +2']
+
+== 2. Our walks going through something (ours shorter, or the field has no way): spots on our line ==
+  9 walks  1440 43.3,67.1 (world 2095,-795)  ['dz +2', 'dz +9', 'dz -2']
+  6 walks  1440 46.1,70.3 (world 1971,-958)  ['off']
+  6 walks  1440 45.5,69.7 (world 1992,-921)  ['off']
+  5 walks  1440 47.3,61.7 (world 2302,-1025)  ['dz +3', 'dz +8', 'dz -3']
+  5 walks  1440 48.2,62.0 (world 2292,-1081)  ['dz +20', 'dz -2', 'off']
+  5 walks  1440 52.5,61.6 (world 2306,-1327)  ['dz +1', 'dz +2', 'dz -1']
+  5 walks  1440 53.7,61.8 (world 2296,-1396)  ['dz +0', 'dz -0']
+  3 walks  1440 25.4,41.1 (world 3095,234)  ['dz +6']
+  3 walks  1440 41.5,35.7 (world 3300,-692)  ['dz +9', 'dz -9', 'off']
+  3 walks  1440 41.6,33.5 (world 3385,-698)  ['off']
+  3 walks  1440 40.6,32.0 (world 3443,-640)  ['off']
+  3 walks  1440 39.9,31.2 (world 3475,-603)  ['dz +148', 'off']
+  3 walks  1440 24.5,35.3 (world 3316,287)  ['dz +1', 'dz +2', 'dz -0']
+  3 walks  1440 42.7,69.9 (world 1986,-761)  ['dz +0', 'dz +1', 'dz +13']
+  3 walks  1440 43.5,65.2 (world 2166,-810)  ['dz +3', 'dz -6']
+  3 walks  1440 42.4,63.3 (world 2242,-743)  ['dz -1']
+  3 walks  1440 42.3,62.9 (world 2254,-742)  ['dz +3']
+  3 walks  1440 43.6,60.9 (world 2333,-813)  ['dz +1', 'dz +12', 'dz +14']
+  3 walks  1440 44.0,60.3 (world 2356,-836)  ['dz +3', 'dz +4']
+  3 walks  1440 44.4,59.1 (world 2400,-858)  ['dz -6', 'off']
+  3 walks  1440 41.4,42.7 (world 3031,-688)  ['dz +0', 'dz +7', 'dz +8']
+  3 walks  1440 41.2,41.7 (world 3069,-674)  ['dz -1', 'dz -5', 'dz -7']
+  3 walks  1440 40.1,40.7 (world 3107,-611)  ['dz +2', 'dz -1', 'dz -11']
+  2 walks  1440 62.6,56.9 (world 2486,-1909)  ['dz +16', 'dz +3', 'dz -1']
+  2 walks  1440 62.2,53.2 (world 2626,-1886)  ['dz +12', 'dz +14', 'dz +18']
+  2 walks  1440 62.1,47.8 (world 2837,-1879)  ['off']
+  2 walks  1440 42.0,71.8 (world 1911,-724)  ['dz +3']
+  2 walks  1440 21.9,34.4 (world 3352,439)  ['dz +13']
+  2 walks  1440 21.3,34.1 (world 3364,471)  ['dz +5', 'dz -1']
+  2 walks  1440 19.4,31.2 (world 3475,579)  ['dz -1', 'dz -2']
+  2 walks  1440 64.4,69.7 (world 1994,-2013)  ['dz +1', 'dz +3', 'dz -0']
+  1 walks  1440 8.7,24.5 (world 3731,1201)  ['off']
+  1 walks  1440 9.5,24.0 (world 3750,1150)  ['off']
+  1 walks  1440 10.4,23.5 (world 3769,1099)  ['off']
+  1 walks  1440 11.4,23.0 (world 3790,1042)  ['off']
+  1 walks  1440 14.6,21.2 (world 3856,861)  ['dz +0', 'dz +1']
+  1 walks  1440 21.7,14.2 (world 4128,451)  ['dz +4']
+  1 walks  1440 22.5,14.4 (world 4118,402)  ['dz +10', 'dz +5', 'off']
+  1 walks  1440 24.2,15.5 (world 4076,304)  ['off']
+  1 walks  1440 25.2,16.2 (world 4052,249)  ['dz +3']
+  1 walks  1440 25.4,16.3 (world 4045,232)  ['off']
+  1 walks  1440 28.6,18.4 (world 3965,50)  ['dz +3']
+  1 walks  1440 28.8,18.5 (world 3960,39)  ['dz +5']
+  1 walks  1440 38.6,30.5 (world 3501,-528)  ['dz -1', 'dz -33', 'off']
+  1 walks  1440 32.4,43.8 (world 2987,-169)  ['dz +4']
+  1 walks  1440 32.2,45.5 (world 2925,-157)  ['dz +0']
+  1 walks  1440 85.1,56.1 (world 2516,-3209)  ['dz +6', 'dz -3', 'dz -6']
+  1 walks  1440 56.2,71.1 (world 1939,-1544)  ['dz -0', 'dz -2']
+  1 walks  1440 54.9,68.5 (world 2042,-1467)  ['dz +5']
+  1 walks  1440 54.8,67.7 (world 2072,-1460)  ['dz +11', 'dz +3']
+  1 walks  1440 54.5,64.8 (world 2183,-1445)  ['dz -2', 'off']
+  1 walks  1440 54.7,64.8 (world 2182,-1453)  ['dz -8', 'off']
+  1 walks  1440 43.7,44.6 (world 2959,-818)  ['dz +0', 'dz +12', 'dz +4']
+  1 walks  1440 44.6,44.4 (world 2968,-871)  ['dz -11', 'dz -5', 'off']
+  1 walks  1440 64.1,59.3 (world 2393,-1998)  ['dz +10', 'dz +6', 'dz -0']
+  1 walks  1440 64.6,61.4 (world 2311,-2028)  ['dz +8', 'dz -10', 'off']
+  1 walks  1440 65.2,62.0 (world 2288,-2058)  ['dz -16', 'dz -9']
+  1 walks  1440 14.7,30.2 (world 3512,850)  ['dz +0']
+  1 walks  1440 14.5,30.2 (world 3511,862)  ['dz -1']
+  1 walks  1440 66.4,67.5 (world 2079,-2130)  ['dz +3']
+  1 walks  1440 62.8,67.7 (world 2069,-1921)  ['dz -3']
+  1 walks  1440 63.5,67.0 (world 2098,-1961)  ['dz -1']
+  1 walks  1440 66.6,63.3 (world 2240,-2142)  ['dz +0']
+  1 walks  1440 64.1,63.8 (world 2222,-1998)  ['dz +2', 'dz +5', 'dz +7']
+  1 walks  1440 88.3,76.4 (world 1737,-3391)  ['dz +13', 'off']
+  1 walks  1440 87.8,75.9 (world 1757,-3364)  ['off']
+  1 walks  1440 86.6,74.5 (world 1811,-3291)  ['dz -8', 'off']
+  1 walks  1440 85.7,73.5 (world 1847,-3243)  ['off']
+  1 walks  1440 85.0,72.6 (world 1880,-3199)  ['dz +11', 'dz +3', 'dz -18']
+  1 walks  1440 34.4,50.2 (world 2742,-283)  ['dz +0']
+  1 walks  1440 28.7,48.6 (world 2803,42)  ['dz +2', 'dz -1']
+  1 walks  1440 84.5,60.9 (world 2331,-3174)  ['dz +0', 'dz +1']
+  1 walks  1440 84.7,58.7 (world 2417,-3185)  ['dz -0', 'dz -2']
+  1 walks  1440 41.1,68.3 (world 2049,-672)  ['dz +8']
+  1 walks  1440 40.3,67.4 (world 2083,-626)  ['dz -1']
+  1 walks  1440 62.5,51.2 (world 2703,-1902)  ['dz +6', 'dz -1']
+  1 walks  1440 60.4,56.8 (world 2489,-1784)  ['dz +10', 'dz +2']
+  1 walks  1440 59.8,57.0 (world 2482,-1749)  ['dz -7']
+  1 walks  1440 39.7,43.6 (world 2997,-592)  ['dz +10', 'dz -11']
+
+== 3. Ways we miss (ours longer, or we have no way): blocked ground the field walks across ==
+  9 walks  1440 26.3,41.8 (world 3067,184)
+  7 walks  1440 65.5,65.8 (world 2143,-2079)
+  7 walks  1440 66.3,65.2 (world 2165,-2122)
+  5 walks  1440 52.3,69.4 (world 2006,-1317)
+  5 walks  1440 76.0,45.3 (world 2933,-2684)
+  5 walks  1440 75.1,45.2 (world 2936,-2633)
+  4 walks  1440 26.3,44.9 (world 2948,184)
+  4 walks  1440 26.4,44.7 (world 2956,180)
+  4 walks  1440 75.2,73.2 (world 1858,-2635)
+  4 walks  1440 75.0,74.1 (world 1825,-2625)
+  4 walks  1440 86.2,68.4 (world 2042,-3270)
+  3 walks  1440 83.4,77.8 (world 1683,-3109)
+  3 walks  1440 16.7,39.9 (world 3140,740)
+  3 walks  1440 76.3,74.7 (world 1803,-2701)
+  3 walks  1440 77.3,73.0 (world 1865,-2760)
+  2 walks  1440 50.2,67.8 (world 2067,-1193)
+  2 walks  1440 66.5,57.9 (world 2448,-2133)
+  2 walks  1440 30.3,45.4 (world 2929,-50)
+  2 walks  1440 84.4,76.8 (world 1721,-3167)
+  2 walks  1440 17.0,30.6 (world 3497,721)
+  2 walks  1440 77.2,73.6 (world 1846,-2751)
+  1 walks  1440 79.5,68.4 (world 2046,-2886)
+  1 walks  1440 50.8,69.5 (world 2002,-1229)
+  1 walks  1440 33.8,69.4 (world 2006,-248)
+  1 walks  1440 34.2,68.7 (world 2033,-275)
+  1 walks  1440 41.2,65.3 (world 2162,-676)
+  1 walks  1440 23.2,25.4 (world 3695,360)
+  1 walks  1440 72.7,56.1 (world 2517,-2493)
+  1 walks  1440 63.1,50.7 (world 2723,-1937)
+  1 walks  1440 90.9,63.2 (world 2245,-3541)
+  1 walks  1440 67.3,71.8 (world 1913,-2183)
+  1 walks  1440 74.1,55.2 (world 2552,-2573)
+  1 walks  1440 76.0,65.1 (world 2169,-2682)
+  1 walks  1440 20.0,33.9 (world 3369,545)
+  1 walks  1440 80.6,62.3 (world 2280,-2950)
+  1 walks  1440 80.3,62.2 (world 2282,-2933)
+  1 walks  1440 45.5,68.3 (world 2048,-926)
+  1 walks  1440 56.4,58.0 (world 2445,-1555)
+  1 walks  1440 75.5,76.0 (world 1750,-2654)
+  1 walks  None 0.0,0.0 (world 3477,1976)
+  1 walks  None 0.0,0.0 (world 3524,1926)
+  1 walks  None 0.0,0.0 (world 3570,1875)
+  1 walks  None 0.0,0.0 (world 3622,1819)
+  1 walks  None 0.0,0.0 (world 3668,1769)
+  1 walks  None 0.0,0.0 (world 3717,1715)
+  1 walks  1440 0.6,23.7 (world 3763,1665)
+  1 walks  1440 1.2,22.8 (world 3796,1629)
+  1 walks  1440 3.8,19.3 (world 3932,1481)
+  1 walks  1440 72.8,63.4 (world 2238,-2498)
+
+== Flagged walks ==
+field: no way  3714,1246|3852,-209                                          ours    1650  field       -  swum 0
+field: no way  3084,238|3841,30                                             ours     847  field       -  swum 0
+field: no way  3241,-705|3544,453                                           ours    2478  field       -  swum 0
+field: no way  1964,-969|3060,-1572                                         ours    2425  field       -  swum 0
+field: no way  1919,-729|3288,-585                                          ours    1776  field       -  swum 0
+field: no way  2097,-2779|2466,-3192                                        ours    1033  field       -  swum 0
+field: no way  1837,-1630|1919,-729                                         ours    1643  field       -  swum 0
+field: no way  1964,-969|2957,-1030                                         ours    1502  field       -  swum 0
+field: no way  1964,-969|2315,-1995                                         ours    1982  field       -  swum 0
+field: no way  3084,238|3499,1061                                           ours    1199  field       -  swum 0
+field: no way  1919,-729|2083,-2134                                         ours    1974  field       -  swum 0
+field: no way  1964,-969|2295,-2209                                         ours    2027  field       -  swum 0
+field: no way  2714,-431|3084,238                                           ours     954  field       -  swum 0
+field: no way  2264,-3432|2466,-3192                                        ours     438  field       -  swum 0
+field: no way  1964,-969|2051,-566                                          ours     470  field       -  swum 0
+field: no way  2678,-752|3084,238                                           ours    1930  field       -  swum 0
+field: no way  3060,-1572|3241,-705                                         ours    3634  field       -  swum 0
+field: no way  2300,-382|3241,-705                                          ours    1986  field       -  swum 0
+field: no way  1964,-969|3059,-521                                          ours    1588  field       -  swum 0
+field: no way  3084,238|3478,865                                            ours    1009  field       -  swum 0
+ours longer    1966,-2502|2445,-2105                                        ours    2410  field    1374  swum 42
+ours longer    2564,-2508|2856,-2160                                        ours    1100  field     651  swum 35
+ours longer    2924,-2817|2864,-1913                                        ours    2660  field    1194  swum 0
+ours longer    1966,-2502|2440,-1982                                        ours    1151  field     749  swum 29
+ours longer    1924,-2791|2315,-1995                                        ours    1521  field    1056  swum 30
+ours longer    1539,-1795|1924,-2791                                        ours    1588  field    1083  swum 0
+ours longer    1678,-3010|2856,-2160                                        ours    3372  field    2000  swum 109
+ours longer    3704,383|3636,1005                                           ours    1204  field     846  swum 0
+ours longer    1678,-3010|2323,-2336                                        ours    1883  field    1307  swum 0
+ours longer    1676,-1713|2131,-941                                         ours    1383  field     956  swum 153
+ours longer    2924,-2817|2854,-1808                                        ours    2796  field    1267  swum 0
+ours longer    1555,-2554|2307,-3027                                        ours    1364  field     974  swum 21
+ours longer    1924,-2791|2062,-3378                                        ours    1085  field     623  swum 310
+ours longer    1896,-183|2327,-1152                                         ours    1762  field    1193  swum 233
+ours longer    1361,-2228|2126,-1184                                        ours    1976  field    1462  swum 167
+ours longer    1714,-3422|2134,-3546                                        ours    1839  field    1010  swum 0
+ours longer    1466,-1902|2126,-1184                                        ours    1640  field    1102  swum 167
+ours longer    3289,770|3704,383                                            ours    1128  field     680  swum 0
+ours longer    2504,-2804|3139,-1775                                        ours    2548  field    1413  swum 35
+ours longer    1317,-1994|1924,-2791                                        ours    1730  field    1108  swum 0
+ours longer    1458,-2378|1924,-2791                                        ours    1439  field     695  swum 0
+ours longer    2676,-2700|2677,-1780                                        ours    2193  field    1371  swum 0
+ours longer    1466,-1902|1732,-2322                                        ours     896  field     598  swum 0
+ours longer    1714,-3422|2062,-3378                                        ours    1606  field     809  swum 0
+ours longer    1458,-2378|2328,-3525                                        ours    2754  field    1684  swum 210
+ours longer    1317,-1994|1732,-2322                                        ours    1043  field     655  swum 0
+ours longer    1757,-2172|2752,-2433                                        ours    1569  field    1162  swum 31
+ours longer    1555,-2554|2091,-2902                                        ours    1177  field     692  swum 35
+ours longer    1353,-2336|1732,-2322                                        ours     938  field     498  swum 0
+ours longer    2676,-2700|2854,-1808                                        ours    2549  field    1273  swum 35
+ours longer    2097,-2779|2942,-2510                                        ours    2238  field    1068  swum 25
+ours longer    2062,-3378|2747,-2196                                        ours    3576  field    1567  swum 182
+ours longer    1361,-2228|1678,-3010                                        ours    2192  field    1566  swum 0
+ours longer    2129,-2405|2864,-1913                                        ours    1636  field    1018  swum 30
+ours longer    2677,-1780|2949,-2984                                        ours    2622  field    1573  swum 111
+ours longer    2735,-3550|2752,-2433                                        ours    3228  field    1288  swum 0
+ours longer    2235,-2515|2564,-2508                                        ours     867  field     508  swum 0
+ours shorter   1941,-1976|2315,-1995                                        ours     389  field     616  swum 26
+ours shorter   1714,-3422|1918,-3152                                        ours     338  field     520  swum 0
+ours: no way   TRAINER_SKINNING_6288|TOWN_SPLINTERTREE_POST                 ours       -  field    1628  swum 36
+ours: no way   TRAINER_SKINNING_6288|INN_12196                              ours       -  field    1628  swum 36
+ours: no way   TRAINER_HUNTER_3963|TOWN_SPLINTERTREE_POST                   ours       -  field    1591  swum 105
+ours: no way   TRAINER_HUNTER_3963|INN_12196                                ours       -  field    1591  swum 105
+ours: no way   BORDER_ASHENVALE_TO_AZSHARA|TOWN_SPLINTERTREE_POST           ours       -  field    1653  swum 0
+ours: no way   BORDER_ASHENVALE_TO_AZSHARA|INN_12196                        ours       -  field    1653  swum 0
+ours: no way   TRAINER_PET_4320|INN_12196                                   ours       -  field    1629  swum 36
+ours: no way   TRAINER_PET_4320|TOWN_SPLINTERTREE_POST                      ours       -  field    1629  swum 36
+ours: no way   TRAINER_HERBALISM_3965|INN_12196                             ours       -  field    1631  swum 36
+ours: no way   TOWN_SPLINTERTREE_POST|TRAINER_ALCHEMY_3964                  ours       -  field    1632  swum 39
+ours: no way   INN_12196|BOOK_COOKING_3955                                  ours       -  field    1633  swum 39
+ours: no way   TOWN_SPLINTERTREE_POST|TRAINER_HERBALISM_3965                ours       -  field    1615  swum 39
+ours: no way   TOWN_SPLINTERTREE_POST|BOOK_COOKING_3955                     ours       -  field    1633  swum 39
+ours: no way   INN_12196|TRAINER_ALCHEMY_3964                               ours       -  field    1632  swum 39
+ours: no way   2765,-984|3163,-1918                                         ours       -  field    2185  swum 41
+ours: no way   3341,-191|3704,210                                           ours       -  field    1743  swum 0
+ours: no way   1909,-609|2160,-1538                                         ours       -  field    1087  swum 0
+ours: no way   2362,608|2496,6                                              ours       -  field     758  swum 0
+ours: no way   3288,-585|4123,249                                           ours       -  field    2252  swum 0
+ours: no way   2362,608|3361,659                                            ours       -  field    1574  swum 0
+ours: no way   2445,-2105|3163,-1918                                        ours       -  field     867  swum 0
+ours: no way   3101,-1414|3046,-1024                                        ours       -  field    2323  swum 0
+ours: no way   2496,6|3136,770                                              ours       -  field    1360  swum 0
+ours: no way   2362,608|3854,622                                            ours       -  field    1898  swum 0
+ours: no way   1909,-609|2320,394                                           ours       -  field    1478  swum 0
+ours: no way   2949,-2984|2942,-2510                                        ours       -  field     493  swum 0
+ours: no way   3163,-1918|3502,-509                                         ours       -  field    2582  swum 0
+ours: no way   2362,608|3347,1017                                           ours       -  field    2029  swum 0
+ours: no way   3341,-191|3499,1061                                          ours       -  field    2153  swum 0
+ours: no way   1909,-609|3092,-709                                          ours       -  field    1270  swum 0
+ours: no way   2561,584|3341,-191                                           ours       -  field    1443  swum 0
+ours: no way   2498,488|3136,770                                            ours       -  field    1539  swum 0
+ours: no way   3059,-521|3136,770                                           ours       -  field    1670  swum 0
+ours: no way   3155,576|4123,249                                            ours       -  field    1167  swum 0
+ours: no way   1909,-609|2542,-1710                                         ours       -  field    1393  swum 0
+ours: no way   1909,-609|2849,228                                           ours       -  field    1476  swum 86
+ours: no way   3235,2293|4103,1294                                          ours       -  field    1327  swum 1198
+ours: no way   3088,450|4123,249                                            ours       -  field    1145  swum 0

@@ -1,0 +1,210 @@
+Detour navmesh, navsim duskwood: slope 50 deg, climb 1.0 yd, 0.5 yd columns; Fastest routes
+5711 lines (268 stretches in the zone), 60 node pairs, 400 sampled pairs; flagged: {'ours shorter': 3, 'field: no way': 20, 'ours longer': 33}
+
+== 1. Our lines over ground the field can't walk (grouped by 100 yd; steps that failed) ==
+ 10  Duskwood 71.5,49.2 (world -10601,-1096)  ['road', 'trail']  ['dz +0', 'dz +1', 'dz -0', 'dz -17']
+  8  Duskwood 34.3,27.9 (world -10218,-93)  ['trail']  ['dz +1', 'dz +4', 'dz -0', 'dz -1']
+  7  Duskwood 71.5,76.4 (world -11091,-1098)  ['trail']  ['dz +11', 'dz +6', 'dz +8', 'dz -10']
+  7  Duskwood 67.9,71.8 (world -11009,-1000)  ['trail']  ['dz +0', 'dz +1', 'dz +13', 'dz -0']
+  6  Duskwood 50.2,80.3 (world -11162,-523)  ['trail']  ['dz +1', 'dz +10', 'dz +16', 'dz -1']
+  6  Duskwood 49.6,69.4 (world -10966,-506)  ['trail']  ['dz +1', 'dz -0', 'dz -1']
+  6  Duskwood 23.8,82.8 (world -11206,192)  ['trail']  ['dz +8', 'dz +9', 'dz -10', 'dz -6']
+  6  Duskwood 38.3,26.3 (world -10189,-202)  ['trail']  ['dz +11', 'dz +12', 'dz +2', 'dz +4']
+  6  Duskwood 70.9,44.2 (world -10512,-1081)  ['trail']  ['dz +13', 'dz +16', 'dz -12', 'dz -3']
+  6  Duskwood 59.3,66.5 (world -10913,-768)  ['trail']  ['dz +0', 'dz -1', 'dz -2', 'dz -4']
+  5  Duskwood 71.3,80.2 (world -11161,-1091)  ['trail']  ['dz +10', 'dz +4', 'dz +5', 'dz -9']
+  5  Duskwood 26.5,81.7 (world -11187,117)  ['trail']  ['dz +13', 'dz +2', 'dz -3', 'off']
+  5  Duskwood 37.9,22.7 (world -10125,-191)  ['trail']  ['dz +1', 'dz -0']
+  5  Duskwood 67.8,59.6 (world -10790,-997)  ['trail']  ['dz +1', 'dz +3', 'dz -3']
+  5  Duskwood 54.1,80.8 (world -11172,-628)  ['trail']  ['dz +3', 'dz +4', 'dz +9', 'dz -1']
+  5  Duskwood 75.2,77.0 (world -11103,-1196)  ['trail']  ['dz -1', 'dz -4', 'dz -7', 'off']
+  4  Duskwood 30.9,29.9 (world -10255,-1)  ['trail']  ['dz +1', 'dz +2', 'dz -1', 'dz -2']
+  4  Duskwood 43.3,80.2 (world -11160,-335)  ['trail']  ['dz +9', 'dz -10', 'dz -11', 'dz -12']
+  4  Duskwood 62.9,23.6 (world -10142,-866)  ['trail']  ['dz +0', 'dz -1']
+  4  Duskwood 46.2,71.5 (world -11004,-415)  ['trail']  ['dz +2', 'dz -1', 'dz -3']
+  4  Duskwood 56.9,65.9 (world -10903,-703)  ['trail']  ['dz +1', 'dz +5', 'dz -0', 'dz -1']
+  4  Duskwood 41.7,78.6 (world -11132,-292)  ['trail']  ['dz +0', 'dz -0', 'dz -12', 'dz -2']
+  4  Duskwood 42.8,69.2 (world -10962,-323)  ['trail']  ['dz +1', 'dz +3', 'dz +4', 'dz -2']
+  4  Duskwood 63.9,55.2 (world -10711,-891)  ['trail']  ['dz +6', 'dz -11', 'dz -16', 'dz -9']
+  4  Duskwood 37.5,84.5 (world -11238,-180)  ['trail']  ['off']
+  4  Duskwood 35.2,66.7 (world -10917,-118)  ['trail']  ['dz +7', 'dz -0', 'dz -14', 'dz -2']
+  4  Duskwood 48.8,38.3 (world -10405,-484)  ['trail']  ['dz +2', 'dz -1']
+  4  Duskwood 64.0,78.4 (world -11128,-894)  ['trail']  ['dz +1', 'dz +12', 'dz -3']
+  3  Duskwood 74.7,49.3 (world -10604,-1184)  ['road', 'trail']  ['dz +1', 'dz +2', 'dz -2']
+  3  Duskwood 69.6,32.5 (world -10301,-1046)  ['trail']  ['dz +0', 'dz +1', 'dz +5']
+  3  Duskwood 51.9,68.9 (world -10957,-567)  ['trail']  ['dz +0', 'dz -13', 'dz -4']
+  3  Duskwood 59.8,43.7 (world -10503,-781)  ['trail']  ['dz +1', 'dz +12', 'dz +2']
+  3  Duskwood 70.1,54.2 (world -10692,-1060)  ['trail']  ['dz -1', 'dz -5', 'off']
+  3  Duskwood 73.9,36.6 (world -10375,-1163)  ['trail']  ['dz +0', 'off']
+  3  Duskwood 61.8,22.3 (world -10118,-834)  ['trail']  ['dz -1']
+  3  Duskwood 29.8,77.1 (world -11104,28)  ['trail']  ['dz +3', 'dz -11', 'dz -7']
+  3  Duskwood 85.9,36.8 (world -10380,-1485)  ['trail']  ['dz -10', 'off']
+  3  Duskwood 45.9,78.3 (world -11126,-405)  ['trail']  ['dz -2', 'dz -3', 'dz -8']
+  3  Duskwood 45.8,51.2 (world -10638,-402)  ['trail']  ['dz -2', 'off']
+  3  Duskwood 41.2,22.4 (world -10120,-280)  ['trail']  ['dz +0', 'dz +12', 'dz +2']
+  3  Duskwood 75.2,72.5 (world -11022,-1198)  ['trail']  ['dz -6', 'off']
+  3  Duskwood 63.8,80.8 (world -11171,-888)  ['trail']  ['dz +4', 'dz +7', 'dz -13']
+  2  Duskwood 19.1,53.8 (world -10685,317)  ['road']  ['dz +1', 'dz -0']
+  2  Duskwood 74.6,56.8 (world -10738,-1180)  ['road']  ['dz +0', 'dz -0']
+  2  Duskwood 74.2,44.0 (world -10509,-1171)  ['road']  ['dz -0']
+  2  Duskwood 30.4,43.4 (world -10497,12)  ['trail']  ['dz +1', 'dz +2']
+  2  Duskwood 27.2,61.1 (world -10817,99)  ['trail']  ['dz +0', 'dz -8']
+  2  Duskwood 49.6,58.9 (world -10778,-507)  ['trail']  ['dz +12', 'dz +2']
+  2  Duskwood 35.5,62.0 (world -10833,-125)  ['trail']  ['dz +1', 'dz +6']
+  2  Duskwood 33.5,55.3 (world -10712,-72)  ['trail']  ['dz +0', 'dz +2']
+  2  Duskwood 68.8,49.8 (world -10613,-1025)  ['trail']  ['dz +0', 'dz -2']
+  2  Duskwood 71.4,40.3 (world -10442,-1095)  ['trail']  ['dz +4', 'dz +5']
+  2  Duskwood 75.6,34.8 (world -10344,-1208)  ['trail']  ['dz -1', 'dz -2']
+  2  Duskwood 80.0,30.5 (world -10266,-1327)  ['trail']  ['dz +12', 'dz +9']
+  2  Duskwood 54.7,56.9 (world -10742,-644)  ['trail']  ['dz -0', 'dz -5']
+  2  Duskwood 69.0,76.8 (world -11100,-1030)  ['trail']  ['dz +9', 'dz -14']
+  2  Duskwood 25.0,71.6 (world -11006,158)  ['trail']  ['dz +1', 'dz +2']
+  2  Duskwood 24.9,59.3 (world -10785,160)  ['trail']  ['dz +3', 'dz -2']
+  2  Duskwood 23.3,77.0 (world -11103,203)  ['trail']  ['dz -2', 'dz -3']
+  2  Duskwood 56.0,51.5 (world -10644,-679)  ['trail']  ['dz -17', 'dz -2']
+  2  Duskwood 36.7,75.4 (world -11074,-157)  ['trail']  ['dz +1', 'dz +4']
+  2  Duskwood 39.3,68.1 (world -10942,-227)  ['trail']  ['dz +2', 'dz -3']
+  2  Duskwood 58.9,48.6 (world -10591,-757)  ['trail']  ['dz +0', 'dz -0']
+  2  Duskwood 65.6,58.6 (world -10772,-938)  ['trail']  ['dz +0', 'dz -0']
+  2  Duskwood 55.8,18.3 (world -10045,-673)  ['trail']  ['dz -2']
+  2  Duskwood 47.2,17.3 (world -10029,-442)  ['trail']  ['dz -0', 'dz -2']
+  2  Duskwood 10.8,31.6 (world -10285,542)  ['trail']  ['dz +4', 'dz +5']
+  2  Duskwood 9.4,36.0 (world -10364,580)  ['trail']  ['dz -1', 'dz -3']
+  2  Duskwood 78.0,19.5 (world -10067,-1273)  ['trail']  ['dz -0']
+  2  Duskwood 74.1,24.8 (world -10162,-1167)  ['trail']  ['dz -1', 'dz -2']
+  2  Duskwood 71.3,29.0 (world -10239,-1090)  ['trail']  ['dz +1', 'dz +3']
+  2  Duskwood 56.3,76.1 (world -11086,-685)  ['trail']  ['dz +1', 'dz -9']
+  2  Duskwood 74.6,64.4 (world -10876,-1180)  ['trail']  ['dz -13', 'dz -2']
+  2  Duskwood 70.1,73.5 (world -11040,-1059)  ['trail']  ['dz +2']
+  2  Duskwood 59.3,73.4 (world -11037,-766)  ['trail']  ['dz +2', 'dz -1']
+  2  Duskwood 56.4,62.3 (world -10838,-690)  ['trail']  ['dz -1']
+  1  Duskwood 20.9,82.3 (world -11198,269)  ['trail']  ['dz +7']
+  1  Duskwood 29.3,63.4 (world -10858,43)  ['trail']  ['dz +2']
+  1  Duskwood 77.6,49.9 (world -10615,-1261)  ['trail']  ['dz +3']
+  1  Duskwood 69.7,35.3 (world -10352,-1048)  ['trail']  ['dz -1']
+  1  Duskwood 43.8,81.4 (world -11182,-350)  ['trail']  ['dz -12']
+  1  Duskwood 28.7,76.7 (world -11097,58)  ['trail']  ['dz -23']
+  1  Duskwood 36.3,23.8 (world -10144,-148)  ['trail']  ['dz -1']
+  1  Duskwood 57.1,29.8 (world -10253,-710)  ['trail']  ['dz -2']
+  1  Duskwood 57.6,29.5 (world -10248,-721)  ['trail']  ['dz -1']
+  1  Duskwood 82.5,28.4 (world -10228,-1393)  ['trail']  ['dz -0']
+  1  Duskwood 50.1,79.4 (world -11146,-520)  ['trail']  ['dz -15']
+  1  Duskwood 24.4,57.2 (world -10747,176)  ['trail']  ['dz -13']
+  1  Duskwood 58.6,53.6 (world -10682,-749)  ['trail']  ['dz +2']
+  1  Duskwood 59.2,54.6 (world -10699,-766)  ['trail']  ['dz +1']
+  1  Duskwood 54.6,79.2 (world -11142,-640)  ['trail']  ['dz +4']
+  1  Duskwood 32.4,80.6 (world -11168,-41)  ['trail']  ['dz +14']
+  1  Duskwood 29.8,29.4 (world -10246,28)  ['trail']  ['dz +0']
+  1  Duskwood 23.2,85.7 (world -11260,206)  ['trail']  ['dz -4']
+  1  Duskwood 69.8,31.1 (world -10277,-1052)  ['trail']  ['dz +3']
+  1  Duskwood 57.8,73.6 (world -11041,-727)  ['trail']  ['dz -3']
+  1  Duskwood 80.5,57.2 (world -10747,-1340)  ['trail']  ['dz -2']
+  1  Duskwood 80.1,57.6 (world -10754,-1330)  ['trail']  ['dz +2']
+  1  Duskwood 62.0,80.1 (world -11158,-841)  ['trail']  ['dz +5']
+  1  Duskwood 61.7,77.3 (world -11108,-832)  ['trail']  ['dz -11']
+
+== 2. Our walks going through something (ours shorter, or the field has no way): spots on our line ==
+ 12 walks  Duskwood 91.0,40.3 (world -10441,-1625)  ['dz +10', 'dz -10', 'dz -5']
+  9 walks  Duskwood 36.9,54.1 (world -10690,-164)  ['dz +0', 'dz +1', 'dz -0']
+  3 walks  Duskwood 50.2,80.4 (world -11164,-523)  ['dz +1', 'dz -1', 'dz -10']
+  3 walks  Duskwood 50.1,79.4 (world -11146,-520)  ['dz -15']
+  3 walks  Duskwood 68.6,60.4 (world -10804,-1020)  ['dz +3', 'dz +4', 'dz -0']
+  2 walks  Duskwood 93.5,21.4 (world -10102,-1691)  ['dz +12', 'dz +17', 'off']
+  2 walks  Duskwood 93.3,27.0 (world -10202,-1686)  ['dz +8', 'off']
+  2 walks  Duskwood 93.5,32.1 (world -10295,-1692)  ['dz -13', 'off']
+  2 walks  Duskwood 93.1,37.1 (world -10385,-1679)  ['off']
+  2 walks  Duskwood 75.0,44.6 (world -10520,-1192)  ['dz +7', 'dz -0', 'dz -1']
+  1 walks  Duskwood 93.7,16.8 (world -10019,-1697)  ['dz +2', 'dz +3', 'off']
+  1 walks  Duskwood 51.0,67.6 (world -10933,-545)  ['dz +10']
+  1 walks  Duskwood 24.6,40.4 (world -10443,169)  ['dz +1', 'dz -1']
+  1 walks  Duskwood 21.1,36.6 (world -10375,263)  ['dz +2']
+  1 walks  Duskwood 76.3,50.6 (world -10628,-1228)  ['dz -1', 'off']
+  1 walks  Duskwood 70.1,52.1 (world -10654,-1060)  ['off']
+  1 walks  Duskwood 71.5,49.9 (world -10614,-1096)  ['dz +0', 'dz +2', 'off']
+  1 walks  Duskwood 73.0,66.8 (world -10920,-1139)  ['dz +3', 'dz -2']
+  1 walks  Duskwood 69.5,63.3 (world -10856,-1044)  ['dz -9']
+  1 walks  Duskwood 52.5,73.4 (world -11038,-585)  ['dz +1']
+  1 walks  Duskwood 46.0,71.4 (world -11002,-407)  ['dz +1', 'dz +3']
+  1 walks  Duskwood 45.8,51.2 (world -10638,-402)  ['dz -2', 'off']
+  1 walks  Duskwood 31.2,37.9 (world -10399,-10)  ['dz +0', 'dz +1']
+  1 walks  Duskwood 69.6,43.9 (world -10507,-1045)  ['dz +1', 'dz -5']
+  1 walks  Duskwood 42.2,65.5 (world -10896,-307)  ['dz +1', 'dz +2']
+  1 walks  Duskwood 35.3,47.0 (world -10563,-119)  ['dz -1', 'dz -3']
+  1 walks  Duskwood 33.8,41.0 (world -10455,-80)  ['dz -1']
+  1 walks  Duskwood 33.7,40.4 (world -10444,-75)  ['dz -1']
+  1 walks  Duskwood 31.4,31.0 (world -10274,-15)  ['dz +2', 'dz -0', 'dz -1']
+  1 walks  Duskwood 33.5,28.1 (world -10222,-70)  ['dz +1', 'dz -0', 'dz -1']
+  1 walks  Duskwood 36.3,23.8 (world -10144,-148)  ['dz -1']
+  1 walks  Duskwood 38.5,22.0 (world -10112,-205)  ['dz +0', 'dz +1', 'dz -0']
+  1 walks  Duskwood 47.2,17.3 (world -10029,-442)  ['dz +0', 'dz +2']
+  1 walks  Duskwood 65.2,60.8 (world -10812,-928)  ['dz +0', 'dz -0', 'dz -1']
+  1 walks  Duskwood 57.3,63.7 (world -10864,-715)  ['dz +0', 'dz -0']
+  1 walks  Duskwood 54.0,64.9 (world -10885,-626)  ['dz +1', 'dz -1']
+
+== 3. Ways we miss (ours longer, or we have no way): blocked ground the field walks across ==
+ 18 walks  Duskwood 44.3,60.2 (world -10800,-362)
+  7 walks  Duskwood 55.3,53.7 (world -10683,-660)
+  6 walks  Duskwood 56.6,24.3 (world -10154,-695)
+  6 walks  Duskwood 56.2,23.6 (world -10142,-684)
+  3 walks  Duskwood 25.7,32.4 (world -10300,140)
+  2 walks  Duskwood 25.0,34.0 (world -10329,159)
+  2 walks  Duskwood 17.2,28.0 (world -10221,369)
+  1 walks  Duskwood 26.0,29.4 (world -10246,131)
+
+== Flagged walks ==
+field: no way  REAGENT_1673|BORDER_DEADWIND_PASS_TO_DUSKWOOD                ours     455  field       -  swum 0
+field: no way  STABLE_10062|BORDER_DEADWIND_PASS_TO_DUSKWOOD                ours     505  field       -  swum 0
+field: no way  TRAINER_MINING_3137|BORDER_DEADWIND_PASS_TO_DUSKWOOD         ours     518  field       -  swum 0
+field: no way  BORDER_DUSKWOOD_TO_REDRIDGE_MOUNTAINS|BORDER_DEADWIND_PASS_TO_DUSKWOOD ours     555  field       -  swum 0
+field: no way  TRAINER_BLACKSMITHING_3136|BORDER_DEADWIND_PASS_TO_DUSKWOOD  ours     515  field       -  swum 0
+field: no way  BORDER_DEADWIND_PASS_TO_DUSKWOOD|TRAINER_ENGINEERING_1676    ours     427  field       -  swum 0
+field: no way  INN_6790|BORDER_DEADWIND_PASS_TO_DUSKWOOD                    ours     512  field       -  swum 0
+field: no way  -10688,-166|-10156,398                                       ours     820  field       -  swum 0
+field: no way  TAXI_12|BORDER_DEADWIND_PASS_TO_DUSKWOOD                     ours     416  field       -  swum 0
+field: no way  BORDER_DUSKWOOD_TO_STRANGLETHORN_VALE|BORDER_DEADWIND_PASS_TO_DUSKWOOD ours    1755  field       -  swum 0
+field: no way  -10688,-166|-10441,-1343                                     ours    1629  field       -  swum 0
+field: no way  -10933,-1159|-10688,-166                                     ours    1269  field       -  swum 0
+field: no way  -11080,-787|-10688,-166                                      ours     891  field       -  swum 0
+field: no way  -10688,-166|-10516,-525                                      ours    1436  field       -  swum 0
+field: no way  -10688,-166|-10358,12                                        ours     374  field       -  swum 0
+field: no way  REAGENT_3135|BORDER_DEADWIND_PASS_TO_DUSKWOOD                ours     372  field       -  swum 0
+field: no way  TOWN_DARKSHIRE|BORDER_DEADWIND_PASS_TO_DUSKWOOD              ours     515  field       -  swum 0
+field: no way  -11091,-382|-10688,-166                                      ours     530  field       -  swum 0
+field: no way  -10688,-166|-10106,-593                                      ours    1149  field       -  swum 0
+field: no way  -10763,-1130|-10688,-166                                     ours    1152  field       -  swum 0
+ours longer    -10943,-426|-10304,-179                                      ours    1262  field     864  swum 0
+ours longer    -10911,11|-10671,-398                                        ours    1091  field     691  swum 0
+ours longer    -10336,-819|-10336,217                                       ours    1763  field    1266  swum 0
+ours longer    -10516,-525|-10503,-107                                      ours    1624  field     983  swum 0
+ours longer    -10516,-525|-9962,-616                                       ours    2282  field    1518  swum 0
+ours longer    -10516,-525|-10512,83                                        ours    1665  field    1081  swum 0
+ours longer    -10516,-525|-10535,181                                       ours    1732  field    1152  swum 0
+ours longer    -10710,-593|-10042,-423                                      ours    1675  field     977  swum 0
+ours longer    -10559,-433|-10066,-209                                      ours    2057  field    1380  swum 0
+ours longer    -11144,-589|-10106,-593                                      ours    1643  field    1188  swum 0
+ours longer    -10904,435|-10516,-525                                       ours    1887  field    1348  swum 0
+ours longer    -10559,-433|-10042,-423                                      ours    2324  field    1505  swum 0
+ours longer    -10710,-593|-10249,-917                                      ours     884  field     597  swum 0
+ours longer    -10900,-104|-10671,-398                                      ours     956  field     601  swum 0
+ours longer    -10671,-398|-10336,217                                       ours    1541  field    1069  swum 0
+ours longer    -10720,24|-10516,-525                                        ours    1508  field     919  swum 0
+ours longer    -10900,-104|-10559,-433                                      ours    1115  field     752  swum 0
+ours longer    -10559,-433|-10106,-593                                      ours    2145  field    1322  swum 0
+ours longer    -10913,-722|-10304,-179                                      ours    1673  field    1127  swum 0
+ours longer    -10516,-525|-10156,398                                       ours    2433  field    1590  swum 0
+ours longer    -11072,-968|-10304,-179                                      ours    1975  field    1426  swum 0
+ours longer    -10516,-525|-10336,217                                       ours    1913  field    1310  swum 0
+ours longer    -10710,-593|-10336,-819                                      ours     765  field     473  swum 0
+ours longer    -10720,24|-10337,-343                                        ours    1534  field    1068  swum 0
+ours longer    -10516,-525|-10358,12                                        ours    1795  field    1175  swum 0
+ours longer    -11080,268|-10516,-525                                       ours    1711  field    1237  swum 0
+ours longer    -10337,-343|-10106,-593                                      ours    2384  field    1577  swum 0
+ours longer    -10512,83|-10337,-343                                        ours    1692  field    1236  swum 0
+ours longer    -10336,217|-10106,-593                                       ours    1357  field     898  swum 0
+ours longer    -10559,-433|-10156,398                                       ours    2220  field    1500  swum 0
+ours longer    -10671,-398|-10512,83                                        ours    1293  field     840  swum 0
+ours longer    -10915,-547|-10516,-525                                      ours     886  field     606  swum 0
+ours longer    -10336,217|-9962,-616                                        ours    1349  field     968  swum 122
+ours shorter   BORDER_DUSKWOOD_TO_REDRIDGE_MOUNTAINS|BORDER_DUSKWOOD_TO_DEADWIND_PASS ours     604  field    1096  swum 14
+ours shorter   -11281,-532|-10915,-547                                      ours     383  field     655  swum 0
+ours shorter   -11281,-532|-10241,-1160                                     ours    1304  field    1582  swum 0
