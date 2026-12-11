@@ -37,6 +37,10 @@ CACHE = os.path.join(HERE, "cache")
 # name: (zone area ids the checks keep to, the zone's uiMap for coordinates, neighbours' uiMaps)
 ZONES = {"stv": ([33], 1434, [1431])}
 ZONES["stv45"] = ZONES["stv"]
+# zones checked on a continent mesh only (NAVSIM_ENGINE=detour NAVSIM_MESH=w0 / w1)
+ZONES.update({"elwynn": ([12], 1429, []), "westfall": ([40], 1436, []), "duskwood": ([10], 1431, []),
+              "redridge": ([44], 1433, []), "lochmodan": ([38], 1432, []), "durotar": ([14], 1411, []),
+              "ashenvale": ([331], 1440, [])})
 STEP = 12.0          # yd between samples along a line
 LINE_DETOUR = 4.0    # a step's walk may be this many times its length (plus 20 yd) before it counts as no way
 MAX_PAIR = 2000.0    # yd: node pairs further apart aren't checked
@@ -156,14 +160,16 @@ LUA_BLOCKED = "return function(x, y) return addon.RoadNet:BlockedAt(0, x, y) and
 
 
 def runtime():
-    """The addon, headless. NAVSIM_BLOCKED=<path>: a Blocked.lua to use instead of the shipped one (a trial)."""
+    """The addon, headless. NAVSIM_BLOCKED=<path> / NAVSIM_ROADS=<path>: a Blocked.lua / Roads.lua to use instead of the
+    shipped one (a trial, or the old one to compare with)."""
     import harness
     lua = harness.new_runtime()
     lua.execute(harness.PRELUDE)
-    alt = os.environ.get("NAVSIM_BLOCKED")
-    if alt:
-        lua.eval("function(src) local f = assert(loadstring(src)); f('Mapzeroth', addon); addon.RoadNet:Reset() end")(
-            open(alt, encoding="utf-8").read())
+    for env in ("NAVSIM_BLOCKED", "NAVSIM_ROADS"):      # NAVSIM_ROADS: a Roads.lua the same way
+        alt = os.environ.get(env)
+        if alt:
+            lua.eval("function(src) local f = assert(loadstring(src)); f('Mapzeroth', addon); addon.RoadNet:Reset() end")(
+                open(alt, encoding="utf-8").read())
     return lua
 
 
@@ -183,17 +189,23 @@ def make_field(name):
         return Lite(name)
     import detour
     import quads
-    base = name[:-2] if name.endswith("45") else name
-    q = quads.load(0)
+    mesh = os.environ.get("NAVSIM_MESH", name)          # NAVSIM_MESH=w0: a continent mesh
+    F = detour.DtField(mesh, None)
+    q = quads.load(F.meta["instance"])
 
     def ground(x, y):
         r, c = int((quads.ORIGIN - x) // quads.SP) - q["q0r"], int((quads.ORIGIN - y) // quads.SP) - q["q0c"]
         if 0 <= r < q["ground"].shape[0] and 0 <= c < q["ground"].shape[1]:
             return float(q["ground"][r, c])
         return float("nan")
-    F = detour.DtField(name, ground)
-    h = HOME[base]
-    F.home = F.snap(*h)[:3]
+    F.ground = ground
+    cov = os.path.join(detour.CACHE, mesh + "_dt", "cover.npz")
+    if os.path.exists(cov) and mesh not in HOME:      # main ground: the mesh's cover (reached from our nodes)
+        z = np.load(cov)
+        F.cover, F.cover_r0, F.cover_c0 = z["cover"], int(z["r0"]), int(z["c0"])
+    else:
+        base = name[:-2] if name.endswith("45") else name
+        F.home = F.snap(*HOME[base])[:3]
     return F
 
 
@@ -503,6 +515,7 @@ def main(name, workers, npairs):
                                                         "%.0f" % fl if fl else "-", "%.0f" % swum if swum else "0"))
     path = os.path.join(HERE, "%s_report.txt" % (name + os.environ.get("NAVSIM_TAG", "")))
     open(path, "w", newline="\n", encoding="utf-8").write("\n".join(out) + "\n")
+    os.makedirs(os.path.join(CACHE, name), exist_ok=True)
     json.dump(dict(results=results, line_bad=line_bad, pieces=pieces, nodes=[(n["id"], n["x"], n["y"]) for n in nodes]),
               open(os.path.join(CACHE, name, "compare%s.json" % os.environ.get("NAVSIM_TAG", "")), "w"))
     print("wrote %s (%.0fs)" % (path, time.time() - t0))

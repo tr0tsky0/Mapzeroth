@@ -16,6 +16,10 @@ models placed in the map files), each its centre-line joined to the road at both
 Output coordinates are world yards as C_Map.GetWorldPosFromMapPos gives them: x = world X (north),
 y = world Y (west), keyed by the continent's instance map id (0 Eastern Kingdoms, 1 Kalimdor).
 Report: tools/roads_report.txt.
+
+With --detour (after tools/navsim/detour.py world), the textured road is cut wherever the continent's Detour navmesh
+can't walk it (cut_by_mesh): textures painted where no one walks, such as the Gurubashi Arena's stairs. Hand links
+and bridges are added after the cut, so they're kept.
 """
 import json
 import os
@@ -424,6 +428,98 @@ def drop_roads(polys, instance, log):
     return out
 
 
+MESH_STEP = 12.0        # yd between the samples a road is walked by on the mesh
+MESH_DETOUR = 4.0       # a step's walk may be this many times its length (plus 20 yd)
+MESH_MIN = 20.0         # yd: pieces left shorter than this after a cut go
+MESH_REACH = 3          # samples (~36 yd) each side: a failed step is only cut when the mesh can't get round it
+                        # from that far back to that far on (a wall), not when the line just drifts up a bank
+MESH_SNAP = 8.0         # yd: a sample stands on the mesh nearest it within this (road lines hug ravine walls, and
+                        # Douglas-Peucker cuts corners: a line a few yards up a cliff is still the road below)
+
+
+def cut_by_mesh(polys, instance, log, report):
+    """Splits each road where a MESH_STEP step can't be walked on the continent's Detour navmesh (tools/navsim
+    detour.py world): no mesh within MESH_SNAP yd of the ground under it, or no walk within MESH_DETOUR times the step."""
+    import math
+    sys.path.insert(0, os.path.join(HERE, "..", "navsim"))
+    import detour
+    import quads
+    name = "w%d" % instance
+    if not os.path.exists(os.path.join(detour.CACHE, name + "_dt", "navmesh.bin")):
+        log("  no navmesh for instance %d: roads not cut" % instance)
+        return polys
+    m = detour.Mesh(name)
+    q = detour.quads_of(instance)
+
+    def snap(x, y):
+        r, k = int((quads.ORIGIN - x) // quads.SP) - q["q0r"], int((quads.ORIGIN - y) // quads.SP) - q["q0c"]
+        if not (0 <= r < q["ground"].shape[0] and 0 <= k < q["ground"].shape[1]):
+            return []
+        g = float(q["ground"][r, k])
+        if g != g:
+            return []
+        out = []       # the mesh nearest a few heights round the quad's ground: a ravine floor below a ledge
+        for dz in (0, -6, -12, 6):
+            s = m.nearest(x, y, g + dz, (MESH_SNAP, 4.0, MESH_SNAP))
+            if s and math.hypot(s[0] - x, s[1] - y) <= MESH_SNAP and all(abs(s[2] - o[2]) > 1 for o in out):
+                out.append(s)
+        return out
+
+    def walks(us, vs, d):
+        for u in us:
+            for v in vs:
+                r = m.path(u[:3], v[:3], ext=(0.5, 1.0, 0.5))
+                if r is not None and r[3] and r[0] <= MESH_DETOUR * d + 20:
+                    return True
+        return False
+
+    out, cut, steps = [], [], 0
+    for poly in polys:
+        run = [tuple(poly[0])]
+        # the whole line's samples, so a failed step can look MESH_REACH samples back and on past its own segment
+        allp, seg = [], []
+        for j, (a, b) in enumerate(zip(poly, poly[1:])):
+            n = max(1, int(math.dist(a, b) // MESH_STEP))
+            allp += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+            seg += [j] * n
+        allp.append(tuple(poly[-1]))
+        alls = [snap(*v) for v in allp]
+        along = [0.0]
+        for u, v in zip(allp, allp[1:]):
+            along.append(along[-1] + math.dist(u, v))
+
+        def ok(k):
+            if walks(alls[k], alls[k + 1], math.dist(allp[k], allp[k + 1])):
+                return True
+            a0, b0 = max(0, k - MESH_REACH), min(len(allp) - 1, k + 1 + MESH_REACH)
+            return walks(alls[a0], alls[b0], along[b0] - along[a0])
+        good = [ok(k) for k in range(len(allp) - 1)]
+        base = 0
+        for j, (a, b) in enumerate(zip(poly, poly[1:])):
+            n = max(1, int(math.dist(a, b) // MESH_STEP))
+            samp = allp[base:base + n + 1]
+            for i in range(n):
+                steps += 1
+                if good[base + i]:
+                    continue
+                if i > 0:
+                    run.append((round(samp[i][0]), round(samp[i][1])))
+                if len(run) >= 2:
+                    out.append(run)
+                cut.append(((samp[i][0] + samp[i + 1][0]) / 2, (samp[i][1] + samp[i + 1][1]) / 2))
+                run = [(round(samp[i + 1][0]), round(samp[i + 1][1]))]
+            base += n
+            if tuple(b) != run[-1]:
+                run.append(tuple(b))
+        if len(run) >= 2:
+            out.append(run)
+    out = [p for p in out if Graph.length(p) >= MESH_MIN]
+    log("  navmesh cut: %d of %d steps unwalkable, %d -> %d polylines" % (len(cut), steps, len(polys), len(out)))
+    for x, y in cut:
+        report.append("    cut at world %.0f,%.0f" % (x, y))
+    return out
+
+
 def add_links(polys, instance, log):
     """Hand-drawn links for this continent, each end snapped onto the nearest road (a point put into that road's
     line when it falls between two of its points), so RoadNet joins them: it joins lines where they share a point."""
@@ -557,8 +653,10 @@ def main():
         pixels = continent_skeleton(c, wdt_id, set(allow[str(wdt_id)]["roads"]), log)
         polys = build(pixels, log, **opts)
         polys = drop_roads(polys, instance, log)
-        add_links(polys, instance, log)
         detail = []
+        if "--detour" in sys.argv:
+            polys = cut_by_mesh(polys, instance, log, detail)
+        add_links(polys, instance, log)
         add_bridges(polys, c, wdt_id, log, detail)
         lines.extend(detail)
         verts = sum(len(p) for p in polys)

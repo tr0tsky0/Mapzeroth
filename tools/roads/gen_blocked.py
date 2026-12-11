@@ -58,8 +58,9 @@ if FINE:
     CELL = quads.SP
     MIN_CELLS, FILL, TRAIL_SPECK = MIN_CELLS * 4, FILL * 4, TRAIL_SPECK * 4
     MIN_SPUR, LOOP, MIN_COMP, SHORT, DP_EPS = MIN_SPUR * 2, LOOP * 2, MIN_COMP * 2, SHORT * 2, DP_EPS * 2
-# --detour <window> (trial, 2026-12-10): inside that navsim window's zone, a quad is open where the Detour navmesh's
-# main ground (or water surface) covers it, blocked where it doesn't (tools/navsim/detour.py cover()).
+# --detour <window> (2026-12-10): inside that navsim window's zone (or, for "world", every continent's mesh:
+# tools/navsim/detour.py world), a quad is open where the Detour navmesh's main ground covers it and blocked where it
+# doesn't; deep water keeps the old rule (tools/navsim/detour.py cover()).
 DETOUR = sys.argv[sys.argv.index("--detour") + 1] if "--detour" in sys.argv else None
 if "--out" in sys.argv:
     OUT = os.path.abspath(sys.argv[sys.argv.index("--out") + 1])
@@ -73,20 +74,27 @@ def detour_override(instance, q, b, log):
     import json
     import audit_detours
     import compare
-    d = os.path.join(compare.CACHE, DETOUR + "_dt")
-    if json.load(open(os.path.join(d, "meta.json")))["instance"] != instance:
+    world = DETOUR == "world"
+    d = os.path.join(compare.CACHE, ("w%d" % instance if world else DETOUR) + "_dt")
+    if not os.path.exists(os.path.join(d, "cover.npz")) or \
+            json.load(open(os.path.join(d, "meta.json")))["instance"] != instance:
         return b
     z = np.load(os.path.join(d, "cover.npz"))
     cov, R0, C0 = z["cover"], int(z["r0"]) - q["q0r"], int(z["c0"]) - q["q0c"]
     H, W = cov.shape
     rs, cs = slice(max(R0, 0), min(R0 + H, b.shape[0])), slice(max(C0, 0), min(C0 + W, b.shape[1]))
     c = cov[rs.start - R0:rs.stop - R0, cs.start - C0:cs.stop - C0]
-    zone_of = audit_detours.zone_of_area()
-    areas = compare.ZONES[DETOUR][0]
-    ids = [int(i) for i in np.unique(q["area"]) if zone_of.get(int(i), int(i)) in areas]
-    inzone = np.isin(q["area"][rs, cs], ids)
+    if world:       # everywhere the mesh's map tiles reach
+        inzone = np.ones(c.shape, bool)
+    else:
+        zone_of = audit_detours.zone_of_area()
+        areas = compare.ZONES[DETOUR][0]
+        ids = [int(i) for i in np.unique(q["area"]) if zone_of.get(int(i), int(i)) in areas]
+        inzone = np.isin(q["area"][rs, cs], ids)
     old = b[rs, cs]
-    new = np.where(inzone, ~np.isin(c, (1, 2)), old)
+    # Deep water (swim only, 2) keeps the old map's say: RoadNet doesn't price swimming outside its hand-drawn
+    # RoadWater, so opening every lake and channel would have routes "walk" across them at running speed.
+    new = np.where(inzone & (c != 2), c != 1, old)
     log("  detour %s: %d quads in the zone, blocked %d -> %d (opened %d, closed %d)" % (
         DETOUR, inzone.sum(), (old & inzone).sum(), (new & inzone).sum(), (old & ~new).sum(), (~old & new).sum()))
     b = b.copy()

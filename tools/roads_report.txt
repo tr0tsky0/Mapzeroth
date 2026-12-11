@@ -1,16 +1,428 @@
 Eastern Kingdoms (WDT 775971, instance 0)
-  736 tiles, 252 with road (58s)
-  skeleton 80622 px (279s)
+  736 tiles, 252 with road (54s)
+  skeleton 80622 px (241s)
   traced 1780 edges
   joined 104 facing ends, 153 ends to nearby road
   6 shapes of road to remove: 113 segments dropped
+  navmesh cut: 409 of 11793 steps unwalkable, 1140 -> 1007 polylines
   dun_morogh: 1 hand-drawn links, 2 ends joined to road
   hinterlands: 14 hand-drawn links, 15 ends joined to road
   arathi: 13 hand-drawn links, 3 ends joined to road
   epl: 5 hand-drawn links, 6 ends joined to road
   redridge: 9 hand-drawn links, 9 ends joined to road
-  6 bridges joined into the roads, 23 left out (no road at both ends)
+  searing_gorge: 1 hand-drawn links, 0 ends joined to road
+  7 bridges joined into the roads, 23 left out (no road at both ends)
+    cut at world -10432,-2050
+    cut at world -10445,-2053
+    cut at world -10455,-2064
+    cut at world -10470,-2071
+    cut at world -1648,1515
+    cut at world -10334,-1755
+    cut at world -10344,-1762
+    cut at world -10354,-1769
+    cut at world -10634,-2179
+    cut at world -10624,-2172
+    cut at world -10618,-2181
+    cut at world -1648,1505
+    cut at world -1673,1476
+    cut at world -1677,1465
+    cut at world -1678,1440
+    cut at world -1679,1402
+    cut at world -1636,1510
+    cut at world -10577,-2072
+    cut at world -10464,-1834
+    cut at world -10488,-1832
+    cut at world -1588,1486
+    cut at world -1567,1472
+    cut at world -1557,1462
+    cut at world -10627,-2150
+    cut at world -10640,-2150
+    cut at world -10656,-2147
+    cut at world -10616,-2146
+    cut at world -10521,-2220
+    cut at world -10524,-2210
+    cut at world -10524,-2197
+    cut at world -10510,-2216
+    cut at world -10503,-2202
+    cut at world -10420,-1840
+    cut at world 1540,-5525
+    cut at world -12051,-1712
+    cut at world -12040,-1696
+    cut at world -12053,-1686
+    cut at world -4155,-1398
+    cut at world -13170,292
+    cut at world -11061,-2116
+    cut at world -11070,-2124
+    cut at world -11080,-2131
+    cut at world -10482,-2092
+    cut at world -10482,-2108
+    cut at world -10498,-2078
+    cut at world -10480,-2078
+    cut at world -10557,-2210
+    cut at world -10534,-2229
+    cut at world 1698,-5673
+    cut at world 2418,2082
+    cut at world -1420,1415
+    cut at world -1390,1445
+    cut at world -1380,1455
+    cut at world -1366,1461
+    cut at world 1992,-4427
+    cut at world -1552,1447
+    cut at world -10407,-1714
+    cut at world -10416,-1708
+    cut at world -10394,-1768
+    cut at world -1652,1683
+    cut at world -1660,1696
+    cut at world -10554,-2144
+    cut at world -10558,-2155
+    cut at world -10557,-2130
+    cut at world -10532,-2136
+    cut at world -13206,321
+    cut at world -10483,-2016
+    cut at world 2408,2070
+    cut at world -13160,247
+    cut at world -10572,-3804
+    cut at world -10562,-3811
+    cut at world -10482,-1948
+    cut at world -10472,-1935
+    cut at world -10463,-2013
+    cut at world -10474,-2008
+    cut at world -1781,1464
+    cut at world -1781,1490
+    cut at world -1826,1406
+    cut at world -10431,-1839
+    cut at world -10420,-1812
+    cut at world -1926,2078
+    cut at world -1927,2066
+    cut at world -10556,-3822
+    cut at world -10556,-3836
+    cut at world -10556,-3850
+    cut at world -10556,-3863
+    cut at world -10556,-3877
+    cut at world -10556,-3891
+    cut at world -10552,-3904
+    cut at world -10542,-3912
+    cut at world -10531,-3917
+    cut at world -10524,-3923
+    cut at world -10514,-3934
+    cut at world -10499,-3940
+    cut at world -10484,-3944
+    cut at world -10467,-3948
+    cut at world -10420,-3990
+    cut at world -10421,-3974
+    cut at world -10428,-3964
+    cut at world -10437,-3955
+    cut at world -10654,1109
+    cut at world -10652,1146
+    cut at world -1731,1560
+    cut at world -1758,1517
+    cut at world -13242,292
+    cut at world 2353,429
+    cut at world 2359,442
+    cut at world -10427,-2058
+    cut at world -10432,-2072
+    cut at world -10434,-2087
+    cut at world -10428,-2125
+    cut at world -10374,-1930
+    cut at world -10366,-1917
+    cut at world -10481,-2066
+    cut at world -10460,-1929
+    cut at world -10415,-1910
+    cut at world -10651,-2118
+    cut at world -10642,-2109
+    cut at world 2038,-4439
+    cut at world 2027,-4430
+    cut at world -803,1552
+    cut at world -765,1551
+    cut at world -10366,-1905
+    cut at world -10378,-1900
+    cut at world -10395,-1900
+    cut at world -10410,-1903
+    cut at world -10512,-2193
+    cut at world -10495,-2140
+    cut at world -10341,-2008
+    cut at world -10326,-2026
+    cut at world -10616,-2231
+    cut at world -10603,-2266
+    cut at world -10575,-2266
+    cut at world -10610,-2224
+    cut at world 2000,-4433
+    cut at world 1108,-2555
+    cut at world -10266,-1979
+    cut at world -10319,-2038
+    cut at world -10310,-2048
+    cut at world -10312,-2027
+    cut at world -10562,-2171
+    cut at world -10547,-2174
+    cut at world -10436,-3949
+    cut at world -10424,-3947
+    cut at world -10386,-3942
+    cut at world -10368,-3942
+    cut at world -10421,-1901
+    cut at world -10429,-1888
+    cut at world -10462,-1894
+    cut at world -10468,-1906
+    cut at world -10556,-2056
+    cut at world -10416,-2038
+    cut at world -10319,-1996
+    cut at world -10327,-1860
+    cut at world -10537,-2236
+    cut at world -10552,-2236
+    cut at world -10355,-3946
+    cut at world -10345,-3956
+    cut at world -10338,-3968
+    cut at world -10290,-1900
+    cut at world -7704,-3998
+    cut at world -7611,-4000
+    cut at world -10522,-2146
+    cut at world -1860,1859
+    cut at world -1785,1303
+    cut at world -1785,1320
+    cut at world -1781,1334
+    cut at world -10404,-1726
+    cut at world -10406,-1741
+    cut at world -10400,-1755
+    cut at world -10888,-2685
+    cut at world -10882,-2657
+    cut at world -10858,-2639
+    cut at world -10830,-2678
+    cut at world -10844,-2690
+    cut at world -10884,-2693
+    cut at world -1794,1500
+    cut at world -9608,-1906
+    cut at world -10282,-1887
+    cut at world -10292,-1866
+    cut at world -10316,-1857
+    cut at world -10470,-1920
+    cut at world -10351,-1974
+    cut at world 649,-926
+    cut at world 658,-934
+    cut at world -10325,-1855
+    cut at world -10316,-1847
+    cut at world -10298,-1826
+    cut at world -10530,-2058
+    cut at world -10394,-2063
+    cut at world -10482,-1961
+    cut at world -10490,-1960
+    cut at world -10497,-1971
+    cut at world -10272,-1934
+    cut at world -10257,-1941
+    cut at world -10250,-1953
+    cut at world -10254,-1970
+    cut at world -10274,-1927
+    cut at world -10267,-1914
+    cut at world -10273,-1899
+    cut at world -10518,-2228
+    cut at world -10547,-2271
+    cut at world -10537,-2265
+    cut at world -10528,-2254
+    cut at world -10333,-1859
+    cut at world -10346,-1849
+    cut at world -10335,-1855
+    cut at world 660,-922
+    cut at world -10352,-1840
+    cut at world -10353,-1793
+    cut at world -10396,-1718
+    cut at world -10389,-1758
+    cut at world -10385,-2078
+    cut at world -10386,-2101
+    cut at world -10404,-2126
+    cut at world -10418,-2131
+    cut at world -10623,-2224
+    cut at world -10636,-2222
+    cut at world -10646,-2204
+    cut at world -10644,-2187
+    cut at world -8870,-175
+    cut at world -10452,-2168
+    cut at world -10458,-2182
+    cut at world -10484,-2192
+    cut at world -10405,-1702
+    cut at world -10402,-1680
+    cut at world -10422,-1664
+    cut at world -11054,-3386
+    cut at world -11092,-3400
+    cut at world -11098,-3410
+    cut at world -11084,-3447
+    cut at world -9594,-1912
+    cut at world -10667,-2156
+    cut at world 1114,-2546
+    cut at world -10553,-3810
+    cut at world -10549,-3800
+    cut at world -10548,-3786
+    cut at world -10547,-3774
+    cut at world -10541,-3762
+    cut at world -10530,-3753
+    cut at world -10524,-3742
+    cut at world -10523,-3730
+    cut at world -10522,-3718
+    cut at world -10514,-3710
+    cut at world -10500,-3707
+    cut at world -10467,-3706
+    cut at world -10454,-3706
+    cut at world -10440,-3710
+    cut at world -10427,-3716
+    cut at world -10414,-3716
+    cut at world -10403,-3720
+    cut at world -10392,-3723
+    cut at world -10380,-3724
+    cut at world -10368,-3724
+    cut at world -10356,-3725
+    cut at world -10344,-3731
+    cut at world -10328,-3754
+    cut at world -10321,-3764
+    cut at world -10315,-3776
+    cut at world -10312,-3787
+    cut at world -10311,-3800
+    cut at world -10310,-3812
+    cut at world -10310,-3825
+    cut at world -10309,-3837
+    cut at world -10308,-3850
+    cut at world -10310,-3863
+    cut at world -10315,-3878
+    cut at world -10322,-3890
+    cut at world -10330,-3899
+    cut at world -10338,-3910
+    cut at world -10345,-3923
+    cut at world -10355,-3936
+    cut at world -10553,-2029
+    cut at world 3366,-4450
+    cut at world 3378,-4450
+    cut at world 3390,-4449
+    cut at world 3458,-4465
+    cut at world 1798,-5817
+    cut at world -10989,1555
+    cut at world -10988,1568
+    cut at world -10981,1577
+    cut at world -10251,-1984
+    cut at world -10257,-2004
+    cut at world 2368,433
+    cut at world -10355,-2001
+    cut at world 1631,-5686
+    cut at world 1608,-5666
+    cut at world -12060,-2375
+    cut at world -10349,-2019
+    cut at world 1596,-5668
+    cut at world 1548,-5761
+    cut at world -1622,1594
+    cut at world -1631,1584
+    cut at world -1640,1575
+    cut at world -1649,1565
+    cut at world -10534,-2020
+    cut at world -10974,1585
+    cut at world -10960,1570
+    cut at world -10949,1563
+    cut at world -5208,-707
+    cut at world -5221,-714
+    cut at world -5214,-752
+    cut at world -5204,33
+    cut at world -5219,33
+    cut at world -5234,33
+    cut at world -5248,20
+    cut at world -5182,-166
+    cut at world -5176,-178
+    cut at world -5362,-2354
+    cut at world -5373,-2358
+    cut at world -5385,-2362
+    cut at world -5396,-2366
+    cut at world -738,2243
+    cut at world -691,2236
+    cut at world -1547,1459
+    cut at world -1527,1479
+    cut at world -7111,-4270
+    cut at world -7124,-4248
+    cut at world -7138,-4226
+    cut at world -7145,-4216
+    cut at world -10610,-1943
+    cut at world -10594,-1936
+    cut at world -10585,-1939
+    cut at world -10570,-1977
+    cut at world -10566,-1990
+    cut at world -10266,-2052
+    cut at world -10253,-2048
+    cut at world -10252,-2035
+    cut at world -10250,-2023
+    cut at world -10249,-2010
+    cut at world 19,244
+    cut at world -2157,1092
+    cut at world -2166,1101
+    cut at world -2192,1126
+    cut at world -2201,1135
+    cut at world -1419,1898
+    cut at world -1410,1889
+    cut at world -1401,1879
+    cut at world -1392,1870
+    cut at world -1383,1861
+    cut at world -1374,1852
+    cut at world -1365,1842
+    cut at world -10898,-2034
+    cut at world -10910,-2027
+    cut at world -10400,-2013
+    cut at world -10386,-2008
+    cut at world -4370,-2594
+    cut at world -4379,-2603
+    cut at world -4417,-2638
+    cut at world -4426,-2647
+    cut at world -4436,-2656
+    cut at world 1602,-5658
+    cut at world 1600,-5631
+    cut at world 1598,-5617
+    cut at world 1622,-5576
+    cut at world 1635,-5565
+    cut at world -1402,1241
+    cut at world -1404,1253
+    cut at world -1408,1265
+    cut at world -1414,1290
+    cut at world -1416,1302
+    cut at world -1420,1314
+    cut at world -1426,1338
+    cut at world -12077,-2368
+    cut at world -3616,-852
+    cut at world -3605,-859
+    cut at world -3574,-877
+    cut at world -3564,-883
+    cut at world -10357,-2028
+    cut at world -10359,-2055
+    cut at world -10366,-2061
+    cut at world -10611,-1945
+    cut at world -10599,-1943
+    cut at world -10587,-1941
+    cut at world -10538,-1927
+    cut at world -10525,-1914
+    cut at world -10511,-1909
+    cut at world -10496,-1910
+    cut at world -10481,-1911
+    cut at world -1598,1716
+    cut at world -1632,1718
+    cut at world -1647,1696
+    cut at world -9597,-1898
+    cut at world -12053,-2409
+    cut at world -1914,1904
+    cut at world -1926,1904
+    cut at world -1978,1904
+    cut at world -10536,-1960
+    cut at world -10616,-1950
+    cut at world 1928,-2589
+    cut at world 1927,-2638
+    cut at world 1102,-2545
+    cut at world -12377,-2676
+    cut at world -12370,-2673
+    cut at world -12359,-2665
+    cut at world -12349,-2658
+    cut at world -10648,-1933
+    cut at world -10645,-1942
+    cut at world -10630,-1944
+    cut at world -10825,-1975
+    cut at world -10905,-1986
+    cut at world 56,455
+    cut at world 86,457
+    cut at world 99,412
+    cut at world -11129,-1893
+    cut at world -11117,-2007
+    cut at world -12246,-2788
+    cut at world -12248,-2795
+    cut at world -11609,745
   bridge added: Worgen_Footbridgebridge_02 at -778, 2257 (26 yd)
+  bridge added: bridge at -1392, 1869 (97 yd)
   bridge added: DeadwindRockBridge at -10441, -1898 (60 yd)
   bridge added: DeadwindRockBridge at -10904, -2007 (67 yd)
   bridge added: Bridge_01 at -7268, -4391 (290 yd)
@@ -39,16 +451,85 @@ Eastern Kingdoms (WDT 775971, instance 0)
   bridge left out: LavaBridge at -7531, -2181 (52 yd): road at neither end
   bridge left out: BurningRopeBridge at -7776, -2514 (52 yd): road at neither end
   bridge left out: LavaBridge at -8501, -2557 (32 yd): road at neither end
-  1188 polylines, 6262 points, 179075 yd of road
+  1057 polylines, 5845 points, 171126 yd of road
 Kalimdor (WDT 782779, instance 1)
-  988 tiles, 242 with road (83s)
-  skeleton 64900 px (216s)
+  988 tiles, 242 with road (76s)
+  skeleton 64900 px (176s)
   traced 1523 edges
   joined 156 facing ends, 248 ends to nearby road
+  navmesh cut: 68 of 10154 steps unwalkable, 864 -> 820 polylines
   stonetalon: 9 hand-drawn links, 3 ends joined to road
   needles: 17 hand-drawn links, 3 ends joined to road
   silithus: 5 hand-drawn links, 0 ends joined to road
   8 bridges joined into the roads, 15 left out (no road at both ends)
+    cut at world -2527,964
+    cut at world 5525,-2956
+    cut at world 5562,-2981
+    cut at world 5571,-2979
+    cut at world 5577,-2968
+    cut at world 5581,-2948
+    cut at world 5575,-2935
+    cut at world 5539,-2928
+    cut at world -1062,708
+    cut at world 5438,-2646
+    cut at world 5414,-2618
+    cut at world 5401,-2611
+    cut at world 5351,-2630
+    cut at world 5341,-2668
+    cut at world 5341,-2686
+    cut at world 5367,-2707
+    cut at world 5394,-2708
+    cut at world 4565,-3954
+    cut at world 5964,-2415
+    cut at world 5968,-2420
+    cut at world 5974,-2431
+    cut at world 5984,-2444
+    cut at world 5993,-2456
+    cut at world 6000,-2470
+    cut at world 6004,-2486
+    cut at world 6012,-2502
+    cut at world -896,703
+    cut at world 4533,-4172
+    cut at world 4548,-4223
+    cut at world -1175,1844
+    cut at world -1146,1948
+    cut at world 6023,-2506
+    cut at world 6046,-2491
+    cut at world -2033,2520
+    cut at world 6041,-2654
+    cut at world 6036,-2644
+    cut at world 6031,-2632
+    cut at world 6025,-2622
+    cut at world 6020,-2610
+    cut at world 6015,-2600
+    cut at world 6016,-2590
+    cut at world 6018,-2578
+    cut at world 6018,-2564
+    cut at world 6022,-2551
+    cut at world 6022,-2536
+    cut at world 6018,-2518
+    cut at world 5540,-3888
+    cut at world -794,708
+    cut at world -806,710
+    cut at world -5844,-1531
+    cut at world 2807,-3807
+    cut at world 2835,-3767
+    cut at world -2241,2581
+    cut at world -2042,2546
+    cut at world 4624,-4273
+    cut at world 4636,-4274
+    cut at world 4688,-4274
+    cut at world 4700,-4438
+    cut at world 4689,-4442
+    cut at world 4655,-4454
+    cut at world 4644,-4458
+    cut at world 4666,-4660
+    cut at world 4678,-4659
+    cut at world 4690,-4657
+    cut at world 4714,-4655
+    cut at world 4726,-4653
+    cut at world 4738,-4652
+    cut at world -938,844
   bridge added: TaurenBridge at -1179, 1812 (115 yd)
   bridge added: bridge at 6483, 422 (29 yd)
   bridge added: Bridge at 7367, -1560 (55 yd)
@@ -72,15 +553,24 @@ Kalimdor (WDT 782779, instance 1)
   bridge left out: feralasbridge at 2373, -6602 (72 yd): road at neither end
   bridge left out: feralasbridge at 2552, -6609 (72 yd): road at neither end
   bridge left out: feralasbridge at 2576, -6465 (72 yd): road at neither end
-  903 polylines, 5392 points, 169451 yd of road
+  859 polylines, 5272 points, 167528 yd of road
 Zephras Isle (WDT 7198644, instance 2991)
   72 tiles, 16 with road (2s)
-  skeleton 4338 px (12s)
+  skeleton 4338 px (9s)
   traced 132 edges
   joined 7 facing ends, 25 ends to nearby road
+  navmesh cut: 7 of 729 steps unwalkable, 84 -> 84 polylines
   zephras: 5 hand-drawn links, 3 ends joined to road
   0 bridges joined into the roads, 0 left out (no road at both ends)
-  89 polylines, 388 points, 11076 yd of road
+    cut at world 3306,946
+    cut at world 2923,951
+    cut at world 2886,951
+    cut at world 2874,951
+    cut at world 3933,987
+    cut at world 3971,985
+    cut at world 3996,984
+  89 polylines, 387 points, 10903 yd of road
 zephras water: 1 shapes
 redridge water: 2 shapes
-wrote Data\Forever\Roads.lua (160 KB) in 518s
+darkshore water: 1 shapes
+wrote Data\Forever\Roads.lua (151 KB) in 454s

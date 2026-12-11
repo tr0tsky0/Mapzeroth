@@ -161,10 +161,15 @@ def to_world(local, pl):
     yaw + 180: the other three turns put WMOs a median 4.7-21 yd off their own MODF extents."""
     px, py, pz = pl["pos"]
     X, Y, Z = ORIGIN - pz, ORIGIN - px, py
-    a = np.radians(pl["rot"][1] + 180)   # checked against every WMO's MODF extents: median 3.3 yd
-    ca, sa = np.cos(a), np.sin(a)
-    l = local * pl["scale"]
-    return np.stack([X + l[:, 0] * ca - l[:, 1] * sa, Y + l[:, 0] * sa + l[:, 1] * ca, Z + l[:, 2]], axis=1)
+    # Rz(yaw + 180) Rx(rot z) Ry(rot x): of the 48 orders and signs, the best fit both for tilted WMOs' own MODF
+    # extents (median 5.3 yd vs 7.4 yaw-only) and for tilted rocks' up axis against the slope they sit on (2026-12-10).
+    # Yaw-only left Deadwind Pass's tilted boulders lying flat across its road.
+    a, b, g = np.radians(pl["rot"][1] + 180), np.radians(pl["rot"][2]), np.radians(pl["rot"][0])
+    Rz = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    Rx = np.array([[1, 0, 0], [0, np.cos(b), -np.sin(b)], [0, np.sin(b), np.cos(b)]])
+    Ry = np.array([[np.cos(g), 0, np.sin(g)], [0, 1, 0], [-np.sin(g), 0, np.cos(g)]])
+    l = (local * pl["scale"]) @ (Rz @ Rx @ Ry).T
+    return l + np.array([X, Y, Z])
 
 
 def m2_collision(d):
@@ -266,5 +271,5 @@ def model_triangles(c, pls, bbox, log=print):
             pl["ext_err"] = err
         out.append(w[idx])
         stats["tris"] += len(idx)
-    log("  models: %(m2)d M2, %(wmo)d WMO, %(tris)d triangles, %(tilted)d tilted (pitch/roll ignored)" % stats)
+    log("  models: %(m2)d M2, %(wmo)d WMO, %(tris)d triangles, %(tilted)d tilted (pitch and roll applied)" % stats)
     return np.concatenate(out) if out else np.zeros((0, 3, 3))

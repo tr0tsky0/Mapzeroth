@@ -1,6 +1,7 @@
-"""Recast/Detour navmesh for a window (recast/navbridge.dll), and the queries compare.py needs.
+"""Recast/Detour navmesh for a window or a whole continent (recast/navbridge.dll), and the queries compare.py needs.
 
-    python tools/navsim/detour.py stv            # export the window's triangles and build cache/stv_dt/navmesh.bin
+    python tools/navsim/detour.py stv            # build.py's window -> cache/stv_dt/navmesh.bin
+    python tools/navsim/detour.py world          # each continent -> cache/w<instance>_dt/navmesh.bin, and cover.npz
 
 Build the DLL first (VS 2022 with the C++ workload; Recast cloned to WoW Addons\\tools\\recastnavigation):
     cmake -S tools/navsim/recast -B tools/navsim/recast/build -G "Visual Studio 17 2022" -A x64
@@ -29,18 +30,27 @@ import geom      # noqa: E402
 CACHE = os.path.join(HERE, "cache")
 DLL = os.path.join(HERE, "recast", "build", "Release", "navbridge.dll")
 AREA_SWIM, AREA_GROUND = 1, 63
-DEEP = 2.0
+DEEP = 1.2                 # yd of water over the ground: swum (a player swims in water about half their height)
 SLOPE = 50.0
+TW = geom.TILE / 4         # a mesh tile: a quarter of a map tile, so blocks of map tiles line up with mesh tiles
+ORIG = (-geom.ORIGIN, 0.0, -geom.ORIGIN)
+BLOCK = 8                  # map tiles a side built at once
 # cs, ch, slope, height, climb, radius, tileSize, maxEdgeLen, maxError, minRegion, mergeRegion, detailDist, detailError
-PARAMS = dict(cs=0.5, ch=0.25, slope=SLOPE, height=2.0, climb=1.0, radius=0.5, tileSize=256, maxEdgeLen=12.0,
+PARAMS = dict(cs=TW / 256, ch=0.25, slope=SLOPE, height=2.0, climb=1.0, radius=0.5, tileSize=256, maxEdgeLen=12.0,
               maxError=1.3, minRegion=8, mergeRegion=20, detailDist=3.0, detailError=0.25)
 
 
 def lib():
     d = ctypes.CDLL(DLL)
-    f, i, p, u = ctypes.POINTER(ctypes.c_float), ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint)
-    d.nb_build.argtypes = [f, ctypes.POINTER(ctypes.c_ubyte), i, f, ctypes.c_char_p, i]
+    f, i, p, u = ctypes.POINTER(ctypes.c_float), ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64)
+    ub = ctypes.POINTER(ctypes.c_ubyte)
+    d.nb_header.argtypes = [ctypes.c_char_p, f, ctypes.c_float]
+    d.nb_header.restype = i
+    d.nb_build.argtypes = [f, ub, i, f, f, i, i, i, i, ctypes.c_char_p, i]
     d.nb_build.restype = i
+    d.nb_flood.argtypes = [p, f, i, f]
+    d.nb_flood.restype = i
+    d.nb_cover.argtypes = [p, f, i, ctypes.c_float, ctypes.c_float, ctypes.c_float, ub]
     d.nb_open.argtypes = [ctypes.c_char_p]
     d.nb_open.restype = p
     d.nb_close.argtypes = [p]
@@ -48,7 +58,7 @@ def lib():
     d.nb_nearest.restype = i
     d.nb_path.argtypes = [p, f, f, f, f, i, f]
     d.nb_path.restype = i
-    d.nb_area.argtypes = [p, ctypes.c_uint]
+    d.nb_area.argtypes = [p, ctypes.c_uint64]
     d.nb_area.restype = i
     return d
 
@@ -75,9 +85,19 @@ def terrain_triangles(T, deep):
     return tris[ok], under[ok]
 
 
+def quads_of(instance):
+    import quads
+    if instance not in quads_of.cache:
+        quads_of.cache[instance] = quads.load(instance)
+    return quads_of.cache[instance]
+
+
+quads_of.cache = {}
+
+
 def water_triangles(T, instance, ty0, tx0):
     import quads
-    q = quads.load(instance)
+    q = quads_of(instance)
     H, W = T.inner.shape
     R0, C0 = ty0 * quads.Q - q["q0r"], tx0 * quads.Q - q["q0c"]
     w = np.full((H, W), np.nan, np.float32)
@@ -109,36 +129,97 @@ def to_recast(tris):
     return np.ascontiguousarray(tris[:, :, [1, 2, 0]], dtype=np.float32)
 
 
-def build(name, threads=20):
-    import build as fieldbuild
+PARAM_KEYS = ("cs", "ch", "slope", "height", "climb", "radius", "tileSize", "maxEdgeLen", "maxError", "minRegion",
+              "mergeRegion", "detailDist", "detailError")
+
+
+def block_triangles(c, instance, wdt, ty0, ty1, tx0, tx1, margin=1):
+    """Recast triangles and their areas for map tiles ty0..ty1, tx0..tx1 (loaded with `margin` tiles round them for
+    the models and ground at the edges, then cut to the block and a few yards)."""
+    a0, a1, b0, b1 = max(ty0 - margin, 0), min(ty1 + margin, 63), max(tx0 - margin, 0), min(tx1 + margin, 63)
+    T = geom.Terrain(c, wdt, a0, a1, b0, b1)
+    pls = geom.placements(c, T, T.wdt, a0, a1, b0, b1)
+    E = 12.0
+    box = (geom.ORIGIN - (ty1 + 1) * geom.TILE - E, geom.ORIGIN - ty0 * geom.TILE + E,
+           geom.ORIGIN - (tx1 + 1) * geom.TILE - E, geom.ORIGIN - tx0 * geom.TILE + E)
+    wat = water_triangles(T, instance, a0, b0)
+    ter, under = terrain_triangles(T, water_triangles.deep)
+    mod = geom.model_triangles(c, pls, box, log=lambda *a: None)
+    tris = np.concatenate([ter, mod, wat]) if len(mod) else np.concatenate([ter, wat])
+    areas = np.concatenate([np.where(walkable(ter) & ~under, AREA_GROUND, 0),
+                            np.where(walkable(mod), AREA_GROUND, 0) if len(mod) else np.zeros(0, int),
+                            np.full(len(wat), AREA_SWIM)]).astype(np.uint8)
+    lo, hi = tris.min(axis=1), tris.max(axis=1)
+    keep = (hi[:, 0] >= box[0]) & (lo[:, 0] <= box[1]) & (hi[:, 1] >= box[2]) & (lo[:, 1] <= box[3])
+    return to_recast(tris[keep]), areas[keep], (len(ter), len(mod), len(wat))
+
+
+def build_blocks(name, instance, wdt, ty0, ty1, tx0, tx1, threads=20, log=print):
+    """Builds cache/<name>_dt/navmesh.bin over map tiles ty0..ty1, tx0..tx1, BLOCK tiles a side at a time."""
     from casc import Casc
-    instance, wdt, ty0, ty1, tx0, tx1 = fieldbuild.WINDOWS[name]
+    from adt import Wdt
     out = os.path.join(CACHE, name + "_dt")
     os.makedirs(out, exist_ok=True)
-    t = time.time()
-    c = Casc()
-    T = geom.Terrain(c, wdt, ty0, ty1, tx0, tx1)
-    pls = geom.placements(c, T, T.wdt, ty0, ty1, tx0, tx1)
-    bbox = (geom.ORIGIN - (ty1 + 1) * geom.TILE, geom.ORIGIN - ty0 * geom.TILE,
-            geom.ORIGIN - (tx1 + 1) * geom.TILE, geom.ORIGIN - tx0 * geom.TILE)
-    wat = water_triangles(T, instance, ty0, tx0)
-    ter, under = terrain_triangles(T, water_triangles.deep)
-    mod = geom.model_triangles(c, pls, bbox)
-    print("  %d terrain, %d model, %d water triangles (%.0fs)" % (len(ter), len(mod), len(wat), time.time() - t), flush=True)
-    tris = np.concatenate([ter, mod, wat])
-    areas = np.concatenate([np.where(walkable(ter) & ~under, AREA_GROUND, 0), np.where(walkable(mod), AREA_GROUND, 0),
-                            np.full(len(wat), AREA_SWIM)]).astype(np.uint8)
-    del ter, mod, wat
-    rc = to_recast(tris)
-    del tris
-    p = np.array([PARAMS[k] for k in ("cs", "ch", "slope", "height", "climb", "radius", "tileSize", "maxEdgeLen",
-                                      "maxError", "minRegion", "mergeRegion", "detailDist", "detailError")], np.float32)
     path = os.path.join(out, "navmesh.bin")
-    n = lib().nb_build(fptr(rc), areas.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)), len(areas), fptr(p),
-                       path.encode(), threads)
-    print("  %d tiles -> %s (%.1f MB, %.0fs)" % (n, path, os.path.getsize(path) / 2 ** 20, time.time() - t))
+    L = lib()
+    L.nb_header(path.encode(), fptr(np.array(ORIG, np.float32)), TW)
+    p = np.array([PARAMS[k] for k in PARAM_KEYS], np.float32)
+    orig = np.array(ORIG, np.float32)
+    c = Casc()
+    have = set(Wdt(c.read_fdid(wdt)).maid)
+    t = time.time()
+    tiles = 0
+    for by in range(ty0, ty1 + 1, BLOCK):
+        for bx in range(tx0, tx1 + 1, BLOCK):
+            ey, ex = min(by + BLOCK - 1, ty1), min(bx + BLOCK - 1, tx1)
+            if not any((x, y) in have for y in range(by, ey + 1) for x in range(bx, ex + 1)):
+                continue
+            rc, areas, counts = block_triangles(c, instance, wdt, by, ey, bx, ex)
+            n = L.nb_build(fptr(rc), areas.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)), len(areas), fptr(p),
+                           fptr(orig), (63 - ex) * 4, (63 - bx) * 4 + 3, (63 - ey) * 4, (63 - by) * 4 + 3,
+                           path.encode(), threads)
+            tiles += max(n, 0)
+            log("  block %d-%d, %d-%d: %d terrain, %d model, %d water triangles; %d mesh tiles%s (%.0fs)" % (
+                by, ey, bx, ex, *counts, n, " (FAILURES)" if n < 0 else "", time.time() - t))
+    log("  %d mesh tiles -> %s (%.0f MB, %.0fs)" % (tiles, path, os.path.getsize(path) / 2 ** 20, time.time() - t))
     json.dump(dict(instance=instance, tiles=[ty0, ty1, tx0, tx1], params=PARAMS, slope=SLOPE, climb=PARAMS["climb"],
                    cs=PARAMS["cs"]), open(os.path.join(out, "meta.json"), "w"))
+
+
+def build(name, threads=20):
+    import build as fieldbuild
+    instance, wdt, ty0, ty1, tx0, tx1 = fieldbuild.WINDOWS[name]
+    build_blocks(name, instance, wdt, ty0, ty1, tx0, tx1, threads)
+
+
+def build_world(threads=20):
+    """Every continent (quads.CONTINENTS) over its tiles' bounding box, then its cover, seeded from our nodes."""
+    import quads
+    from casc import Casc
+    from adt import Wdt
+    c = Casc()
+    for wdt, instance, cname in quads.CONTINENTS:
+        have = list(Wdt(c.read_fdid(wdt)).maid)
+        tx = [x for x, _ in have]
+        ty = [y for _, y in have]
+        print(cname, flush=True)
+        build_blocks("w%d" % instance, instance, wdt, min(ty), max(ty), min(tx), max(tx), threads)
+        cover("w%d" % instance, seeds(instance))
+
+
+def seeds(instance):
+    """Our nodes' spots on a continent (x, y, ground height): the main ground is what's walkable from them."""
+    sys.path.insert(0, os.path.join(HERE, ".."))
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "tests"))
+    import dump_geometry
+    import quads
+    q = quads_of(instance)
+    out = []
+    for x, y in dump_geometry.node_points().get(instance, ()):
+        r, k = int((quads.ORIGIN - x) // quads.SP) - q["q0r"], int((quads.ORIGIN - y) // quads.SP) - q["q0c"]
+        if 0 <= r < q["ground"].shape[0] and 0 <= k < q["ground"].shape[1] and q["ground"][r, k] == q["ground"][r, k]:
+            out.append((x, y, float(q["ground"][r, k])))
+    return out
 
 
 class Mesh:
@@ -157,7 +238,7 @@ class Mesh:
         p = np.array([y, z, x], np.float32)
         e = np.array([ext[0], ext[1], ext[2]], np.float32)
         o = np.zeros(3, np.float32)
-        ref = ctypes.c_uint(0)
+        ref = ctypes.c_uint64(0)
         if not self.lib.nb_nearest(self.h, fptr(p), fptr(e), fptr(o), ctypes.byref(ref)):
             return None
         return float(o[2]), float(o[0]), float(o[1]), self.lib.nb_area(self.h, ref.value) == AREA_SWIM
@@ -173,10 +254,6 @@ class Mesh:
         o = self.out[:m * 3].reshape(m, 3)
         return float(self.stats[0]), float(self.stats[1]), [(float(v[2]), float(v[0]), float(v[1])) for v in o], \
             bool(self.stats[2])
-
-
-if __name__ == "__main__":
-    build(sys.argv[1] if len(sys.argv) > 1 else "stv")
 
 
 class DtField:
@@ -196,7 +273,14 @@ class DtField:
             return None
         return r
 
+    cover = None
+
     def on_main(self, p):
+        if self.cover is not None:
+            import quads
+            r = int((quads.ORIGIN - p[0]) // quads.SP) - self.cover_r0
+            c = int((quads.ORIGIN - p[1]) // quads.SP) - self.cover_c0
+            return 0 <= r < self.cover.shape[0] and 0 <= c < self.cover.shape[1] and self.cover[r, c] in (1, 2)
         r = self.mesh.path(self.home, p[:3], ext=(1, 2, 1))
         return r is not None and r[3]
 
@@ -255,32 +339,38 @@ class DtField:
         return None if best is None else best[1:]
 
 
-def cover(name, home):
-    """cache/<name>_dt/cover.npz: for each terrain quad (4.17 yd) of the window, what the mesh has over it, as
-    nb_cover gives it (0 nothing, 1 ground reached from `home`, 2 swim only, 3 only pieces not reached), with the
-    quads' absolute (row, col) of [0, 0]."""
+def cover(name, seeds, ext=(4.0, 30.0, 4.0)):
+    """cache/<name>_dt/cover.npz: for each terrain quad (4.17 yd) of the mesh's map tiles, what the mesh has over it,
+    as nb_cover gives it (0 nothing, 1 ground reached from one of `seeds` (world x, y, z), 2 swim only, 3 only pieces
+    not reached), with the quads' absolute (row, col) of [0, 0]."""
     import quads
     m = Mesh(name)
     d = m.lib
-    f = ctypes.POINTER(ctypes.c_float)
-    d.nb_flood.argtypes = [ctypes.c_void_p, f, f]
-    d.nb_flood.restype = ctypes.c_int
-    d.nb_cover.argtypes = [ctypes.c_void_p, f, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float,
-                           ctypes.POINTER(ctypes.c_ubyte)]
-    p = np.array([home[1], home[2], home[0]], np.float32)
-    n = d.nb_flood(m.h, fptr(p), fptr(np.array([2, 4, 2], np.float32)))
+    sd = np.ascontiguousarray([(y, z, x) for x, y, z in seeds], np.float32).reshape(-1, 3)
+    n = d.nb_flood(m.h, fptr(sd), len(sd), fptr(np.array(ext, np.float32)))
     ty0, ty1, tx0, tx1 = m.meta["tiles"]
     Q = quads.Q
     R0, C0 = ty0 * Q, tx0 * Q
     H, W = (ty1 - ty0 + 1) * Q, (tx1 - tx0 + 1) * Q
-    rr, cc = np.mgrid[0:H, 0:W]
-    X = quads.ORIGIN - (R0 + rr + 0.5) * quads.SP
-    Y = quads.ORIGIN - (C0 + cc + 0.5) * quads.SP
-    xz = np.ascontiguousarray(np.stack([Y.ravel(), X.ravel()], 1), np.float32)
-    out = np.zeros(H * W, np.uint8)
+    out = np.zeros((H, W), np.uint8)
     t = time.time()
-    d.nb_cover(m.h, fptr(xz), H * W, quads.SP / 2, -1000.0, 2000.0, out.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)))
-    out = out.reshape(H, W)
+    Y = quads.ORIGIN - (C0 + np.arange(W) + 0.5) * quads.SP
+    for r0 in range(0, H, 512):
+        rr = np.arange(r0, min(r0 + 512, H))
+        X = quads.ORIGIN - (R0 + rr + 0.5) * quads.SP
+        xz = np.ascontiguousarray(np.stack(np.broadcast_arrays(Y[None, :], X[:, None]), -1).reshape(-1, 2), np.float32)
+        o = np.zeros(len(xz), np.uint8)
+        d.nb_cover(m.h, fptr(xz), len(xz), quads.SP / 2, -2000.0, 4000.0, o.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)))
+        out[rr] = o.reshape(len(rr), W)
     np.savez_compressed(os.path.join(CACHE, name + "_dt", "cover.npz"), cover=out, r0=R0, c0=C0)
-    print("  %d polygons reached; quads: %s (%.0fs)" % (n, np.bincount(out.ravel(), minlength=4).tolist(), time.time() - t))
+    print("  %d seeds, %d polygons reached; quads: %s (%.0fs)" % (
+        len(sd), n, np.bincount(out.ravel(), minlength=4).tolist(), time.time() - t), flush=True)
     return out, R0, C0
+
+
+if __name__ == "__main__":
+    a = sys.argv[1] if len(sys.argv) > 1 else "stv"
+    if a == "world":
+        build_world()
+    else:
+        build(a)
