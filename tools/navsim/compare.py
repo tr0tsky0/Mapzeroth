@@ -88,7 +88,7 @@ LUA_EXPORT = """
 local x0, x1, y0, y1 = ...
 local function inbox(x, y) return x >= x0 and x <= x1 and y >= y0 and y <= y1 end
 local lines = {}
-for _, line in ipairs(addon.RoadData[0]) do
+for _, line in ipairs(addon.RoadData[INST]) do
     local flat = {}
     for k = 1, #line - 1, 2 do flat[#flat + 1] = line[k]; flat[#flat + 1] = line[k + 1] end
     lines[#lines + 1] = { kind = "road", pts = flat }
@@ -109,7 +109,7 @@ local function numbers(str)
     return nums
 end
 local b = addon.RoadBlocked
-for _, str in ipairs(addon.RoadTrails and addon.RoadTrails[0] or {}) do
+for _, str in ipairs(addon.RoadTrails and addon.RoadTrails[INST] or {}) do
     local n = numbers(str)
     local r, c = n[1], n[2]
     local flat = { b.origin - (r + 0.5) * b.cell, b.origin - (c + 0.5) * b.cell }
@@ -130,7 +130,7 @@ addon.World:Build()
 local nodes = {}
 addon.World:ForEachNode(function(n)
     local x, y, cont = addon.TravelGraph.WorldPosition(n)
-    if x and cont == 0 and inbox(x, y) then nodes[#nodes + 1] = { id = n.id, x = x, y = y, node = n } end
+    if x and cont == INST and inbox(x, y) then nodes[#nodes + 1] = { id = n.id, x = x, y = y, node = n } end
 end)
 return keep, nodes
 """
@@ -138,7 +138,7 @@ return keep, nodes
 LUA_ROUTE = """
 return function(ax, ay, bx, by)
     local k = addon.RoadNet.MODES.fastest
-    local len, straight, pts, noWay = addon.RoadNet:Route(0, ax, ay, bx, by, k)
+    local len, straight, pts, noWay = addon.RoadNet:Route(INST, ax, ay, bx, by, k)
     local flat = {}
     for _, q in ipairs(pts or {}) do flat[#flat + 1] = q.x; flat[#flat + 1] = q.y end
     if not len and not noWay then len = straight end
@@ -156,7 +156,7 @@ return function(a, b)
 end
 """
 
-LUA_BLOCKED = "return function(x, y) return addon.RoadNet:BlockedAt(0, x, y) and 1 or 0 end"
+LUA_BLOCKED = "return function(x, y) return addon.RoadNet:BlockedAt(INST, x, y) and 1 or 0 end"
 
 
 def runtime():
@@ -360,6 +360,7 @@ def main(name, workers, npairs):
     setup = dump_geometry.LUA.split("addon.World:Build()")[0]
     lua.execute(setup, lua.table_from({m: lua.table_from([lua.table_from(list(r)) for r in rows])
                                        for m, rows in dump_geometry.whole_map(bounds).items()}))
+    lua.execute("INST = %d" % F.meta["instance"])     # the continent: every snippet below reads it
     lines, nodes = lua.execute(LUA_EXPORT, *box)
     route = lua.execute(LUA_ROUTE)
     between = lua.execute(LUA_BETWEEN)

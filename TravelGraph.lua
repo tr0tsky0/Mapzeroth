@@ -445,6 +445,7 @@ TravelGraph.SpotWalkYards = spotWalkYards
 -- With no way to any node, the nearest node's straight line (as for a node, buildStaticGeometry).
 TravelGraph.ROUND_FOUND = 3
 TravelGraph.ROUND_TRIES = 6
+TravelGraph.ROUND_SAME = 150
 
 local function spotWalks(spot, nodes, fromSpot)
     local out, blocked = {}, {}
@@ -467,16 +468,29 @@ local function spotWalks(spot, nodes, fromSpot)
     end
     if #blocked > 0 then
         table.sort(blocked, function(p, q) return p[2] < q[2] end)
-        local found, k = 0, roads:Offroad()
-        for i = 1, math.min(#blocked, TravelGraph.ROUND_TRIES) do
-            if found >= TravelGraph.ROUND_FOUND then break end
+        -- A node within ROUND_SAME yards of one already found is the same place (a town's trainers, inn and flight
+        -- master): not searched and not counted, so the ways found reach different places. Counting them, the three
+        -- nearest were all Splintertree Post's for a quest east of it, a town an Alliance player has no way on from,
+        -- and there was no route at all (Ashenvale 62, 57, seen in game 2026-12-11).
+        local found, tries, k, reached = 0, 0, roads:Offroad(), {}
+        for i = 1, #blocked do
+            if found >= TravelGraph.ROUND_FOUND or tries >= TravelGraph.ROUND_TRIES then break end
             local node, dist = blocked[i][1], blocked[i][2]
-            local a, b = spot, node
-            if not fromSpot then a, b = node, spot end
-            local yards, _, _, _, drawOnly, noWay = roads:Between(a, b, k, true)
-            if not noWay then
-                found = found + 1
-                out[#out + 1] = { node, (yards and not drawOnly) and yards or dist * pathFactor(spot, node) }
+            local same = false
+            for _, r in ipairs(reached) do
+                local d = TravelGraph.DistanceProvider(node, r)
+                if d and d <= TravelGraph.ROUND_SAME then same = true; break end
+            end
+            if not same then
+                tries = tries + 1
+                local a, b = spot, node
+                if not fromSpot then a, b = node, spot end
+                local yards, _, _, _, drawOnly, noWay = roads:Between(a, b, k, true)
+                if not noWay then
+                    found = found + 1
+                    reached[#reached + 1] = node
+                    out[#out + 1] = { node, (yards and not drawOnly) and yards or dist * pathFactor(spot, node) }
+                end
             end
         end
     end
