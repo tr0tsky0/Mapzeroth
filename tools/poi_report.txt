@@ -4,11 +4,10 @@ Held back (unconfirmed new Forever content; confirm in game and capture with `/m
   Alterac Mountains (Dalaran): 7 bank NPC(s)
   Alterac Mountains (Dalaran): 3 reagent NPC(s)
   Alterac Mountains (Dalaran): 1 stable NPC(s)
-  Riverglades: 1 bank NPC(s)
   Riverglades: 3 reagent NPC(s)
   a continent map (no exact position): 1 trainer NPC(s)
 
-99 places outside any city or town (starter areas and the like), which keep a zone-based name:
+100 places outside any city or town (starter areas and the like), which keep a zone-based name:
   DEMON trainer on map 1411 at (40.6, 68.4)
   WARRIOR trainer on map 1411 at (42.8, 69.4)
   HUNTER trainer on map 1411 at (42.8, 69.2)
@@ -108,3 +107,4 @@ Held back (unconfirmed new Forever content; confirm in game and capture with `/m
   DRUID trainer on map 1450 at (52.5, 40.5)
   reagent on map 1452 at (58.8, 78.4)
   ENGINEERING trainer on map 2521 at (54.0, 38.9)
+  bank on map 2548 at (76.7, 54.3)

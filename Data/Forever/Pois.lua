@@ -686,6 +686,7 @@ addon.Nodes.Pois = {
     { id = "TRAINER_MINING_C2521_654_805", container = "zephras_isle.zephras_isle", mapID = 2521, x = 0.6540, y = 0.8050, kind = "trainer", trainer = "MINING", town = "valanaar", npcs = { { teaches = { 2575, 2576, 3564, 10248 } } } },
     { id = "TRAINER_MAGE_C2521_659_805", container = "zephras_isle.zephras_isle", mapID = 2521, x = 0.6590, y = 0.8050, kind = "trainer", trainer = "MAGE", town = "valanaar" },
     { id = "TRAINER_ALCHEMY_C2521_663_795", container = "zephras_isle.zephras_isle", mapID = 2521, x = 0.6630, y = 0.7950, kind = "trainer", trainer = "ALCHEMY", town = "valanaar", npcs = { { teaches = { 2259, 3101 } } } },
+    { id = "BANK_C2548_767_543", container = "easternkingdoms.riverglades", mapID = 2548, x = 0.7670, y = 0.5430, kind = "bank", npcs = { { id = 257292 } } },
     { id = "TOWN_AERIE_PEAK", container = "easternkingdoms.hinterlands", mapID = 1425, x = 0.1340, y = 0.4180, kind = "settlement", town = "aerie_peak" },
     { id = "TOWN_ASTRANAAR", container = "kalimdor.ashenvale", mapID = 1440, x = 0.3700, y = 0.4920, kind = "settlement", town = "astranaar" },
     { id = "TOWN_AUBERDINE", container = "kalimdor.darkshore", mapID = 1439, x = 0.3700, y = 0.4400, kind = "settlement", town = "auberdine" },

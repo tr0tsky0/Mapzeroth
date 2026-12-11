@@ -192,6 +192,7 @@ do
     local hordeBanks = {}
     for _, id in ipairs(picks((sectionsFor({ class = "WARRIOR", faction = "Horde" })))[addon.L["PICK_BANK"]].nodeIDs) do hordeBanks[id] = true end
     check(hordeBanks.BANK_C1413_500_292 and not hordeBanks.BANK_C1433_95_718, "and a Horde player's the other way round")
+    check(banks.BANK_C2548_767_543 and hordeBanks.BANK_C2548_767_543, "Powderfuse Port's bank is in both factions' picks")
     local flight = other[3]
     check(flight.name == addon.L["PICK_FLIGHT"] and #flight.nodeIDs > 10, "the flight master pick, over many flight masters")
     for _, id in ipairs(flight.nodeIDs) do
