@@ -358,6 +358,7 @@ addon:RegisterLocale("ptBR", {
     GUIDE_MAP_WAIT = "Abra o mapa para vê-la, ou clique em Próximo.",
     GUIDE_QUESTS_TITLE = "Missões e pontos de referência",
     GUIDE_QUESTS_TEXT = "Clique na seta ao lado de uma missão no rastreador de missões para ir até ela. Nas configurações, o Mapzeroth também pode oferecer ou iniciar uma rota quando você marca um ponto no mapa ou segue uma missão nova: Desligado, Perguntar ou Ligado.",
+    GUIDE_QUESTS_DAYLIGHT = "Clique com o botão direito numa missão no rastreador de missões do Daylight UI e escolha %s para ir até ela. Nas configurações, o Mapzeroth também pode oferecer ou iniciar uma rota quando você marca um ponto no mapa ou segue uma missão nova: Desligado, Perguntar ou Ligado.",
     GUIDE_QUICK_TITLE = "Busca rápida",
     GUIDE_QUICK_TEXT = "Defina uma tecla em Atalhos > AddOns > Mapzeroth, ou digite /mz find: aparece uma caixinha. Digite um nome, aperte Enter e a viagem começa.",
     GUIDE_STOPS_TITLE = "Várias paradas",

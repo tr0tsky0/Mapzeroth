@@ -360,6 +360,7 @@ addon:RegisterLocale("deDE", {
     GUIDE_MAP_WAIT = "Öffnet die Karte, um sie zu sehen, oder klickt auf Weiter.",
     GUIDE_QUESTS_TITLE = "Quests und Wegpunkte",
     GUIDE_QUESTS_TEXT = "Klickt auf den Pfeil neben einer Quest in der Questverfolgung, um dorthin zu reisen. In den Einstellungen kann Mapzeroth auch eine Route anbieten oder starten, wenn Ihr einen Kartenwegpunkt setzt oder einer neuen Quest folgt: Aus, Fragen oder An.",
+    GUIDE_QUESTS_DAYLIGHT = "Rechtsklickt auf eine Quest in Daylight UIs Questverfolgung und wählt %s, um dorthin zu reisen. In den Einstellungen kann Mapzeroth auch eine Route anbieten oder starten, wenn Ihr einen Kartenwegpunkt setzt oder einer neuen Quest folgt: Aus, Fragen oder An.",
     GUIDE_QUICK_TITLE = "Schnellsuche",
     GUIDE_QUICK_TEXT = "Belegt eine Taste unter Tastaturbelegung > AddOns > Mapzeroth oder gebt /mz find ein: Ein kleines Feld erscheint. Namen eingeben, Eingabe drücken, und die Reise beginnt.",
     GUIDE_STOPS_TITLE = "Mehrere Ziele",

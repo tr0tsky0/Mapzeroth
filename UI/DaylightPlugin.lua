@@ -135,6 +135,14 @@ if type(my.AddQuestMenu) == "function" then
         show = Plugin.QuestHasRoute,
         onClick = function(quest) addon.QuestArrow.Route(quest and quest.questID) end,
     })
+    Plugin.questMenu = true
+end
+
+-- Whether quests are routed from Daylight UI's own tracker (its menu row) rather than our arrow on the game's: the row
+-- is in, and Daylight's quest module is loaded. The guided tour says which (UI/GuideStops.lua).
+function Plugin.QuestMenuInUse()
+    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+    return Plugin.questMenu == true and loaded ~= nil and loaded("DaylightUI_Quests") and true or false
 end
 
 -- ---------------------------------------------------------------------------------------

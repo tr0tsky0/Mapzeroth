@@ -359,6 +359,7 @@ addon:RegisterLocale("itIT", {
     GUIDE_MAP_WAIT = "Apri la mappa per vederlo, o premi Avanti.",
     GUIDE_QUESTS_TITLE = "Missioni e punti di riferimento",
     GUIDE_QUESTS_TEXT = "Fai clic sulla freccia accanto a una missione nel tracciamento missioni per andarci. Nelle impostazioni, Mapzeroth può anche proporre o avviare un percorso quando metti un punto sulla mappa o segui una nuova missione: No, Chiedi o Sì.",
+    GUIDE_QUESTS_DAYLIGHT = "Fai clic destro su una missione nel tracciamento missioni di Daylight UI e scegli %s per andarci. Nelle impostazioni, Mapzeroth può anche proporre o avviare un percorso quando metti un punto sulla mappa o segui una nuova missione: No, Chiedi o Sì.",
     GUIDE_QUICK_TITLE = "Ricerca rapida",
     GUIDE_QUICK_TEXT = "Assegna un tasto in Assegnazione tasti > AddOns > Mapzeroth, o scrivi /mz find: compare una piccola casella. Scrivi un nome, premi Invio e il viaggio parte.",
     GUIDE_STOPS_TITLE = "Più tappe",

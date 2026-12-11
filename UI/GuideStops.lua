@@ -183,12 +183,24 @@ Guide:Add("map", {
     end,
 })
 
+-- With Daylight UI's quest tracker, quests are routed from its right-click menu instead of our arrow.
+local function daylightQuests()
+    local plugin = addon.DaylightPlugin
+    return plugin ~= nil and plugin.QuestMenuInUse ~= nil and plugin.QuestMenuInUse()
+end
+
 Guide:Add("quests", {
     order = 80,
     title = L["GUIDE_QUESTS_TITLE"],
-    text = L["GUIDE_QUESTS_TEXT"],
+    text = function()
+        if daylightQuests() then return L["GUIDE_QUESTS_DAYLIGHT"]:format(L["QUEST_ROUTE_MENU"]) end
+        return L["GUIDE_QUESTS_TEXT"]
+    end,
     look = true,
-    part = function() return addon.QuestArrow and addon.QuestArrow.First and addon.QuestArrow.First() end,
+    part = function()
+        if daylightQuests() then return nil end
+        return addon.QuestArrow and addon.QuestArrow.First and addon.QuestArrow.First()
+    end,
 })
 
 Guide:Add("quick", {

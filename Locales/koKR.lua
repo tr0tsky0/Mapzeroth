@@ -359,6 +359,7 @@ addon:RegisterLocale("koKR", {
     GUIDE_MAP_WAIT = "지도를 열어 보거나 다음을 누르세요.",
     GUIDE_QUESTS_TITLE = "퀘스트와 경유지",
     GUIDE_QUESTS_TEXT = "퀘스트 추적기에서 퀘스트 옆 화살표를 클릭하면 그곳으로 경로가 잡힙니다. 설정에서 지도에 경유지를 찍거나 새 퀘스트를 따라갈 때 경로를 제안하거나 바로 시작하게 할 수도 있습니다: 끄기, 묻기, 켜기.",
+    GUIDE_QUESTS_DAYLIGHT = "Daylight UI 퀘스트 추적기에서 퀘스트를 오른쪽 클릭하고 %s을(를) 고르면 그곳으로 경로가 잡힙니다. 설정에서 지도에 경유지를 찍거나 새 퀘스트를 따라갈 때 경로를 제안하거나 바로 시작하게 할 수도 있습니다: 끄기, 묻기, 켜기.",
     GUIDE_QUICK_TITLE = "빠른 검색",
     GUIDE_QUICK_TEXT = "단축키 설정 > AddOns > Mapzeroth에서 키를 지정하거나 /mz find를 입력하세요: 작은 상자가 뜹니다. 이름을 입력하고 Enter를 누르면 이동이 시작됩니다.",
     GUIDE_STOPS_TITLE = "여러 목적지",

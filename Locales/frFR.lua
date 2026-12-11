@@ -359,6 +359,7 @@ addon:RegisterLocale("frFR", {
     GUIDE_MAP_WAIT = "Ouvrez la carte pour le voir, ou cliquez sur Suivant.",
     GUIDE_QUESTS_TITLE = "Quêtes et points de passage",
     GUIDE_QUESTS_TEXT = "Cliquez sur la flèche à côté d'une quête dans le suivi des quêtes pour y aller. Dans les options, Mapzeroth peut aussi proposer ou lancer un itinéraire quand vous placez un point de passage ou suivez une nouvelle quête : Non, Demander ou Oui.",
+    GUIDE_QUESTS_DAYLIGHT = "Clic droit sur une quête dans le suivi des quêtes de Daylight UI, puis choisissez %s pour y aller. Dans les options, Mapzeroth peut aussi proposer ou lancer un itinéraire quand vous placez un point de passage ou suivez une nouvelle quête : Non, Demander ou Oui.",
     GUIDE_QUICK_TITLE = "Recherche rapide",
     GUIDE_QUICK_TEXT = "Attribuez une touche dans Raccourcis > AddOns > Mapzeroth, ou tapez /mz find : une petite boîte apparaît. Tapez un nom, appuyez sur Entrée et le trajet commence.",
     GUIDE_STOPS_TITLE = "Plusieurs arrêts",

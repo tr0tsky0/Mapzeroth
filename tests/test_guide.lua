@@ -84,3 +84,16 @@ x, top = Guide.CardSpot({ l = 0, b = 0, r = SW, t = SH }, W, H, SW, SH)
 check(x >= Guide.MARGIN and x + W <= SW - Guide.MARGIN and top - H >= 0 and top <= SH, "a light over the whole screen: on screen")
 x, top = Guide.CardSpot({ l = 1800, b = 1000, r = 1910, t = 1075 }, W, H, SW, SH)
 check(x + W <= SW - Guide.MARGIN and top <= SH - Guide.MARGIN, "near the corner: kept inside")
+
+-- With Daylight UI's quest tracker, the quests stop points to its right-click menu instead of our arrow.
+do
+    local quests = Guide.stops.quests
+    local real = addon.DaylightPlugin
+    check(quests.text() == addon.L["GUIDE_QUESTS_TEXT"], "without Daylight UI: our arrow")
+    addon.DaylightPlugin = { QuestMenuInUse = function() return true end }
+    check(quests.text() == addon.L["GUIDE_QUESTS_DAYLIGHT"]:format(addon.L["QUEST_ROUTE_MENU"]), "with it: its menu row, by name")
+    check(quests.part() == nil, "and no arrow to light")
+    addon.DaylightPlugin = { QuestMenuInUse = function() return false end }
+    check(quests.text() == addon.L["GUIDE_QUESTS_TEXT"], "Daylight without its quest module: our arrow")
+    addon.DaylightPlugin = real
+end

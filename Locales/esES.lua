@@ -359,6 +359,7 @@ local strings = {
     GUIDE_MAP_WAIT = "Abre el mapa para verla, o pulsa Siguiente.",
     GUIDE_QUESTS_TITLE = "Misiones y puntos de ruta",
     GUIDE_QUESTS_TEXT = "Haz clic en la flecha junto a una misión del seguimiento de misiones para ir allí. En la configuración, Mapzeroth también puede ofrecer o empezar una ruta cuando pones un punto de ruta en el mapa o sigues una misión nueva: No, Preguntar o Sí.",
+    GUIDE_QUESTS_DAYLIGHT = "Haz clic derecho en una misión del seguimiento de misiones de Daylight UI y elige %s para ir allí. En la configuración, Mapzeroth también puede ofrecer o empezar una ruta cuando pones un punto de ruta en el mapa o sigues una misión nueva: No, Preguntar o Sí.",
     GUIDE_QUICK_TITLE = "Búsqueda rápida",
     GUIDE_QUICK_TEXT = "Asigna una tecla en Asignación de teclas > AddOns > Mapzeroth, o escribe /mz find: aparece un cuadro pequeño. Escribe un nombre, pulsa Intro y el viaje empieza.",
     GUIDE_STOPS_TITLE = "Varias paradas",

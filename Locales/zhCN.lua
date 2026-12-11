@@ -358,6 +358,7 @@ addon:RegisterLocale("zhCN", {
     GUIDE_MAP_WAIT = "打开地图查看，或点击下一步。",
     GUIDE_QUESTS_TITLE = "任务和路径点",
     GUIDE_QUESTS_TEXT = "点击任务追踪中任务旁的箭头即可规划前往路线。在设置中，Mapzeroth 也可以在你放置地图路径点或追踪新任务时提供或直接开始路线：关、询问或开。",
+    GUIDE_QUESTS_DAYLIGHT = "在 Daylight UI 的任务追踪中右键点击任务，选择%s即可规划前往路线。在设置中，Mapzeroth 也可以在你放置地图路径点或追踪新任务时提供或直接开始路线：关、询问或开。",
     GUIDE_QUICK_TITLE = "快速搜索",
     GUIDE_QUICK_TEXT = "在 按键设置 > 插件 > Mapzeroth 中绑定一个键，或输入 /mz find：会弹出一个小输入框。输入名称，按回车，行程即开始。",
     GUIDE_STOPS_TITLE = "多个目的地",

@@ -358,6 +358,7 @@ addon:RegisterLocale("zhTW", {
     GUIDE_MAP_WAIT = "開啟地圖查看，或點擊下一步。",
     GUIDE_QUESTS_TITLE = "任務和路徑點",
     GUIDE_QUESTS_TEXT = "點擊任務追蹤中任務旁的箭頭即可規劃前往路線。在設定中，Mapzeroth 也可以在你放置地圖路徑點或追蹤新任務時提供或直接開始路線：關、詢問或開。",
+    GUIDE_QUESTS_DAYLIGHT = "在 Daylight UI 的任務追蹤中右鍵點擊任務，選擇%s即可規劃前往路線。在設定中，Mapzeroth 也可以在你放置地圖路徑點或追蹤新任務時提供或直接開始路線：關、詢問或開。",
     GUIDE_QUICK_TITLE = "快速搜尋",
     GUIDE_QUICK_TEXT = "在 按鍵設定 > 插件 > Mapzeroth 中綁定一個鍵，或輸入 /mz find：會跳出一個小輸入框。輸入名稱，按 Enter，行程即開始。",
     GUIDE_STOPS_TITLE = "多個目的地",

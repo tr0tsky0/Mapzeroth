@@ -123,6 +123,13 @@ check(not row.show({}), "left out without a quest id")
 addon.Options:Set("questTrackerRoute", false)
 check(not row.show({ questID = 42 }), "left out while the setting is off")
 addon.Options:Set("questTrackerRoute", true)
+-- The row is in use while Daylight UI's own quest tracker is loaded (the guided tour says so).
+local realAddOns = C_AddOns
+C_AddOns = { IsAddOnLoaded = function(name) return name == "DaylightUI_Quests" end }
+check(Plugin.QuestMenuInUse() == true, "the row is in use with Daylight's quest module loaded")
+C_AddOns = { IsAddOnLoaded = function() return false end }
+check(Plugin.QuestMenuInUse() == false, "and not without it")
+C_AddOns = realAddOns
 addon.GetQuestTarget = realTarget
 local routed, said
 addon.Panel = addon.Panel or {}

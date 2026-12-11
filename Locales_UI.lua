@@ -352,6 +352,8 @@ addon:RegisterLocale("enUS", {
     GUIDE_MAP_WAIT    = "Open your map to see it, or press Next.",
     GUIDE_QUESTS_TITLE = "Quests and waypoints",
     GUIDE_QUESTS_TEXT = "Click the arrow beside a quest in the quest tracker to route to it. In the settings, Mapzeroth can also offer a route, or start one, when you place a map waypoint or follow a new quest: Off, Ask or On.",
+    -- With Daylight UI's quest tracker. %s: QUEST_ROUTE_MENU, the row in its menu.
+    GUIDE_QUESTS_DAYLIGHT = "Right-click a quest in Daylight UI's quest tracker and pick %s to route to it. In the settings, Mapzeroth can also offer a route, or start one, when you place a map waypoint or follow a new quest: Off, Ask or On.",
     GUIDE_QUICK_TITLE = "Quick search",
     GUIDE_QUICK_TEXT  = "Bind a key under Key Bindings > AddOns > Mapzeroth, or type /mz find: a small box comes up. Type a name, press Enter and the trip starts.",
     GUIDE_STOPS_TITLE = "Several stops",
