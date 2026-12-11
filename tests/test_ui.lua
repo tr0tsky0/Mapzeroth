@@ -897,6 +897,15 @@ check(addon.Panel.EtaText(firstCity) ~= "" or firstCity.eta == nil, "an item of 
 check(addon.Panel.EtaText(asResult) == "", "but the same place as a search result shows none, though it was priced")
 check(addon.Panel.Subtitle(asResult):find("^City %- ") or addon.Panel.Subtitle(asResult):find("^Town %- "),
     "in a search result it says what it is: " .. addon.Panel.Subtitle(asResult))
+-- A book or rank quest found by search says whose it is, not its group's key: "Fishing Quest - Dustwallow Marsh"
+-- (the profession is the client's name for it).
+local fishing = addon:GetTrainerTypeName("FISHING")
+check(addon.Panel.Subtitle({ group = "rankquest", nodeID = "RANKQUEST_FISHING_12919", zone = "Dustwallow Marsh" })
+    == fishing .. " Quest - Dustwallow Marsh", "Nat Pagle's search line: "
+    .. addon.Panel.Subtitle({ group = "rankquest", nodeID = "RANKQUEST_FISHING_12919", zone = "Dustwallow Marsh" }))
+check(addon.Panel.Subtitle({ group = "book", nodeID = "BOOK_FISHING_2626" }) == fishing .. " Book",
+    "Old Man Heming's search line: " .. addon.Panel.Subtitle({ group = "book", nodeID = "BOOK_FISHING_2626" }))
+check(not addon.Panel.Subtitle({ group = "nosuchgroup" }):find("GROUP_"), "an unnamed group never shows its key")
 addon.Panel:Choose(cities)
 check(not state.open.cities, "choosing the heading again closes it")
 

@@ -537,9 +537,14 @@ local function subtitle(entry)
         end
         return entry.zone or ""
     end
-    local text = L["GROUP_" .. entry.group]
+    local text = addon:HasString("GROUP_" .. entry.group) and L["GROUP_" .. entry.group] or L["GROUP_other"]
     if entry.group == "place" and entry.kind and addon:HasString("KIND_" .. entry.kind) then
         text = L["KIND_" .. entry.kind]                     -- "City" or "Town", not "Town or city"
+    elseif entry.group == "book" or entry.group == "rankquest" then
+        -- Where a profession's next rank comes from: "Fishing Quest", "Cooking Book", as its Nearest pick is named.
+        local node = addon.World:GetNode(entry.nodeID)
+        local profession = node and addon:GetTrainerTypeName(node.trainer)
+        if profession then text = L[entry.group == "book" and "PICK_PROF_BOOK" or "PICK_PROF_QUEST"]:format(profession) end
     end
     if entry.zone then text = text .. " - " .. entry.zone end
     local detail = entry.detailHit
