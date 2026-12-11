@@ -58,7 +58,7 @@ PREFIX = {"inn": "INN", "bank": "BANK", "auction": "AUCTION", "trainer": "TRAINE
 # pages): a vendor of the rank's book (kind "book") or the giver of the rank's quest (kind "rankquest").
 RANK_SOURCE_KINDS = {"book": "book", "quest": "rankquest"}
 # Ley lines and elemental convergences aren't Mapzeroth data any more: the "Nearest" pick reads them
-# from Skyborne Leyline & Convergence Marker (SLLCM_GetNodes, LeyShare.lua). A capture of one is refused.
+# from Skyborne Leyline & Convergence Marker (SLLCM_GetNodes, LeyNodes.lua). A capture of one is refused.
 NOT_OURS = {"leyline", "convergence"}
 
 CLASS_TOKENS = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]

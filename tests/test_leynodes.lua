@@ -1,10 +1,10 @@
--- The nearest-ley-line pick (LeyShare.lua): its places come from Skyborne Leyline & Convergence Marker's SLLCM_GetNodes.
+-- The nearest-ley-line pick (LeyNodes.lua): its places come from Skyborne Leyline & Convergence Marker's SLLCM_GetNodes.
 -- Mapzeroth sends nothing on SLLCM's channel since SLLCM 1.7.3.
 
 useTestDistances()
 addon.World:Build()
 
-local LS = addon.LeyShare
+local LS = addon.LeyNodes
 
 -- A Skyborne Alliance character in Arathi.
 function UnitRace() return "Skyborne", "Skyborne", 99 end

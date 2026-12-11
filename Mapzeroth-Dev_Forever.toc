@@ -6,7 +6,7 @@
 ## SavedVariables: MapzerothRebuildDB
 ## IconTexture: Interface\AddOns\Mapzeroth-Dev\Media\Logo
 ## Category: Map
-## OptionalDeps: DaylightUI, SkyborneLeyLineConvergenceMarker
+## OptionalDeps: DaylightUI, SkyborneLeyLineConvergenceMarker, SkyborneLeyLineConvergenceMarker-Dev
 
 # Dev-only TOC for WoW: Forever, which loads _Forever and ignores _Mainline. Its twin,
 # Mapzeroth-Dev_Mainline.toc, lists the same files in the same order except for the data
@@ -75,7 +75,7 @@ Journey.lua
 MultiRoute.lua
 Navigation.lua
 MapRoute.lua
-LeyShare.lua
+LeyNodes.lua
 ChatShare.lua
 
 # UI

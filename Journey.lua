@@ -44,14 +44,14 @@ end
 
 -- A "nearest ley line / convergence" pick (not the row that points to SLLCM instead, which has an action).
 local function leyPick(entry)
-    return entry.pick and not entry.action and (entry.group == "leyline" or entry.group == "convergence") and addon.LeyShare
+    return entry.pick and not entry.action and (entry.group == "leyline" or entry.group == "convergence") and addon.LeyNodes
 end
 
 -- The places that aren't nodes of ours a destination entry needs in the graph: a waypoint, a tour's stops, or for a
--- ley line or convergence pick, the nodes near the player that SLLCM knows (LeyShare:PlacesFor).
+-- ley line or convergence pick, the nodes near the player that SLLCM knows (LeyNodes:PlacesFor).
 function Journey:ExtrasOf(entry)
     if leyPick(entry) then
-        local places = addon.LeyShare:PlacesFor(entry)
+        local places = addon.LeyNodes:PlacesFor(entry)
         return #places > 0 and places or nil
     end
     if entry.stops then
@@ -136,7 +136,7 @@ end
 
 -- A ley line or convergence pick goes to any of its places, until a round trip has chosen one (`placeChosen`).
 local function goalsOf(entry)
-    if leyPick(entry) and not entry.placeChosen then return addon.LeyShare:PlaceIDs(entry) end
+    if leyPick(entry) and not entry.placeChosen then return addon.LeyNodes:PlaceIDs(entry) end
     return entry.nodeIDs or { entry.nodeID }
 end
 

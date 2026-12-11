@@ -1538,11 +1538,11 @@ do
     WorldMapFrame._hooks.OnShow()
     addon.Panel:Query("")
     check(not pickNamed("Nearest Ley Line"), "and stays away")
-    addon.LeyShare.forceHint = true
+    addon.LeyNodes.forceHint = true
     WorldMapFrame._hooks.OnShow()
     addon.Panel:Query("")
     check(pickNamed("Nearest Ley Line") and pickNamed("Nearest Ley Line").action == "sllcm", "unless the dev switch asks for it")
-    addon.LeyShare.forceHint = nil
+    addon.LeyNodes.forceHint = nil
     addon.Options:Set("hideSllcmHint", false)
     IsPlayerSpell = realSpell
     WorldMapFrame._hooks.OnShow()

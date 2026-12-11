@@ -784,7 +784,7 @@ local function setStatus(text)
     ui.status:SetShown(text ~= nil and text ~= "")
 end
 
--- Without Skyborne Leyline & Convergence Marker the ley line pick points to it (LeyShare:PickMode): choosing it offers
+-- Without Skyborne Leyline & Convergence Marker the ley line pick points to it (LeyNodes:PickMode): choosing it offers
 -- the address to copy, and a way to stop being shown it (the row goes).
 function Panel:ShowSllcmLink()
     addon.LinkPopup:Show(addon.SLLCM_NAME, addon.SLLCM_URL, function()

@@ -13,10 +13,8 @@ addon.DEFAULT_PATH_FACTOR = 1.15
 
 -- The player's other addon, which pins where ley lines and convergences have been found: the picker points to it
 -- (UI/Panel.lua) until they have it or dismiss the pointer. WoW can't open links, so the popup offers the URL to copy.
--- SLLCM_FOLDERS: its AddOns folder names (the released one, and the dev copy).
 addon.SLLCM_NAME = "Skyborne Ley Line & Convergence Marker"
 addon.SLLCM_URL = "https://www.curseforge.com/wow/addons/sllcm"
-addon.SLLCM_FOLDERS = { "SkyborneLeyLineConvergenceMarker", "SkyborneLeyLineConvergenceMarker-Dev" }
 
 -- The author's Discord for addon development (a permanent invite): the settings page's Community row offers it to copy.
 addon.DISCORD_URL = "https://discord.gg/KkcnJPQQ5M"

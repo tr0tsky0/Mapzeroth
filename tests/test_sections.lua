@@ -310,7 +310,7 @@ check(picks((sectionsFor({ class = "WARLOCK", faction = "Alliance" })))["Demon T
 check(not picks((sectionsFor({ class = "WARRIOR", faction = "Alliance" })))["Pet Trainer"], "a warrior has neither")
 
 -- Ley lines for Skyborne (whoever can read them). The places come from SLLCM when the pick is planned
--- (LeyShare:PlacesFor), so the pick holds none; without SLLCM the row points to it instead (action "sllcm").
+-- (LeyNodes:PlacesFor), so the pick holds none; without SLLCM the row points to it instead (action "sllcm").
 local skyborne = picks((sectionsFor({ class = "DRUID", faction = "Alliance", spells = { 1259705 } })))
 check(skyborne["Nearest Ley Line"] and skyborne["Nearest Ley Line"].action == "sllcm", "without SLLCM a Skyborne's row points to it")
 addon.Options:Set("hideSllcmHint", true)

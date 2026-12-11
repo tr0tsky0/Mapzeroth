@@ -267,11 +267,11 @@ function Sections:Build(entries, ctx, waypoint, tomtomCount, quest)
         index[quest.id] = { name = addon:GetZoneName(quest.mapID) or "" }
         top[#top + 1] = Sections.QuestPick(quest)
     end
-    -- The nearest ley line or convergence (Skyborne): its places come from SLLCM when it is planned (LeyShare:PlacesFor).
+    -- The nearest ley line or convergence (Skyborne): its places come from SLLCM when it is planned (LeyNodes:PlacesFor).
     -- Without SLLCM the row points to it instead (action "sllcm"), until the player dismisses that.
     local horde = ctx.faction == "Horde"
     local leyKind = horde and "convergence" or "leyline"
-    local leyMode = addon.LeyShare and addon.Relevance:IsRelevant({ kind = leyKind }, ctx) and addon.LeyShare:PickMode()
+    local leyMode = addon.LeyNodes and addon.Relevance:IsRelevant({ kind = leyKind }, ctx) and addon.LeyNodes:PickMode()
     if leyMode then
         local ley = pick(L[horde and "PICK_CONVERGENCE" or "PICK_LEYLINE"], leyKind, {}, "leyline")
         if leyMode == "hint" then ley.action = "sllcm" end

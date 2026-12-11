@@ -8,8 +8,8 @@ local addonName, addon = ...
 -- (2026-12-10) sends nothing unasked and only its dev copy reads R, so that went, with the channel, the first-run
 -- question and the sharing settings page (2026-12-11). New locations reach players through SLLCM's Data.lua.
 
-local LeyShare = {}
-addon.LeyShare = LeyShare
+local LeyNodes = {}
+addon.LeyNodes = LeyNodes
 
 local SAME_YARDS = 70                -- two places closer than this are the same node: the racial works from up to
                                      -- ~30 yd, so two casts at one node can be 60 yd apart
@@ -66,7 +66,7 @@ end
 
 -- What the picker offers a Skyborne (Sections asks Relevance who is one): "route" with SLLCM loaded, "hint" without it
 -- (the row offers its link instead) until the player dismisses that, else nil. forceHint: /mzr sllcm (MapzerothDataTools).
-function LeyShare:PickMode()
+function LeyNodes:PickMode()
     if sllcmNodes() and not self.forceHint then return "route" end
     if addon.Options:Get("hideSllcmHint") and not self.forceHint then return nil end
     return "hint"
@@ -89,7 +89,7 @@ local function placeAt(mapID, x, y)
 end
 
 -- The places a pick can go to, chosen now: { { id, mapID, x, y, name, leave }, ... } (see above).
-function LeyShare:NearbyPlaces()
+function LeyNodes:NearbyPlaces()
     if not (skyborne() and sllcmNodes()) then return {} end
     local ok, byMap = pcall(SLLCM_GetNodes, factionTag() == "H" and "Horde" or "Alliance")
     if not ok or type(byMap) ~= "table" then return {} end
@@ -135,19 +135,19 @@ function LeyShare:NearbyPlaces()
 end
 
 -- A pick's places, chosen the first time they are asked for and then kept on the entry (a round trip's copy shares them).
-function LeyShare:PlacesFor(entry)
+function LeyNodes:PlacesFor(entry)
     if not entry.leyPlaces then entry.leyPlaces = self:NearbyPlaces() end
     return entry.leyPlaces
 end
 
 -- Their ids, for the pick's goals.
-function LeyShare:PlaceIDs(entry)
+function LeyNodes:PlaceIDs(entry)
     local ids = {}
     for _, place in ipairs(self:PlacesFor(entry)) do ids[#ids + 1] = place.id end
     return ids
 end
 
-function LeyShare:GetPlace(id)
+function LeyNodes:GetPlace(id)
     return placeByID[id]
 end
 
