@@ -842,7 +842,7 @@ function RoadNet:Tighten(continent, k, ax, ay, bx, by, points, weights)
     return tighten(blockedFor(continent), waterFor(continent), k, ax, ay, bx, by, points, weights)
 end
 
-route = function(self, continent, ax, ay, bx, by, k, near)
+local function search(self, continent, ax, ay, bx, by, k, near, porchA, porchB)
     local straight = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
     local blocked = blockedFor(continent)
     if straight < self.MIN_WALK then return nil, straight end
@@ -872,16 +872,44 @@ route = function(self, continent, ax, ay, bx, by, k, near)
         or k * (self.MAX_DETOUR * straight + self.DETOUR_EXTRA)
     limit = math.min(direct, limit)
     local best, bestPoints, bestVia, bestExit = limit, nil, nil, nil
+    local bestPorch                                  -- B's porch the way goes in by (porches), or nil
+
+    -- Straight to one of B's porches and in from it, or from one of A's straight to B: a few yards of blocked ground
+    -- between them, with open ground round it.
+    for _, p in ipairs(porchB or EMPTY) do
+        local c = k * (math.sqrt((ax - p.x) ^ 2 + (ay - p.y) ^ 2) + p.d)
+        if c < best then c = c + open(ax, ay, p.x, p.y) end
+        if c < best then best, bestPoints, bestPorch = c, { { x = p.x, y = p.y } }, nil end
+    end
+    for _, p in ipairs(porchA or EMPTY) do
+        local c = k * (p.d + math.sqrt((bx - p.x) ^ 2 + (by - p.y) ^ 2))
+        if c < best then c = c + open(p.x, p.y, bx, by, true) end
+        if c < best then best, bestPoints, bestPorch = c, { { x = p.x, y = p.y } }, nil end
+    end
 
     -- Onto the road: every segment near A, joined towards each of its ends. A segment can also be joined and left
     -- again without reaching either end (both ends of the walk beside one stretch of road). A trail is joined at its
     -- vertices only: a yard along it scores as a yard across open ground, so a slant onto it gains nothing.
     local dist, prev, entry, heap, closed = {}, {}, {}, {}, {}
     local function h(v) return math.sqrt((vx[v] - bx) ^ 2 + (vy[v] - by) ^ 2) end
-    local function enter(v, cost, qx, qy)
+    local function enter(v, cost, qx, qy, porch)
         if cost < limit and (not dist[v] or cost < dist[v]) then
-            dist[v], entry[v], prev[v] = cost, { x = qx, y = qy }, nil
+            dist[v], entry[v], prev[v] = cost, { x = qx, y = qy, porch = porch }, nil
             push(heap, cost + h(v), v)
+        end
+    end
+    -- Straight from A to vertex v, within `radius`; where blocked ground hides it, by way of one of A's porches.
+    local function fromA(v, radius)
+        local d = math.sqrt((ax - vx[v]) ^ 2 + (ay - vy[v]) ^ 2)
+        if d > radius then return end
+        local c = open(ax, ay, vx[v], vy[v])
+        if c < INF or not porchA then enter(v, k * d + c, vx[v], vy[v]); return end
+        for _, p in ipairs(porchA) do
+            local cost = k * (p.d + math.sqrt((p.x - vx[v]) ^ 2 + (p.y - vy[v]) ^ 2))
+            if cost < limit and (not dist[v] or cost < dist[v]) then
+                cost = cost + open(p.x, p.y, vx[v], vy[v], true)
+                if cost < INF then enter(v, cost, vx[v], vy[v], p) end
+            end
         end
     end
     -- A near search (a spot's walk) joins only road and trail this close: trails run through all open ground, and every
@@ -892,10 +920,7 @@ route = function(self, continent, ax, ay, bx, by, k, near)
         local i, j = sa[s], sb[s]
         if trail[i] and trail[j] then
             for _, v in ipairs({ i, j }) do
-                if not dist[v] then
-                    local d = math.sqrt((ax - vx[v]) ^ 2 + (ay - vy[v]) ^ 2)
-                    if d <= radius then enter(v, k * d + open(ax, ay, vx[v], vy[v]), vx[v], vy[v]) end
-                end
+                if not dist[v] then fromA(v, radius) end
             end
         else
             for pass = 1, 2 do
@@ -907,8 +932,7 @@ route = function(self, continent, ax, ay, bx, by, k, near)
                 local wetIn = (onto < limit) and open(ax, ay, qx, qy) or INF
                 if wetIn == INF then
                     -- The slant onto it is blocked: straight to the end it leads to, if that is clear.
-                    local d = math.sqrt((ax - vx[to]) ^ 2 + (ay - vy[to]) ^ 2)
-                    if d <= radius then enter(to, k * d + open(ax, ay, vx[to], vy[to]), vx[to], vy[to]) end
+                    fromA(to, radius)
                 else
                     enter(to, cost + wetIn, qx, qy)
                     -- Left again on the same stretch, further along it towards `to`.
@@ -920,7 +944,7 @@ route = function(self, continent, ax, ay, bx, by, k, near)
                             + k * math.sqrt((bx - ox) ^ 2 + (by - oy) ^ 2)
                         if total < best then total = total + open(ox, oy, bx, by) end
                         if total < best then
-                            best, bestVia, bestExit = total, nil, nil
+                            best, bestVia, bestExit, bestPorch = total, nil, nil, nil
                             bestPoints = { { x = qx, y = qy }, { x = ox, y = oy } }
                         end
                     end
@@ -942,7 +966,15 @@ route = function(self, continent, ax, ay, bx, by, k, near)
             local hu = h(u)
             local off = hu <= reach and du + k * hu or INF
             if off < best then off = off + open(vx[u], vy[u], bx, by, drop[u]) end
-            if off < best then best, bestVia, bestExit, bestPoints = off, u, nil, nil end
+            if off < best then best, bestVia, bestExit, bestPoints, bestPorch = off, u, nil, nil, nil end
+            -- Blocked ground hides B from here: in by way of one of its porches.
+            if porchB and hu <= math.min(reach, self.PORCH_REACH) and off >= INF then
+                for _, p in ipairs(porchB) do
+                    local c = du + k * (math.sqrt((vx[u] - p.x) ^ 2 + (vy[u] - p.y) ^ 2) + p.d)
+                    if c < best then c = c + open(vx[u], vy[u], p.x, p.y, drop[u]) end
+                    if c < best then best, bestVia, bestExit, bestPoints, bestPorch = c, u, nil, nil, p end
+                end
+            end
             local list = adj[u]
             local onTrail = trail[u]
             for n = 1, #list, 2 do
@@ -956,7 +988,9 @@ route = function(self, continent, ax, ay, bx, by, k, near)
                     local ox, oy, cost = join(k, bx, by, vx[v], vy[v], vx[u], vy[u])
                     if reach < INF and (ox - bx) ^ 2 + (oy - by) ^ 2 > reach * reach then cost = INF end
                     if du + cost < best then cost = cost + open(ox, oy, bx, by) end
-                    if du + cost < best then best, bestVia, bestExit, bestPoints = du + cost, u, { x = ox, y = oy }, nil end
+                    if du + cost < best then
+                        best, bestVia, bestExit, bestPoints, bestPorch = du + cost, u, { x = ox, y = oy }, nil, nil
+                    end
                 end
                 local nd = du + w
                 if not closed[v] and (not dist[v] or nd < dist[v]) and nd < best then
@@ -1003,7 +1037,11 @@ route = function(self, continent, ax, ay, bx, by, k, near)
             end
             return false                             -- a hop
         end
-        bestPoints, weights = { entry[chain[1]] }, {}
+        local e = entry[chain[1]]
+        bestPoints, weights = { { x = e.x, y = e.y } }, {}
+        if e.porch then                              -- out by one of A's porches: across open ground from it
+            bestPoints, weights = { { x = e.porch.x, y = e.porch.y }, bestPoints[1] }, { k }
+        end
         for i, c in ipairs(chain) do
             local e = bestPoints[#bestPoints]
             if not (e.x == vx[c] and e.y == vy[c]) then
@@ -1020,6 +1058,10 @@ route = function(self, continent, ax, ay, bx, by, k, near)
             weights[#bestPoints] = 1                 -- left part way along a road
             bestPoints[#bestPoints + 1] = bestExit
         end
+        if bestPorch then
+            weights[#bestPoints] = k                 -- in by one of B's porches
+            bestPoints[#bestPoints + 1] = { x = bestPorch.x, y = bestPorch.y }
+        end
     end
     bestPoints = tighten(blocked, water, k, ax, ay, bx, by, bestPoints, weights)
     local length, px, py = 0, ax, ay
@@ -1035,6 +1077,62 @@ route = function(self, continent, ax, ay, bx, by, k, near)
         length = length + (self.SWIM - 1) * swum
     end
     return length, straight, bestPoints
+end
+
+-- Porches: where a place stands with blocked ground close round it (a corpse or a waypoint behind a rock, a tree or a
+-- bank the cells caught), no road or trail may have a clear line to it, and a walk there had no way at all, even with
+-- open ground a few yards to one side (Swamp of Sorrows 64, 10, below the Riverglades border, seen in game
+-- 2026-12-12: the route went up to the Redridge border and back down to reach a place beside the way it came). So
+-- when the search finds no way, it is tried again with each end's porches: the farthest open point, up to PORCH yards
+-- out, along each of PORCH_RAYS lines out from it, across open ground only (past END_SLACK of blocked ground under the
+-- place itself). The way may then go in (or out) by one of them. A porch only sees round blocked ground, never across
+-- it, so a place walled in stays without a way. Tried from road and trail within PORCH_REACH yards of the place, and
+-- only for an end with blocked ground within PORCH yards of it (a goal in a valley ringed by far mountains isn't
+-- searched twice).
+RoadNet.PORCH = 60
+RoadNet.PORCH_MIN = 8
+RoadNet.PORCH_RAYS = 16
+RoadNet.PORCH_REACH = 400
+
+local function porches(blocked, x, y)
+    if not blocked then return nil end
+    local cell, origin = blocked.cell, blocked.origin
+    local step = cell / 2
+    local out, hidden
+    for i = 0, RoadNet.PORCH_RAYS - 1 do
+        local a = 2 * math.pi * i / RoadNet.PORCH_RAYS
+        local dx, dy = math.cos(a), math.sin(a)
+        local last
+        local t = step
+        while t <= RoadNet.PORCH do
+            local px, py = x + dx * t, y + dy * t
+            if blockedCell(blocked, floor((origin - px) / cell), floor((origin - py) / cell)) then
+                if t > RoadNet.END_SLACK then hidden = true; break end
+            else
+                last = t
+            end
+            t = t + step
+        end
+        if last and last >= RoadNet.PORCH_MIN then
+            local px, py = x + dx * last, y + dy * last
+            if not crosses(blocked, x, y, px, py, nil, 0) then
+                out = out or {}
+                out[#out + 1] = { x = px, y = py, d = last }
+            end
+        end
+    end
+    return hidden and out or nil                      -- nothing close round it: porches would see no more than it does
+end
+
+route = function(self, continent, ax, ay, bx, by, k, near)
+    local length, straight, points, noWay = search(self, continent, ax, ay, bx, by, k, near)
+    if not noWay or type(continent) == "string" then return length, straight, points, noWay end
+    local blocked = blockedFor(continent)
+    local porchA, porchB = porches(blocked, ax, ay), porches(blocked, bx, by)
+    if not (porchA or porchB) then return length, straight, points, noWay end
+    local l2, s2, p2, n2 = search(self, continent, ax, ay, bx, by, k, near, porchA, porchB)
+    if l2 then return l2, s2, p2, n2 end
+    return length, straight, points, noWay
 end
 
 -- The same between two places (nodes, or route points { mapID, x, y }), through their world positions.

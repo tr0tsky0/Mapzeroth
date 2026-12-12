@@ -543,6 +543,31 @@ do
     RoadNet:Reset()
 end
 
+-- Porches: a goal with a short wall between it and the road, x 950 to 1050 and y 260 to 290, the goal at (1000, 300)
+-- just north of it. No line from the road along y = 0 reaches the goal without crossing the wall, and the goal's own
+-- END_SLACK doesn't reach past it, so the walk had no way (a corpse below the Riverglades border in Swamp of Sorrows,
+-- 2026-12-12). Open ground a few yards west of the goal sees the road: the walk goes in by it.
+do
+    local shippedRoads, shippedBlocked, shippedTrails = addon.RoadData, addon.RoadBlocked, addon.RoadTrails
+    addon.RoadData, addon.RoadTrails = { [9] = { { 0, 0, 2000, 0 } } }, nil
+    addon.RoadBlocked = grid({ { 950, 1050, 260, 290 } }, { 9 })
+    RoadNet:Reset()
+    check(RoadNet:Crosses(9, 0, 0, 1000, 300) and RoadNet:Crosses(9, 2000, 0, 1000, 300)
+        and RoadNet:Crosses(9, 1000, 0, 1000, 300), "the wall hides the goal from the road")
+    local len, _, points, noWay = RoadNet:Route(9, 0, -20, 1000, 300)
+    check(len and not noWay and #points >= 1, "in by a porch: " .. tostring(len))
+    local px, py, through = 0, -20, false
+    for _, p in ipairs(points or {}) do
+        if RoadNet:Crosses(9, px, py, p.x, p.y) then through = true end
+        px, py = p.x, p.y
+    end
+    check(not through and not RoadNet:Crosses(9, px, py, 1000, 300), "and never through the wall")
+    local back = RoadNet:Route(9, 1000, 300, 0, -20)
+    check(back and math.abs(back - len) < 1, "out by one the other way: " .. tostring(back))
+    addon.RoadData, addon.RoadBlocked, addon.RoadTrails = shippedRoads, shippedBlocked, shippedTrails
+    RoadNet:Reset()
+end
+
 -- Lake Everstill (Redridge, tools/roads/links/redridge_water.json): a walk from Lakeshire to the road south-west of
 -- the lake went straight across it before the shore was drawn. Now it goes round by road and swims none of it.
 do
