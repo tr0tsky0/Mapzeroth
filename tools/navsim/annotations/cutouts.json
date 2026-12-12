@@ -1,0 +1,18 @@
+{
+    "cutouts": [
+        {
+            "name": "Zul'Gurub",
+            "instance": 0,
+            "areas": [19],
+            "keep": [{"node": "INSTANCE_ZULGURUB", "radius": 40}],
+            "why": "The walled jungle is the raid's own ground; terrain area 19 (parent 33, Stranglethorn) covers it and the approach to the entrance, so the entrance node keeps its surroundings"
+        },
+        {
+            "name": "Ahn'Qiraj, behind the Scarab Wall",
+            "instance": 1,
+            "areas": [3478],
+            "keep": [{"node": "INSTANCE_AHNQIRAJ_TEMPLE", "radius": 40}, {"node": "INSTANCE_RUINS_OF_AHNQIRAJ", "radius": 40}],
+            "why": "Terrain area 3478 (a zone of its own) lies south of the gate (Silithus 25, 97); the wall itself (2737) is left in"
+        }
+    ]
+}

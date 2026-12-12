@@ -62,6 +62,8 @@ def lib():
     d.nb_path.restype = i
     d.nb_area.argtypes = [p, ctypes.c_uint64]
     d.nb_area.restype = i
+    d.nb_export.argtypes = [p, ctypes.c_char_p]
+    d.nb_export.restype = i
     return d
 
 

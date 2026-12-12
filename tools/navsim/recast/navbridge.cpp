@@ -285,6 +285,76 @@ API int nb_path(void* hp, const float* s, const float* e, const float* ext, floa
     return m;
 }
 
+// ---------------------------------------------------------------- export: every polygon, for graph.py
+// Writes the whole mesh as a polygon graph to path (little-endian, columnar so numpy reads it in one go):
+//   int32 magic 'NBGX', version 1, P polygons, V vertices, K links
+//   int32 vstart[P + 1]   polygon i's vertices are verts[vstart[i] .. vstart[i + 1])
+//   float verts[V * 3]    Recast axes (x = world Y, y up, z = world X)
+//   uint8 area[P]         AREA_GROUND or AREA_SWIM
+//   int32 lstart[P + 1]   polygon i's links are links[lstart[i] .. lstart[i + 1])
+//   int32 nb[K]; uint8 edge[K], bmin[K], bmax[K]
+// A link is Detour's own: the neighbour polygon (a global index: tiles in mesh order, polygons in tile order) over
+// polygon edge `edge` (vertex edge .. edge + 1). Inside a tile it spans the whole edge (bmin 0, bmax 255); over a tile
+// border an edge can link to several polygons, each over the part of it bmin/255 .. bmax/255. Off-mesh connections
+// (none are built) are left out. Returns P, or -1.
+API int nb_export(void* hp, const char* path)
+{
+    Handle* h = (Handle*)hp;
+    const dtNavMesh* mesh = h->mesh;
+    const int T = mesh->getMaxTiles();
+    std::vector<int> base(T + 1, 0);
+    for (int t = 0; t < T; t++) {
+        const dtMeshTile* tile = mesh->getTile(t);
+        base[t + 1] = base[t] + (tile && tile->header ? tile->header->polyCount : 0);
+    }
+    const int P = base[T];
+    std::vector<int> vstart, lstart, nb;
+    std::vector<float> verts;
+    std::vector<unsigned char> area, edge, bmin, bmax;
+    vstart.reserve(P + 1); lstart.reserve(P + 1); area.reserve(P);
+    vstart.push_back(0); lstart.push_back(0);
+    for (int t = 0; t < T; t++) {
+        const dtMeshTile* tile = mesh->getTile(t);
+        if (!tile || !tile->header) continue;
+        for (int j = 0; j < tile->header->polyCount; j++) {
+            const dtPoly& poly = tile->polys[j];
+            if (poly.getType() == DT_POLYTYPE_OFFMESH_CONNECTION) {
+                vstart.push_back((int)(verts.size() / 3)); lstart.push_back((int)nb.size()); area.push_back(0);
+                continue;
+            }
+            for (int k = 0; k < poly.vertCount; k++) {
+                const float* v = &tile->verts[poly.verts[k] * 3];
+                verts.push_back(v[0]); verts.push_back(v[1]); verts.push_back(v[2]);
+            }
+            for (unsigned int k = poly.firstLink; k != DT_NULL_LINK; k = tile->links[k].next) {
+                const dtLink& l = tile->links[k];
+                if (!l.ref || l.edge >= poly.vertCount) continue;
+                unsigned int salt, it, ip;
+                mesh->decodePolyId(l.ref, salt, it, ip);
+                nb.push_back(base[it] + (int)ip);
+                edge.push_back(l.edge); bmin.push_back(l.bmin); bmax.push_back(l.bmax);
+            }
+            vstart.push_back((int)(verts.size() / 3));
+            lstart.push_back((int)nb.size());
+            area.push_back(poly.getArea());
+        }
+    }
+    FILE* f = fopen(path, "wb");
+    if (!f) return -1;
+    const int head[5] = {'NBGX', 1, P, (int)(verts.size() / 3), (int)nb.size()};
+    fwrite(head, 4, 5, f);
+    fwrite(vstart.data(), 4, vstart.size(), f);
+    fwrite(verts.data(), 4, verts.size(), f);
+    fwrite(area.data(), 1, area.size(), f);
+    fwrite(lstart.data(), 4, lstart.size(), f);
+    fwrite(nb.data(), 4, nb.size(), f);
+    fwrite(edge.data(), 1, edge.size(), f);
+    fwrite(bmin.data(), 1, bmin.size(), f);
+    fwrite(bmax.data(), 1, bmax.size(), f);
+    fclose(f);
+    return P;
+}
+
 // ---------------------------------------------------------------- coverage: which ground squares the main mesh covers
 // Marks every polygon reachable (by links) from the ones nearest the n seeds (xyz, each within ext). Returns how many.
 API int nb_flood(void* hp, const float* seeds, int n, const float* ext)

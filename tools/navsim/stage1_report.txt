@@ -1,0 +1,332 @@
+Stage 1: the ground graph (tools/navsim/stage1.py, 2026-12-12)
+
+Built from each continent's Detour navmesh (detour.py world; agent 2 yd tall, 0.5 yd radius, climb 1 yd,
+slope 50 degrees, 0.52 yd cells), unchanged since 2026-12-10, so not rebuilt. Build times from that run's log:
+  Eastern Kingdoms: 11776 mesh tiles, navmesh.bin 343 MB, built in 129 s
+  Kalimdor: 15798 mesh tiles, navmesh.bin 439 MB, built in 143 s
+  Zephras Isle: 360 mesh tiles, navmesh.bin 13 MB, built in 3 s
+
+Headlines: 3922569 polygons and 4081934 portal edges on three continents, 122 MB packed as a bare graph (253 MB with
+geometry); 70121 / 100899 / 3077 mesh components; 7 nodes don't snap within 5 yd; 22 can't reach their zone's flight master;
+17 one-way pockets; links and walk edges: walks 54, needs annotation 16, suspect 16.
+
+== Size
+
+Eastern Kingdoms: 1695220 polygons (79000 swum, 57917 on or within 6 yd of a road), 1776759 portal edges, 621 annotation edges;
+  6706089 polygon corners, 3292640 distinct vertices; 26 zones tagged, 218 polygons in no zone;
+  zone tag under each snapped node = the node's own map (cities folded): 427 of 474
+  packed, every field 32 bits:
+    with geometry: vertices 3292640 x 3 x 4 = 39511680; polygons 1695220 x 4 fields (first corner, area, zone, road) x 4 = 27123520;
+      corners 6706089 x 4 = 26824356; edges 1776759 x 3 (a, b, weight) x 4 = 21321108; total 114780664 B = 109.5 MB
+    graph only: polygons 1695220 x 5 fields (centre x, y, z, zone, flags) x 4 = 33904400; edges 1776759 x 12 = 21321108; total 55225508 B = 52.7 MB
+  time: export 0.8 s, read and portals 4.4 s, tags 1.9 s, with annotations 10 s; navmesh.bin 343 MB, graph.bin 115 MB
+Kalimdor: 2162232 polygons (98664 swum, 36468 on or within 6 yd of a road), 2237757 portal edges, 895 annotation edges;
+  8536963 polygon corners, 4250372 distinct vertices; 23 zones tagged, 4309 polygons in no zone;
+  zone tag under each snapped node = the node's own map (cities folded): 379 of 410
+  packed, every field 32 bits:
+    with geometry: vertices 4250372 x 3 x 4 = 51004464; polygons 2162232 x 4 fields (first corner, area, zone, road) x 4 = 34595712;
+      corners 8536963 x 4 = 34147852; edges 2237757 x 3 (a, b, weight) x 4 = 26853084; total 146601112 B = 139.8 MB
+    graph only: polygons 2162232 x 5 fields (centre x, y, z, zone, flags) x 4 = 43244640; edges 2237757 x 12 = 26853084; total 70097724 B = 66.9 MB
+  time: export 1.0 s, read and portals 5.4 s, tags 3.1 s, with annotations 14 s; navmesh.bin 439 MB, graph.bin 146 MB
+Zephras Isle: 65117 polygons (3583 swum, 3892 on or within 6 yd of a road), 67418 portal edges, 16 annotation edges;
+  257167 polygon corners, 128268 distinct vertices; 1 zones tagged, 0 polygons in no zone;
+  zone tag under each snapped node = the node's own map (cities folded): 45 of 45
+  packed, every field 32 bits:
+    with geometry: vertices 128268 x 3 x 4 = 1539216; polygons 65117 x 4 fields (first corner, area, zone, road) x 4 = 1041872;
+      corners 257167 x 4 = 1028668; edges 67418 x 3 (a, b, weight) x 4 = 809016; total 4418772 B = 4.2 MB
+    graph only: polygons 65117 x 5 fields (centre x, y, z, zone, flags) x 4 = 1302340; edges 67418 x 12 = 809016; total 2111356 B = 2.0 MB
+  time: export 0.1 s, read and portals 0.1 s, tags 0.1 s, with annotations 0 s; navmesh.bin 13 MB, graph.bin 4 MB
+All three: 3922569 polygons, 4081934 edges; 253.5 MB with geometry, 121.5 MB graph only.
+
+== Annotations
+
+Eastern Kingdoms: 621 edges (615 from drops); cut-outs: Zul'Gurub 26102 polygons
+  drops with no polygon within 8 yd and 8 yd of height at an end: 143 (top 96, foot 47; listed at the end)
+Kalimdor: 895 edges (881 from drops); cut-outs: Ahn'Qiraj, behind the Scarab Wall 7025 polygons
+  drops with no polygon within 8 yd and 8 yd of height at an end: 98 (top 69, foot 29; listed at the end)
+Zephras Isle: 16 edges (16 from drops); cut-outs: none
+  drops with no polygon within 8 yd and 8 yd of height at an end: 10 (top 7, foot 3; listed at the end)
+
+== Connected components (mesh links only, cut-outs removed)
+
+Eastern Kingdoms: 70121 components (70089 with the annotations joining them); the largest 839497, 12722, 12236, 7904, 7856, 6074 polygons; 9977 single polygons, 55431 under 10.
+  the largest holds 50.3% of the 1669118 polygons left; with the annotations, 2 pieces (840069 polygons, 50.3%) can
+  be reached from it and left again: the ground a router needs. The rest can't be walked to (plateaus behind
+  cliffs, roofs, furniture, walled-off ground), or is reached only over something not annotated yet, like
+  Light's Hope's piece; Stage 2 can drop it before packing once the big pieces have been looked at.
+Kalimdor: 100899 components (100861 with the annotations joining them); the largest 978224, 34291, 18407, 9476, 5754, 5033 polygons; 11800 single polygons, 77960 under 10.
+  the largest holds 45.4% of the 2155207 polygons left; with the annotations, 3 pieces (1015809 polygons, 47.1%) can
+  be reached from it and left again: the ground a router needs. The rest can't be walked to (plateaus behind
+  cliffs, roofs, furniture, walled-off ground), or is reached only over something not annotated yet, like
+  Light's Hope's piece; Stage 2 can drop it before packing once the big pieces have been looked at.
+Zephras Isle: 3077 components (3077 with the annotations joining them); the largest 34693, 560, 547, 365, 294, 228 polygons; 382 single polygons, 2321 under 10.
+  the largest holds 53.3% of the 65117 polygons left; with the annotations, 1 pieces (34693 polygons, 53.3%) can
+  be reached from it and left again: the ground a router needs. The rest can't be walked to (plateaus behind
+  cliffs, roofs, furniture, walled-off ground), or is reached only over something not annotated yet, like
+  Light's Hope's piece; Stage 2 can drop it before packing once the big pieces have been looked at.
+
+== Snap: nodes with no polygon within 5 yd (7)
+
+Eastern Kingdoms  BORDER_HINTERLANDS_TO_HILLSBRAD_FOOTHILLS  (map 1425 5.7, 60.5)  nearest 7 yd
+Eastern Kingdoms  REAGENT_1325  (map 1453 79.8, 74.1)  nearest 30 yd
+Kalimdor  BORDER_ASHENVALE_TO_STONETALON_MOUNTAINS  (map 1440 42.4, 72.5)  nearest 9 yd
+Kalimdor  BORDER_AZSHARA_TO_ASHENVALE  (map 1447 10.4, 74.5)  nearest 5 yd
+Kalimdor  BORDER_MOUNT_HYJAL_TO_WINTERSPRING  (map 2482 87.9, 37.0)  nearest 93 yd
+Kalimdor  PASS_NIJELS_POINT_INSIDE  (map 1443 64.8, 12.5)  nearest 23 yd
+Kalimdor  TRAINER_ENGINEERING_10993  (map 1412 61.8, 31.5)  nearest 52 yd
+
+Nodes have no height: each takes the nearest polygon of its continent's main ground within 5 yd, else of a
+piece of 1000 polygons or more, else the floor nearest the terrain there, unless annotations/floors.json gives its
+height. Nodes whose floor so taken is
+more than 8 yd off the terrain's height (cities on models, caves; the yards over or under it) (252):
+  AUCTION_8670 +36, AUCTION_8671 -215, AUCTION_8672 -114, AUCTION_9858 +25, AUCTION_C1454_557_629 +22, BANK_2458 -113
+  BANK_2460 -315, BANK_2625 +16, BANK_C1453_638_808 +26, BANK_C1454_496_693 +15, BATTLEMASTER_14981 +62, BATTLEMASTER_14990 +25
+  BATTLEMASTER_14990_1458 -106, BATTLEMASTER_14991 +38, BATTLEMASTER_15007 +38, BATTLEMASTER_15105 -103, BATTLEMASTER_347 +40, BATTLEMASTER_3890 +48
+  BATTLEMASTER_5118 +14, BATTLEMASTER_7410 +62, BATTLEMASTER_857 -148, BORDER_ARATHI_HIGHLANDS_TO_WETLANDS +109, BORDER_ELWYNN_FOREST_TO_WESTFALL +16, BORDER_FELWOOD_TO_MOONGLADE -60
+  BORDER_FELWOOD_TO_WINTERSPRING -60, BORDER_REDRIDGE_MOUNTAINS_TO_DUSKWOOD +8, BORDER_SEARING_GORGE_TO_BURNING_STEPPES -74, BORDER_UNGORO_CRATER_TO_TANARIS -13, BORDER_WESTERN_PLAGUELANDS_TO_EASTERN_PLAGUELANDS +9, BORDER_WESTFALL_TO_ELWYNN_FOREST +17
+  BORDER_WETLANDS_TO_ARATHI_HIGHLANDS +109, CITY_DALARAN +51, CITY_ORGRIMMAR +18, CITY_STORMWIND +38, CITY_UNDERCITY -104, DOCK_AUBERDINE_MENETHIL +18
+  DOCK_AUBERDINE_RUTTHERAN +19, DOCK_AUBERDINE_STORMWIND +37, DOCK_BOOTYBAY +24, DOCK_FEATHERMOON +15, DOCK_MENETHIL +12, DOCK_MENETHIL_THERAMORE +11
+  DOCK_POWDERFUSE +13, DOCK_RATCHET +22, DOCK_RUTTHERAN +43, DOCK_SKYWATCHER +92, DOCK_SOUTHSHORE +13, DOCK_STEAMWHEEDLE +12
+  DOCK_STORMWIND +54, DOCK_THERAMORE +31, DOCK_VALANAAR +101, DOCK_ZEPHRAS_ALLIANCE +39, ENTRANCE_C1454_517_858 +17, ENTRANCE_SW_WIZARDS_SANCTUM_INNER +70
+  ENTRANCE_SW_WIZARDS_SANCTUM_OUTER +70, INN_11103 +19, INN_6272 +8, INN_6734 +23, INN_6739 -21, INN_6740 +38
+  INN_6741 -105, INN_6790 +14, INN_6807 +9, INN_7744 -88, INN_C1416_113_661 +48, INN_C1416_183_666 +21
+  INN_C1454_541_684 +18, INSTANCE_BLACKFATHOM_DEEPS -171, INSTANCE_BLACKROCK_SPIRE -274, INSTANCE_BLACKWING_LAIR -270, INSTANCE_DEADMINES -34, INSTANCE_KROLDOK_STRONGHOLD -11
+  INSTANCE_MARAUDON -40, INSTANCE_MOLTEN_CORE -641, INSTANCE_ONYXIAS_LAIR -71, INSTANCE_RAZORFEN_DOWNS +37, INSTANCE_RAZORFEN_KRAUL -19, INSTANCE_RUINS_OF_LORDAERON -118
+  INSTANCE_STORMWIND_STOCKADE +39, INSTANCE_STRATHOLME +9, INSTANCE_THE_DROWNED_CITY +71, INSTANCE_ULDAMAN -227, PORTAL_DALARAN_STORMWIND +71, PORTAL_STORMWIND_DALARAN +47
+  REAGENT_1257 +24, REAGENT_1307 +58, REAGENT_1308 +46, REAGENT_1351 +22, REAGENT_16015 -76, REAGENT_3323 +31
+  REAGENT_3334 +32, REAGENT_3335 +9, REAGENT_3351 +15, REAGENT_4562 -105, REAGENT_4575 -121, REAGENT_4585 -123
+  REAGENT_5110 -304, REAGENT_5151 -300, REAGENT_5169 -204, STABLE_10053 -105, STABLE_10056 +15, STABLE_10060 +12
+  STABLE_11069 +37, STABLE_9977 +40, STABLE_9984 -158, STABLE_C1416_198_702 +61, TAXI_11 -105, TAXI_19 +27
+  TAXI_2 +32, TAXI_23 +64, TAXI_38 +20, TAXI_6 -266, TAXI_76 +9, TOWN_AERIE_PEAK -98
+  TOWN_BOOTY_BAY +9, TOWN_NIJELS_POINT +19, TOWN_THELSAMAR +24, TOWN_THE_SEPULCHER -21, TRAINER_ALCHEMY_11044 +14, TRAINER_ALCHEMY_1246 -225
+  TRAINER_ALCHEMY_1470 -23, TRAINER_ALCHEMY_2837 +13, TRAINER_ALCHEMY_3347 +17, TRAINER_ALCHEMY_4609 -105, TRAINER_ALCHEMY_4611 +13, TRAINER_ALCHEMY_5499 +39
+  TRAINER_ALCHEMY_C1416_185_623 +50, TRAINER_BLACKSMITHING_1383 +15, TRAINER_BLACKSMITHING_4258 -284, TRAINER_BLACKSMITHING_4596 -124, TRAINER_BLACKSMITHING_957 +36, TRAINER_BLACKSMITHING_C1416_197_633 +50
+  TRAINER_COOKING_3399 +83, TRAINER_COOKING_4552 -105, TRAINER_COOKING_5482 +33, TRAINER_COOKING_C1416_126_659 +42, TRAINER_DEMON_5520 +42, TRAINER_DEMON_5753 -123
+  TRAINER_DEMON_5815 +10, TRAINER_DEMON_6376 -18, TRAINER_DEMON_6382 -209, TRAINER_DRUID_3597 +68, TRAINER_DRUID_C1416_118_566 +71, TRAINER_DRUID_C1453_362_643 +33
+  TRAINER_ENCHANTING_11073 -227, TRAINER_ENCHANTING_1317 +38, TRAINER_ENCHANTING_3345 +16, TRAINER_ENCHANTING_4616 -124, TRAINER_ENCHANTING_5157 -266, TRAINER_ENCHANTING_C1416_168_622 +49
+  TRAINER_ENGINEERING_2857 +20, TRAINER_ENGINEERING_3290 +30, TRAINER_ENGINEERING_4586 -124, TRAINER_ENGINEERING_5174 -224, TRAINER_ENGINEERING_5518 +33, TRAINER_ENGINEERING_7944 -219
+  TRAINER_FIRSTAID_2327 +47, TRAINER_FIRSTAID_3373 +13, TRAINER_FIRSTAID_4591 -123, TRAINER_FIRSTAID_5150 -258, TRAINER_FIRSTAID_C1416_172_611 +48, TRAINER_FISHING_14740 +9
+  TRAINER_FISHING_2834 +8, TRAINER_FISHING_3332 +18, TRAINER_FISHING_4573 -124, TRAINER_FISHING_5161 -201, TRAINER_FISHING_5493 +37, TRAINER_HERBALISM_3404 +45
+  TRAINER_HERBALISM_4204 +28, TRAINER_HERBALISM_4614 -124, TRAINER_HERBALISM_5137 -254, TRAINER_HERBALISM_5502 +37, TRAINER_HERBALISM_5566 +37, TRAINER_HERBALISM_908 +17
+  TRAINER_HERBALISM_C1416_184_631 +16, TRAINER_HUNTER_3065 +11, TRAINER_HUNTER_3352 +50, TRAINER_HUNTER_3596 +67, TRAINER_HUNTER_4138 +15, TRAINER_HUNTER_5115 -155
+  TRAINER_HUNTER_5515 +36, TRAINER_LEATHERWORKING_11097 -77, TRAINER_LEATHERWORKING_1466 -299, TRAINER_LEATHERWORKING_223 -123, TRAINER_LEATHERWORKING_3365 +16, TRAINER_LEATHERWORKING_5564 +39
+  TRAINER_MAGE_2492 -123, TRAINER_MAGE_331 +47, TRAINER_MAGE_5144 -206, TRAINER_MAGE_5882 +32, TRAINER_MAGE_944 -25, TRAINER_MAGE_C1416_177_695 +60
+  TRAINER_MINING_3357 +18, TRAINER_MINING_4254 -261, TRAINER_MINING_4598 -124, TRAINER_PALADIN_260093 -119, TRAINER_PALADIN_5147 -184, TRAINER_PALADIN_928 +47
+  TRAINER_PET_10088 +46, TRAINER_PET_10089 +30, TRAINER_PET_10090 -155, TRAINER_PET_2879 +36, TRAINER_PET_3688 +12, TRAINER_PRIEST_11048 -124
+  TRAINER_PRIEST_11397 +33, TRAINER_PRIEST_3595 +10, TRAINER_PRIEST_376 +48, TRAINER_PRIEST_4606 -119, TRAINER_PRIEST_5141 -212, TRAINER_PRIEST_5994 +27
+  TRAINER_PRIEST_837 -21, TRAINER_RIDING_4752 +42, TRAINER_ROGUE_1234 -12, TRAINER_ROGUE_3327 +32, TRAINER_ROGUE_4582 -112, TRAINER_ROGUE_5165 -210
+  TRAINER_ROGUE_916 -8, TRAINER_ROGUE_918 +42, TRAINER_SHAMAN_257446 -18, TRAINER_SHAMAN_258098 -222, TRAINER_SHAMAN_3344 +34, TRAINER_SKINNING_1292 +39
+  TRAINER_SKINNING_2818 +13, TRAINER_SKINNING_6291 -296, TRAINER_SKINNING_7087 -124, TRAINER_SKINNING_7088 +16, TRAINER_TAILORING_1300 +31, TRAINER_TAILORING_1703 -277
+  TRAINER_TAILORING_2627 +18, TRAINER_TAILORING_2855 +16, TRAINER_TAILORING_4576 -123, TRAINER_TAILORING_4578 -121, TRAINER_TAILORING_5567 +51, TRAINER_TAILORING_9584 +60
+  TRAINER_TAILORING_C1416_177_602 +47, TRAINER_WARLOCK_3324 +10, TRAINER_WARLOCK_4563 -123, TRAINER_WARLOCK_460 -25, TRAINER_WARLOCK_461 +42, TRAINER_WARLOCK_5171 -201
+  TRAINER_WARRIOR_1901 -146, TRAINER_WARRIOR_3353 +47, TRAINER_WARRIOR_4087 +9, TRAINER_WARRIOR_4089 +15, TRAINER_WARRIOR_4593 -119, TRAINER_WARRIOR_914 +42
+  TRAINER_WEAPON_11866 +14, TRAINER_WEAPON_11867 +44, TRAINER_WEAPON_11870 -124, TRAINER_WEAPON_2704 +15, TRAM_IRONFORGE -246, TRAM_STORMWIND +32
+
+== Nodes that can't reach a flight master of their zone (22)
+
+Eastern Kingdoms  BORDER_BADLANDS_TO_LOCH_MODAN  (map 1418 46.7, 3.6)  on a piece of 15 polygons; zone's: TAXI_21
+Eastern Kingdoms  BORDER_BADLANDS_TO_RIVERGLADES  (map 1418 62.5, 84.1)  on a piece of 10 polygons; zone's: TAXI_21
+Eastern Kingdoms  BORDER_BURNING_STEPPES_TO_RIVERGLADES  (map 1428 94.5, 70.3)  on a piece of 1024 polygons; zone's: TAXI_70, TAXI_71
+Eastern Kingdoms  BORDER_HINTERLANDS_TO_WESTERN_PLAGUELANDS  (map 1425 23.6, 26.2)  on a piece of 27 polygons; zone's: TAXI_43, TAXI_76
+Eastern Kingdoms  BORDER_SEARING_GORGE_TO_BADLANDS  (map 1427 77.6, 60.1)  on a piece of 28 polygons; zone's: TAXI_74, TAXI_75
+Eastern Kingdoms  BORDER_WESTERN_PLAGUELANDS_TO_HINTERLANDS  (map 1422 67.6, 87.4)  on a piece of 12 polygons; zone's: TAXI_66
+Eastern Kingdoms  INN_16256  (map 1423 81.5, 58.1)  on a piece of 9 polygons; zone's: TAXI_67, TAXI_68, TAXI_84, TAXI_85, TAXI_86, TAXI_87
+Eastern Kingdoms  INSTANCE_ZULGURUB  (map 1434 54.0, 17.6)  on a piece of 12 polygons; zone's: TAXI_18, TAXI_19, TAXI_20
+Eastern Kingdoms  TOWN_LIGHTS_HOPE_CHAPEL  (map 1423 81.4, 58.2)  on a piece of 3428 polygons; zone's: TAXI_67, TAXI_68, TAXI_84, TAXI_85, TAXI_86, TAXI_87
+Eastern Kingdoms  TRAINER_COOKING_1699  (map 1426 47.6, 52.4)  on a piece of 10 polygons; zone's: TAXI_6
+Eastern Kingdoms  TRAINER_MAGE_2128  (map 1420 61.8, 52.4)  on a piece of 70 polygons; zone's: TAXI_11
+Eastern Kingdoms  TRAINER_MINING_5513  (map 1453 59.2, 38.8)  on a piece of 1975 polygons; zone's: TAXI_2
+Eastern Kingdoms  TRAINER_PRIEST_2129  (map 1420 61.6, 52.2)  on a piece of 70 polygons; zone's: TAXI_11
+Eastern Kingdoms  TRAINER_SKINNING_6295  (map 1433 88.8, 71.0)  on a piece of 77 polygons; zone's: TAXI_5
+Kalimdor  BANK_7799  (map 1446 52.3, 28.8)  on a piece of 15 polygons; zone's: TAXI_39, TAXI_40
+Kalimdor  BORDER_DESOLACE_TO_SHENDRALAS  (map 1443 68.0, 88.1)  on a piece of 240 polygons; zone's: TAXI_37, TAXI_38
+Kalimdor  BORDER_UNGORO_CRATER_TO_SILITHUS  (map 1449 34.7, 16.9)  on a piece of 108 polygons; zone's: TAXI_79
+Kalimdor  BORDER_UNGORO_CRATER_TO_TANARIS  (map 1449 67.5, 81.5)  on a piece of 94 polygons; zone's: TAXI_79
+Kalimdor  BORDER_WINTERSPRING_TO_MOUNT_HYJAL  (map 1452 51.0, 91.3)  on a piece of 33 polygons; zone's: TAXI_52, TAXI_53
+Kalimdor  PASS_NIJELS_POINT  (map 1443 64.8, 14.0)  on a piece of 15 polygons; zone's: TAXI_37, TAXI_38
+Kalimdor  TRAINER_ENCHANTING_11074  (map 1442 49.2, 57.2)  on a piece of 164 polygons; zone's: TAXI_29, TAXI_33
+Kalimdor  TRAINER_LEATHERWORKING_3605  (map 1438 41.8, 49.5)  on a piece of 18 polygons; zone's: TAXI_27
+
+Nodes in zones with no flight master, not checked: 69 (1416: 20, 1430: 2, 2652: 2, 2521: 45)
+
+== One-way pockets: reached from the main ground, no way back (17)
+   Small ones are most likely a drop's foot taken onto a rock or a ledge beside the real foot.
+
+Eastern Kingdoms  33 polygons at map 1463 37.4, 34.4; in by drop 8 yd at -1694, 1810
+Eastern Kingdoms  12 polygons at map 1421 30.4, 3.0; in by drop 2 yd at 1577, 2185
+Eastern Kingdoms  9 polygons at map 1423 18.4, 49.8; in by drop 4 yd at 2260, -3056
+Eastern Kingdoms  4 polygons at map 1437 50.2, 77.8; in by drop 12 yd at -4285, -2452
+Eastern Kingdoms  4 polygons at map 1430 61.7, 29.7; in by drop 13 yd at -10348, -2377
+Eastern Kingdoms  1 polygons at map 1426 76.9, 53.0; in by drop 13 yd at -5610, -1990
+Kalimdor  183 polygons at map 1413 60.2, 3.4; in by drop 15 yd at 1327, -3473; drop 12 yd at 1419, -3498
+Kalimdor  61 polygons at map 1413 57.5, 32.3; in by drop 15 yd at -523, -3173; drop 11 yd at -560, -3140
+Kalimdor  20 polygons at map 1444 61.9, 69.4; in by drop 13 yd at -5590, 1135
+Kalimdor  12 polygons at map 1449 52.3, 49.6; in by drop 10 yd at -7181, -1385
+Kalimdor  7 polygons at map 1452 48.7, 36.5; in by drop 8 yd at 6810, -3765
+Kalimdor  6 polygons at map 1445 54.6, 18.4; in by drop 13 yd at -2690, -3852
+Kalimdor  5 polygons at map 1413 60.8, 17.4; in by drop 14 yd at 435, -3531
+Kalimdor  5 polygons at map 1452 64.7, 18.2; in by drop 12 yd at 7673, -4923
+Kalimdor  5 polygons at map 1440 59.5, 79.5; in by drop 7 yd at 1602, -1735
+Kalimdor  3 polygons at map 1440 62.6, 60.3; in by drop 10 yd at 2356, -1923; drop 3 yd at 2373, -1890
+Kalimdor  2 polygons at map 1440 58.9, 79.4; in by drop 11 yd at 1594, -1723
+
+== Hand-drawn links and Edges.lua walks on the mesh (86: walks 54, needs annotation 16, suspect 16)
+   walks: mesh path at most 1.3x the drawn length; needs annotation: no path or longer; suspect: the mesh
+   walks it, but the drawn line runs 12 yd or more in a row off the mesh's main ground (cover.npz).
+   Spots are uiMapID x, y (percent), start -> end.
+
+needs annotation link dun_morogh #1  1426 47.2, 44.9 -> 1426 46.9, 43.2  60 yd drawn; mesh path 105 yd (1.8x)
+needs annotation link arathi #11  1417 25.9, 58.0 -> 1417 28.7, 58.3  100 yd drawn; mesh path 367 yd (3.7x)
+needs annotation edge UNDERCITY_ELEVATOR_TOP_1 -> UNDERCITY_ELEVATOR_BOTTOM_1 (cost = 13)  1420 61.8, 75.7 -> 1420 61.8, 76.6  25 yd drawn; no mesh path (the ends are on different pieces); lifts.json has it
+needs annotation edge UNDERCITY_ELEVATOR_TOP_2 -> UNDERCITY_ELEVATOR_BOTTOM_2 (cost = 13)  1420 62.7, 74.4 -> 1420 63.2, 74.4  25 yd drawn; no mesh path (the ends are on different pieces); lifts.json has it
+needs annotation edge UNDERCITY_ELEVATOR_TOP_3 -> UNDERCITY_ELEVATOR_BOTTOM_3 (cost = 13)  1420 60.9, 74.4 -> 1420 60.4, 74.4  23 yd drawn; no mesh path (the ends are on different pieces); lifts.json has it
+needs annotation link needles #1  1444 89.4, 41.2 -> 1413 44.1, 91.7  1806 yd drawn; mesh path 19938 yd (11.0x)
+needs annotation link needles #5  1441 48.0, 47.6 -> 1441 43.0, 56.8  532 yd drawn; no mesh path (the ends are on different pieces)
+needs annotation link needles #7  1441 38.5, 40.4 -> 1441 39.2, 29.4  646 yd drawn; no mesh path (the ends are on different pieces)
+needs annotation link needles #9  1441 35.1, 30.9 -> 1441 33.9, 38.3  504 yd drawn; no mesh path (the ends are on different pieces)
+needs annotation link needles #10  1441 30.4, 35.7 -> 1441 32.5, 27.3  379 yd drawn; mesh path 19885 yd (52.4x)
+needs annotation link needles #13  1413 47.4, 88.5 -> 1413 46.0, 90.3  226 yd drawn; mesh path 888 yd (3.9x)
+needs annotation link silithus #4  1451 29.0, 93.5 -> 1414 42.3, 86.5  295 yd drawn; an end has no mesh within 15 yd
+needs annotation link silithus #5  1451 29.0, 93.5 -> 1451 24.5, 100.0  218 yd drawn; an end has no mesh within 15 yd
+needs annotation edge PASS_NIJELS_POINT_INSIDE -> PASS_NIJELS_POINT (cost = 0)  1443 64.8, 12.5 -> 1443 64.8, 14.0  45 yd drawn; no mesh path (the ends are on different pieces)
+needs annotation link zephras #2  2521 59.2, 75.7 -> 2521 62.4, 85.9  419 yd drawn; mesh path 807 yd (1.9x)
+needs annotation link zephras #5  2521 64.8, 80.9 -> 2521 65.8, 83.2  103 yd drawn; mesh path 214 yd (2.1x)
+suspect          link hinterlands #2  1425 60.2, 42.8 -> 1425 63.4, 27.0  435 yd drawn, 30 yd of it in a row off the mesh; mesh path 425 yd
+suspect          link hinterlands #6  1425 62.6, 81.1 -> 1425 59.1, 73.9  236 yd drawn, 18 yd of it in a row off the mesh; mesh path 235 yd
+suspect          link epl #1  1423 54.9, 43.8 -> 1423 55.7, 41.8  69 yd drawn, 16 yd of it in a row off the mesh; mesh path 73 yd
+suspect          link epl #3  1425 24.6, 35.9 -> 1422 68.1, 81.6  615 yd drawn, 74 yd of it in a row off the mesh; mesh path 586 yd
+suspect          link redridge #5  1433 40.1, 18.7 -> 1428 69.9, 84.6  289 yd drawn, 60 yd of it in a row off the mesh; mesh path 295 yd
+suspect          link stonetalon #8  1442 45.3, 41.8 -> 1443 53.9, 3.5  1622 yd drawn, 84 yd of it in a row off the mesh; mesh path 1620 yd
+suspect          link stonetalon #9  1442 59.5, 76.5 -> 1442 53.3, 75.3  302 yd drawn, 62 yd of it in a row off the mesh; mesh path 304 yd
+suspect          link needles #3  1441 48.0, 47.6 -> 1441 69.2, 57.0  1078 yd drawn, 22 yd of it in a row off the mesh; mesh path 1040 yd
+suspect          link needles #4  1441 69.2, 57.0 -> 1441 75.1, 95.7  1166 yd drawn, 42 yd of it in a row off the mesh; mesh path 1187 yd
+suspect          link needles #6  1441 45.5, 50.3 -> 1441 42.2, 49.4  146 yd drawn, 18 yd of it in a row off the mesh; mesh path 146 yd
+suspect          link needles #8  1441 37.2, 32.0 -> 1441 37.9, 35.3  105 yd drawn, 18 yd of it in a row off the mesh; mesh path 106 yd
+suspect          link needles #15  1441 15.1, 26.0 -> 1441 32.2, 43.7  1167 yd drawn, 109 yd of it in a row off the mesh; mesh path 1017 yd
+suspect          link needles #16  1441 30.7, 45.5 -> 1441 52.3, 54.1  1190 yd drawn, 60 yd of it in a row off the mesh; mesh path 1037 yd
+suspect          link needles #17  1441 64.0, 55.0 -> 1413 43.8, 93.3  1829 yd drawn, 54 yd of it in a row off the mesh; mesh path 1746 yd
+suspect          link silithus #1  1451 67.1, 36.2 -> 1451 29.0, 93.5  2276 yd drawn, 12 yd of it in a row off the mesh; mesh path 1917 yd
+suspect          link zephras #3  2521 60.7, 80.4 -> 2521 59.4, 81.2  78 yd drawn, 58 yd of it in a row off the mesh; mesh path 78 yd
+walks            link hinterlands #1  1425 33.3, 56.3 -> 1425 32.4, 51.6  126 yd drawn; mesh path 126 yd
+walks            link hinterlands #3  1425 66.5, 63.0 -> 1425 70.5, 63.1  154 yd drawn; mesh path 155 yd
+walks            link hinterlands #4  1425 72.4, 66.0 -> 1425 70.5, 63.1  102 yd drawn; mesh path 102 yd
+walks            link hinterlands #5  1425 72.4, 66.0 -> 1425 76.9, 77.1  727 yd drawn; mesh path 621 yd
+walks            link hinterlands #7  1425 63.5, 77.4 -> 1425 62.2, 71.4  292 yd drawn; mesh path 262 yd
+walks            link hinterlands #8  1425 60.5, 71.3 -> 1425 60.6, 69.3  52 yd drawn; mesh path 52 yd
+walks            link hinterlands #9  1425 60.6, 70.5 -> 1425 58.5, 70.3  82 yd drawn; mesh path 80 yd
+walks            link hinterlands #10  1425 63.8, 68.9 -> 1425 63.9, 65.9  78 yd drawn; mesh path 78 yd
+walks            link hinterlands #11  1425 62.2, 71.4 -> 1425 62.3, 66.0  137 yd drawn; mesh path 137 yd
+walks            link hinterlands #12  1416 93.2, 84.9 -> 1424 84.3, 33.0  305 yd drawn; mesh path 297 yd
+walks            link hinterlands #13  1425 11.2, 51.1 -> 1425 29.9, 53.1  780 yd drawn; mesh path 736 yd
+walks            link hinterlands #14  1425 25.3, 56.5 -> 1425 35.8, 59.9  532 yd drawn; mesh path 444 yd
+walks            link arathi #1  1417 73.9, 34.4 -> 1417 45.3, 59.1  1464 yd drawn; mesh path 1302 yd
+walks            link arathi #2  1417 51.5, 59.1 -> 1417 61.3, 59.3  444 yd drawn; mesh path 355 yd
+walks            link arathi #3  1417 62.8, 59.9 -> 1417 65.9, 46.4  522 yd drawn; mesh path 377 yd
+walks            link arathi #4  1417 61.3, 59.3 -> 1417 62.8, 59.9  57 yd drawn; mesh path 57 yd
+walks            link arathi #5  1417 23.6, 43.1 -> 1417 34.9, 28.6  591 yd drawn; mesh path 546 yd
+walks            link arathi #6  1417 30.1, 26.4 -> 1424 87.4, 47.5  300 yd drawn; mesh path 274 yd
+walks            link arathi #7  1417 25.9, 55.0 -> 1417 26.0, 63.5  203 yd drawn; mesh path 203 yd
+walks            link arathi #8  1417 25.9, 60.2 -> 1417 20.7, 67.7  323 yd drawn; mesh path 295 yd
+walks            link arathi #9  1417 25.9, 58.0 -> 1417 22.1, 61.7  184 yd drawn; mesh path 177 yd
+walks            link arathi #10  1417 25.9, 60.2 -> 1417 29.2, 60.8  119 yd drawn; mesh path 120 yd
+walks            link arathi #12  1417 26.0, 62.3 -> 1417 28.9, 64.9  123 yd drawn; mesh path 136 yd
+walks            link arathi #13  1417 34.9, 28.6 -> 1417 30.1, 26.4  185 yd drawn; mesh path 188 yd
+walks            link epl #2  1423 63.0, 66.9 -> 1423 70.3, 50.0  577 yd drawn; mesh path 595 yd
+walks            link epl #4  1423 26.1, 14.3 -> 1423 26.0, 10.6  108 yd drawn; mesh path 138 yd
+walks            link epl #5  1423 40.7, 25.6 -> 1423 41.4, 17.6  230 yd drawn; mesh path 231 yd
+walks            link redridge #1  1433 27.1, 59.0 -> 1433 23.8, 47.4  244 yd drawn; mesh path 225 yd
+walks            link redridge #2  1433 18.2, 72.4 -> 1433 59.3, 61.7  994 yd drawn; mesh path 950 yd, 24 swum
+walks            link redridge #3  1433 53.6, 40.4 -> 1433 38.3, 37.3  367 yd drawn; mesh path 363 yd
+walks            link redridge #4  1433 38.3, 37.3 -> 1433 28.9, 25.8  274 yd drawn; mesh path 278 yd
+walks            link redridge #6  1428 79.1, 89.5 -> 1428 79.0, 83.8  111 yd drawn; mesh path 111 yd
+walks            link redridge #7  1433 64.3, 42.0 -> 1433 70.7, 32.4  264 yd drawn; mesh path 235 yd
+walks            link redridge #8  1433 69.4, 41.8 -> 1433 80.2, 59.2  404 yd drawn; mesh path 368 yd
+walks            link redridge #9  1433 76.6, 45.7 -> 1433 76.4, 48.9  47 yd drawn; mesh path 47 yd
+walks            link searing_gorge #1  1427 34.9, 26.3 -> 1427 37.9, 30.4  98 yd drawn; mesh path 92 yd
+walks            edge ENTRANCE_SW_WIZARDS_SANCTUM_OUTER -> ENTRANCE_SW_WIZARDS_SANCTUM_INNER (cost = 0)  1429 19.3, 45.9 -> 1429 19.3, 45.9  2 yd drawn; mesh path 2 yd
+walks            link stonetalon #1  1442 86.0, 97.2 -> 1442 65.2, 91.9  1343 yd drawn; mesh path 1151 yd
+walks            link stonetalon #2  1442 71.9, 90.5 -> 1442 74.0, 96.3  234 yd drawn; mesh path 220 yd
+walks            link stonetalon #3  1442 73.2, 95.1 -> 1442 63.5, 98.8  615 yd drawn; mesh path 590 yd
+walks            link stonetalon #4  1442 71.2, 89.2 -> 1442 75.5, 83.8  313 yd drawn; mesh path 287 yd
+walks            link stonetalon #5  1442 67.7, 86.6 -> 1442 77.9, 41.5  2182 yd drawn; mesh path 2092 yd
+walks            link stonetalon #6  1442 59.7, 71.2 -> 1442 36.9, 13.2  2563 yd drawn; mesh path 2400 yd
+walks            link stonetalon #7  1442 53.1, 61.5 -> 1442 46.2, 60.1  338 yd drawn; mesh path 339 yd
+walks            link needles #2  1441 29.5, 34.2 -> 1441 48.0, 47.6  1093 yd drawn; mesh path 970 yd
+walks            link needles #11  1413 44.5, 88.6 -> 1441 39.2, 29.4  784 yd drawn; mesh path 714 yd
+walks            link needles #12  1413 48.5, 93.0 -> 1413 45.8, 87.6  556 yd drawn; mesh path 525 yd
+walks            link needles #14  1441 30.6, 28.1 -> 1441 20.9, 27.6  463 yd drawn; mesh path 461 yd
+walks            link silithus #2  1451 67.1, 36.2 -> 1451 81.4, 16.7  691 yd drawn; mesh path 684 yd
+walks            link silithus #3  1451 56.3, 36.3 -> 1451 62.5, 52.6  456 yd drawn; mesh path 438 yd
+walks            edge PASS_NAT_PAGLE_SHORE -> RANKQUEST_FISHING_12919 (pathFactor = 1.5)  1445 56.2, 60.1 -> 1445 58.5, 60.0  118 yd drawn; mesh path 128 yd, 57 swum
+walks            edge PASS_NAT_PAGLE_THERAMORE -> RANKQUEST_FISHING_12919 (pathFactor = 1.5)  1445 63.8, 52.1 -> 1445 58.5, 60.0  395 yd drawn; mesh path 423 yd, 80 swum
+walks            link zephras #1  2521 48.6, 75.9 -> 2521 46.8, 81.9  244 yd drawn; mesh path 247 yd
+walks            link zephras #4  2521 60.7, 80.4 -> 2521 62.1, 79.4  86 yd drawn; mesh path 86 yd
+
+== Drops whose top or foot found no polygon (Drops.lua cell centres, world x, y)
+
+Eastern Kingdoms  3 yd @ -10615, -3285 top; 3 yd @ -952, 1002 top; 4 yd @ 1106, -2935 top; 5 yd @ 1452, -2856 top
+Eastern Kingdoms  5 yd @ -13594, -631 top; 5 yd @ 998, -2610 top; 6 yd @ 1494, -2831 top; 6 yd @ -7573, -5623 top
+Eastern Kingdoms  6 yd @ -3685, -1056 top; 6 yd @ 1040, -2740 top; 6 yd @ -14177, 652 top; 6 yd @ -14790, 44 top
+Eastern Kingdoms  6 yd @ -7623, -5598 foot; 6 yd @ -985, 1177 top; 7 yd @ -11844, 1165 top; 7 yd @ -14269, 602 top
+Eastern Kingdoms  7 yd @ 510, -3515 top; 7 yd @ -14906, 135 top; 7 yd @ -1202, -773 top; 7 yd @ -11277, 273 foot
+Eastern Kingdoms  7 yd @ -4135, -465 top; 7 yd @ -6994, -5585 top; 7 yd @ -7506, -5610 top; 7 yd @ -13831, -640 top
+Eastern Kingdoms  7 yd @ -1040, 1081 top; 7 yd @ 602, 2044 top; 8 yd @ -14235, 610 top; 8 yd @ -1444, 1740 top
+Eastern Kingdoms  8 yd @ 752, 1960 top; 9 yd @ -14202, 606 top; 9 yd @ -14365, 735 top; 9 yd @ 3310, -3248 foot
+Eastern Kingdoms  9 yd @ -5602, -3252 foot; 10 yd @ -14306, 727 top; 10 yd @ -1394, 1777 foot; 10 yd @ 1152, -1590 foot
+Eastern Kingdoms  11 yd @ -12481, 335 top; 11 yd @ -4981, -3169 foot; 11 yd @ -3581, -2010 foot; 6 yd @ -823, -4477 top
+Eastern Kingdoms  7 yd @ 510, -3540 foot; 7 yd @ 1202, -1519 foot; 8 yd @ -12669, 235 top; 8 yd @ -9335, -5165 top
+Eastern Kingdoms  8 yd @ -3727, -1073 top; 8 yd @ -14852, 531 foot; 9 yd @ 1452, -2798 top; 9 yd @ -5690, 731 top
+Eastern Kingdoms  9 yd @ -14648, 602 top; 9 yd @ -14769, 431 top; 9 yd @ -1319, 1869 foot; 9 yd @ -3652, -1027 top
+Eastern Kingdoms  9 yd @ 540, 594 top; 10 yd @ -12627, 15 foot; 10 yd @ -7652, -5585 foot; 10 yd @ -7023, -5927 top
+Eastern Kingdoms  10 yd @ 985, 2056 top; 10 yd @ -12485, 369 foot; 11 yd @ -756, -4506 foot; 11 yd @ -12085, -402 foot
+Eastern Kingdoms  11 yd @ -8760, -2198 foot; 11 yd @ 735, 2077 top; 11 yd @ -11869, 1173 top; 11 yd @ -12756, 494 top
+Eastern Kingdoms  12 yd @ -14369, 702 top; 12 yd @ -14302, 552 top; 12 yd @ -12765, 431 foot; 12 yd @ 3298, -3290 foot
+Eastern Kingdoms  12 yd @ -9748, -4148 foot; 13 yd @ -1260, 2194 top; 13 yd @ 3235, -3573 foot; 13 yd @ -9360, -2831 foot
+Eastern Kingdoms  13 yd @ -12102, -369 foot; 14 yd @ -23, -3131 foot; 14 yd @ 1181, -2998 top; 14 yd @ -1356, -1235 top
+Eastern Kingdoms  14 yd @ 1306, -2969 top; 15 yd @ -11069, -4231 foot; 15 yd @ -12690, 269 top; 15 yd @ 3235, -3190 foot
+Eastern Kingdoms  15 yd @ -14365, 556 top; 15 yd @ 1160, -2856 top; 15 yd @ -1444, -1835 foot; 7 yd @ -7606, -1215 top
+Eastern Kingdoms  7 yd @ -7481, -981 top; 8 yd @ -13294, 2102 foot; 8 yd @ -7515, -1148 top; 9 yd @ 1469, -2731 top
+Eastern Kingdoms  11 yd @ -9615, -4148 top; 11 yd @ -9690, -4160 top; 12 yd @ -1360, -877 top; 13 yd @ 1035, -2906 foot
+Eastern Kingdoms  13 yd @ 1198, -2973 top; 13 yd @ -981, 1056 top; 13 yd @ 894, 2085 top; 14 yd @ -8294, -5848 top
+Eastern Kingdoms  14 yd @ -12665, 148 top; 14 yd @ -1165, -727 top; 14 yd @ -9877, -1819 foot; 14 yd @ -1898, -2456 foot
+Eastern Kingdoms  15 yd @ -2377, 2265 foot; 15 yd @ -5610, -248 top; 15 yd @ 256, -4506 foot; 4 yd @ -7535, -1194 top
+Eastern Kingdoms  12 yd @ -1340, 2031 foot; 12 yd @ 1027, -2706 top; 13 yd @ 1519, -2831 top; 14 yd @ 1277, -2319 top
+Eastern Kingdoms  15 yd @ 2177, 2360 foot; 15 yd @ 1006, 2098 top; 8 yd @ -14181, 606 top; 8 yd @ -8985, -3210 foot
+Eastern Kingdoms  9 yd @ 1335, -2923 top; 10 yd @ -11244, 269 foot; 11 yd @ 1073, -2923 top; 12 yd @ -11310, 277 foot
+Eastern Kingdoms  12 yd @ -9715, -4123 top; 13 yd @ -1019, 2760 top; 13 yd @ -9360, -2852 foot; 14 yd @ -9327, -5177 top
+Eastern Kingdoms  14 yd @ -7635, -1194 foot; 15 yd @ 2369, -6202 top; 4 yd @ -10598, -3244 top; 5 yd @ -7515, -1069 top
+Eastern Kingdoms  7 yd @ -9248, -4502 top; 15 yd @ -11706, 1135 top; 3 yd @ -7477, -906 top; 4 yd @ -7485, -1044 top
+Eastern Kingdoms  5 yd @ -7485, -1065 top; 6 yd @ 440, -4844 top; 6 yd @ -10698, -3573 top; 10 yd @ -11077, -4227 foot
+Eastern Kingdoms  10 yd @ -10556, -3173 top; 11 yd @ 3319, -3215 foot; 12 yd @ -12669, 227 top; 13 yd @ -3610, -1977 foot
+Eastern Kingdoms  15 yd @ 256, -4444 foot; 4 yd @ -8752, -2165 foot; 4 yd @ 1456, -2848 top; 4 yd @ -1952, -3360 foot
+Eastern Kingdoms  9 yd @ -2273, -2590 top; 12 yd @ -5560, 773 top; 14 yd @ 377, -4865 top
+Kalimdor  3 yd @ -4785, 1002 top; 4 yd @ -6252, 3869 top; 5 yd @ 9519, 877 top; 5 yd @ -5277, 3485 top
+Kalimdor  6 yd @ 7485, -398 top; 6 yd @ 3915, -7390 top; 6 yd @ 3331, -6590 top; 7 yd @ -1715, 873 foot
+Kalimdor  7 yd @ 1494, -4994 top; 7 yd @ -6219, 3881 top; 7 yd @ -8085, -5481 top; 7 yd @ 1502, -5077 top
+Kalimdor  7 yd @ 7673, -531 top; 7 yd @ 1344, -5140 top; 7 yd @ 9481, 823 foot; 7 yd @ -1160, -3815 foot
+Kalimdor  8 yd @ -1765, 3352 top; 8 yd @ -6848, 3381 top; 8 yd @ -5610, 3815 foot; 8 yd @ -648, 2719 top
+Kalimdor  8 yd @ 6440, 744 top; 9 yd @ -6844, 3190 top; 9 yd @ -1152, -3790 foot; 9 yd @ -4698, 1090 foot
+Kalimdor  10 yd @ 7535, -452 top; 10 yd @ 1352, -5085 top; 10 yd @ 1556, -5060 foot; 11 yd @ -2819, -2573 foot
+Kalimdor  12 yd @ -5006, -2331 top; 13 yd @ 1490, -5031 top; 15 yd @ 1923, -1110 foot; 6 yd @ -1423, 2685 top
+Kalimdor  7 yd @ -4631, 248 top; 7 yd @ 3965, -7294 top; 7 yd @ 3335, -5877 foot; 8 yd @ -1740, 873 foot
+Kalimdor  8 yd @ -5231, 3356 top; 8 yd @ -5231, 3510 top; 9 yd @ -1690, 894 foot; 9 yd @ -473, 2648 top
+Kalimdor  9 yd @ 3902, -7352 top; 9 yd @ 6765, 748 top; 10 yd @ -5277, 3381 top; 10 yd @ -2552, -4602 top
+Kalimdor  10 yd @ 4315, 952 top; 11 yd @ -1815, 852 foot; 11 yd @ -2731, -2573 foot; 11 yd @ -6848, 3435 foot
+Kalimdor  11 yd @ 1852, -2944 top; 11 yd @ 3777, -5890 foot; 12 yd @ 7706, -544 top; 12 yd @ -8115, -5481 top
+Kalimdor  12 yd @ 1456, -2860 top; 13 yd @ -7598, -4973 top; 13 yd @ -2323, -2610 top; 13 yd @ 4169, -7665 foot
+Kalimdor  13 yd @ 5790, 802 top; 13 yd @ -660, 2765 foot; 14 yd @ 6531, 577 top; 15 yd @ 5502, 698 top
+Kalimdor  15 yd @ 6535, 631 top; 8 yd @ -2685, 2056 foot; 8 yd @ -244, -5244 foot; 9 yd @ 6402, 840 top
+Kalimdor  10 yd @ 4127, -7685 foot; 10 yd @ -4698, 1127 foot; 11 yd @ -1723, 3373 top; 12 yd @ 6485, 569 top
+Kalimdor  12 yd @ -2585, -4594 top; 12 yd @ -7790, -5302 top; 14 yd @ -6069, 3840 top; 14 yd @ -7327, -5019 top
+Kalimdor  14 yd @ 3860, -7302 top; 14 yd @ -1448, 2781 top; 14 yd @ -1194, -3815 foot; 14 yd @ -5235, 3548 top
+Kalimdor  14 yd @ -5235, 3319 top; 14 yd @ 3952, -7423 top; 15 yd @ 5819, 794 top; 15 yd @ -7156, -4960 top
+Kalimdor  2 yd @ -1652, -1135 top; 9 yd @ -1910, 3281 top; 13 yd @ 1435, -2827 top; 13 yd @ -506, 2798 top
+Kalimdor  14 yd @ -3694, -4631 foot; 14 yd @ 7698, -4910 foot; 15 yd @ -1831, 3323 top; 15 yd @ -5756, 3869 top
+Kalimdor  8 yd @ 1535, -5077 top; 10 yd @ 7515, -448 top; 11 yd @ 1340, -5119 top; 14 yd @ 5790, 815 top
+Kalimdor  11 yd @ 7581, 127 foot; 7 yd @ 7681, -4877 foot; 12 yd @ -5602, 3944 top; 13 yd @ 7477, -406 top
+Kalimdor  14 yd @ -1835, 894 foot; 13 yd @ 5019, -6452 foot
+Zephras Isle  5 yd @ 3256, 1285 top; 6 yd @ 2731, 631 top; 7 yd @ 3006, 1256 top; 8 yd @ 3040, 1231 top
+Zephras Isle  11 yd @ 3202, 1085 foot; 13 yd @ 3785, 1506 foot; 14 yd @ 2823, 777 top; 14 yd @ 3802, 1610 foot
+Zephras Isle  15 yd @ 2690, 548 top; 14 yd @ 2706, 598 top
+
+Report written in 46 s.

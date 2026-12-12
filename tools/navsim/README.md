@@ -45,3 +45,21 @@ Known gaps in the field (so a finding is something to check in game, not a fact)
 - No drops: a ledge you can jump down is treated like a wall both ways.
 - Doors, lifts and boats aren't in the static collision.
 - Instance areas (Zul'Gurub's grounds) are correctly cut off, so our trails there show up as failures.
+
+## Ground graph (Stage 1 of the navmesh routing spec)
+
+Each continent's navmesh as a polygon graph: one vertex per polygon, one edge per shared portal (tile borders
+included), weighted by the yards centre to portal midpoint to centre, swum halves at 1.5 a yard. On top of it,
+`annotations/` (see its README): drops, lifts, doors, cut-outs, node heights. Each polygon is tagged with its zone
+(uiMapID, from `tools/grids.json` and `tools/corpus/MapBounds.lua`) and whether it lies within 6 yd of a road.
+
+```
+python tools/navsim/graph.py export     # each built navmesh -> cache/w<instance>_dt/graph.bin (nb_export), seconds
+python tools/navsim/stage1.py           # exports again, then stage1_report.txt: snap, components, flight master
+                                        # reach, one-way pockets, hand-drawn links on the mesh, size (~1.5 min)
+```
+
+- `graph.bin` (gitignored, 115 MB Eastern Kingdoms, 146 MB Kalimdor) is navbridge's own columnar dump: polygons'
+  corners, areas and Detour links; `graph.Graph` reads it with numpy and works out portals, weights, an index for
+  nearest-polygon queries, connected components (numpy, no scipy) and A*.
+- `nodes.py`: every Forever node's spot, from the headless addon (`tests/harness.py`) and MapBounds.lua.

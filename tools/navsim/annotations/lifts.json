@@ -1,0 +1,143 @@
+{
+    "lifts": [
+        {
+            "name": "Undercity south lift",
+            "instance": 0,
+            "a": {
+                "node": "UNDERCITY_ELEVATOR_TOP_1",
+                "z": 55.4
+            },
+            "b": {
+                "node": "UNDERCITY_ELEVATOR_BOTTOM_1",
+                "z": -41.3
+            },
+            "seconds": 13,
+            "source": "Edges.lua (cost 13: 2T + D); heights from the mesh's polygons at each node"
+        },
+        {
+            "name": "Undercity east lift",
+            "instance": 0,
+            "a": {
+                "node": "UNDERCITY_ELEVATOR_TOP_2",
+                "z": 55.7
+            },
+            "b": {
+                "node": "UNDERCITY_ELEVATOR_BOTTOM_2",
+                "z": -41.3
+            },
+            "seconds": 13,
+            "source": "Edges.lua (cost 13: 2T + D); heights from the mesh's polygons at each node"
+        },
+        {
+            "name": "Undercity west lift",
+            "instance": 0,
+            "a": {
+                "node": "UNDERCITY_ELEVATOR_TOP_3",
+                "z": 55.4
+            },
+            "b": {
+                "node": "UNDERCITY_ELEVATOR_BOTTOM_3",
+                "z": -41.3
+            },
+            "seconds": 13,
+            "source": "Edges.lua (cost 13: 2T + D); heights from the mesh's polygons at each node"
+        },
+        {
+            "name": "Freewind Post lift, south car",
+            "instance": 1,
+            "a": {
+                "x": -5405.0,
+                "y": -2498.0,
+                "z": 89.0
+            },
+            "b": {
+                "x": -5414.0,
+                "y": -2503.0,
+                "z": -36.0
+            },
+            "seconds": 20,
+            "source": "Placed from the mesh: the canyon floor and the mesa top meet either side of the tall WMO 112647 (z -53 to 121) east of the post. Time an estimate (125 yd of rise); not checked in game"
+        },
+        {
+            "name": "Freewind Post lift, north car",
+            "instance": 1,
+            "a": {
+                "x": -5385.0,
+                "y": -2485.0,
+                "z": 89.0
+            },
+            "b": {
+                "x": -5378.0,
+                "y": -2477.0,
+                "z": -38.0
+            },
+            "seconds": 20,
+            "source": "As the south car"
+        },
+        {
+            "name": "Thunder Bluff west lift, south car",
+            "instance": 1,
+            "a": {
+                "x": -1285.0,
+                "y": 180.0,
+                "z": 131.0
+            },
+            "b": {
+                "x": -1283.0,
+                "y": 178.0,
+                "z": 60.0
+            },
+            "seconds": 20,
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the west and south entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time an estimate (75 yd of rise); not checked in game"
+        },
+        {
+            "name": "Thunder Bluff west lift, north car",
+            "instance": 1,
+            "a": {
+                "x": -1307.0,
+                "y": 177.0,
+                "z": 131.0
+            },
+            "b": {
+                "x": -1308.0,
+                "y": 178.0,
+                "z": 60.0
+            },
+            "seconds": 20,
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the west and south entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time an estimate (75 yd of rise); not checked in game"
+        },
+        {
+            "name": "Thunder Bluff north lift, west car",
+            "instance": 1,
+            "a": {
+                "x": -1043.0,
+                "y": -22.0,
+                "z": 141.0
+            },
+            "b": {
+                "x": -1041.0,
+                "y": -22.0,
+                "z": 62.0
+            },
+            "seconds": 20,
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time an estimate (75 yd of rise); not checked in game"
+        },
+        {
+            "name": "Thunder Bluff north lift, east car",
+            "instance": 1,
+            "a": {
+                "x": -1045.0,
+                "y": -46.0,
+                "z": 141.0
+            },
+            "b": {
+                "x": -1049.0,
+                "y": -48.0,
+                "z": 61.0
+            },
+            "seconds": 20,
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time an estimate (75 yd of rise); not checked in game"
+        }
+    ],
+    "unplaced": []
+}
