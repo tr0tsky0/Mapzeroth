@@ -63,3 +63,19 @@ python tools/navsim/stage1.py           # exports again, then stage1_report.txt:
   corners, areas and Detour links; `graph.Graph` reads it with numpy and works out portals, weights, an index for
   nearest-polygon queries, connected components (numpy, no scipy) and A*.
 - `nodes.py`: every Forever node's spot, from the headless addon (`tests/harness.py`) and MapBounds.lua.
+
+## Routing graph (Stage 2 of the navmesh routing spec)
+
+The reduced ground (reachable and leavable, cut-outs out, annotations on) merged into regions of one zone (60 yd),
+one vertex per neighbouring region pair, in-region walks string-pulled with per-class yards (swim, road, hostile
+to each faction); then level-aware overlays per cell (~2,000 polygons) and per zone, for four bands per faction.
+
+```
+python tools/navsim/navgraph.py base [instance]   # cache/w<instance>_dt/base.npz: kept ground, tags, annotation edges
+python tools/navsim/navgraph.py trial 0           # region and corner graphs against Detour findPath (500 pairs)
+python tools/navsim/routegraph.py build 2991 0 1  # cache/w<instance>_dt/route.pkl, cache/route_sizes.json
+python tools/navsim/router.py 0 <x> <y> <x2> <y2> Alliance 30    # one route, world coordinates
+python tools/corpus/corpus.py score --engine navgraph            # the corpus on the router
+python tools/navsim/stage2.py                     # stage2_report.txt, cache/stage2_pics/
+python tools/navsim/lift_scan.py                  # placed models named like lifts -> cache/lift_candidates.json
+```

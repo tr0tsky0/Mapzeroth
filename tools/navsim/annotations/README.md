@@ -19,7 +19,9 @@ Not here, read straight from the shipped data:
 ```
 
 A lift is a timed edge both ways between its ends: `seconds` (the average wait and ride, 2T + D) at running pace
-(`annotations.RUN`, 7 yd/s) becomes its weight in yards. `unplaced` keeps lifts known to exist that aren't placed yet,
+(`annotations.RUN`, 7 yd/s) becomes its weight in yards. `"unchecked": true` marks a lift whose spots or time are
+estimates not yet checked in game. `lift_scan.py` lists every placed model named like a lift (Stage 2's report has the
+list, each marked annotated or not). `unplaced` keeps lifts known to exist that aren't placed yet,
 so the report can say so.
 
 ## doors.json

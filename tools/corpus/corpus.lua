@@ -4,6 +4,10 @@
 --   Corpus.Probe(mapID, list)      for map points {x, y, ...}: world x, y, continent and whether the ground is blocked
 --   Corpus.Destinations(mapID)     the nodes on a map a player might be routed to (not borders or passes)
 --   Corpus.Score(query, mode)      plans one query on the player's own way (walking) and measures the result
+--   Corpus.NodeWorld(id)           a node's world x, y, continent
+--   Corpus.Measure(w, faction)     the ground measures of a line {{x, y, continent}, ...} from another engine
+--   Corpus.BlockedGrid(c, x0, y0, step, nx, ny)   1/0 per cell of a world grid (x falling, then y falling): blocked
+--   Corpus.lastLine                the last scored query's drawn line {{x, y, continent}, ...}
 local boundsFile = ...
 local BOUNDS = dofile(boundsFile)
 
@@ -143,6 +147,30 @@ local function hostileNearest(w, faction)
     return best < HOSTILE and best or -1
 end
 
+function Corpus.NodeWorld(id)
+    local n = World:GetNode(id)
+    if not n then return nil end
+    return { TG.WorldPosition(n) }
+end
+
+function Corpus.BlockedGrid(c, x0, y0, step, nx, ny)
+    local out = {}
+    for j = 0, ny - 1 do
+        for i = 0, nx - 1 do
+            out[#out + 1] = RN:BlockedAt(c, x0 - i * step, y0 - j * step) and 1 or 0
+        end
+    end
+    return out
+end
+
+function Corpus.Measure(w, faction)
+    local line = {}
+    for i, p in ipairs(w) do line[i] = { p[1], p[2], p[3] } end
+    local blocked, wet, worst = groundOf(line)
+    return { blocked = blocked, worstWall = worst, wet = wet, reversals = reversals(line),
+             hostile = hostileNearest(line, faction) }
+end
+
 -- One query: { faction, level, fromMap, fx, fy, toMap, tx, ty, toNode }. Returns a flat table of measurements.
 function Corpus.Score(q, mode)
     setMode(mode)
@@ -200,12 +228,10 @@ function Corpus.Score(q, mode)
     if q.toNode and q.toNode ~= "" then gx, gy, gc = TG.WorldPosition(World:GetNode(q.toNode))
     else gx, gy, gc = TG.WorldPosition(extras[1]) end
     local straight = (ac and ac == gc) and math.sqrt((gx - ax) ^ 2 + (gy - ay) ^ 2) or -1
-    local blocked, wet, worst = groundOf(w)
     r.priced, r.shown, r.steps, r.via, r.borders = priced, shown, steps, via, borders
     r.straight, r.drawn, r.points = straight, drawn, #w
-    r.blocked, r.worstWall, r.wet = blocked, worst, wet
-    r.reversals = reversals(w)
-    r.hostile = hostileNearest(w, q.faction)
+    Corpus.lastLine = w
+    for k, v in pairs(Corpus.Measure(w, q.faction)) do r[k] = v end
     r.ms = (os.clock() - t0) * 1000
     return r
 end

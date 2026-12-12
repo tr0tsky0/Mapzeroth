@@ -14,6 +14,8 @@
 #include <cstdio>
 #include <cstring>
 #include <thread>
+#include <queue>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -197,6 +199,8 @@ struct Handle {
     dtNavMeshQuery* query;
     dtQueryFilter filter;
     std::unordered_set<dtPolyRef> reach;
+    std::vector<int> base;              // nb_index: tile t's first global polygon index (nb_export's numbering)
+    std::vector<unsigned char> cls;     // nb_set_class: a class code (0..15) per global polygon index
 };
 
 API void* nb_open(const char* path)
@@ -522,4 +526,438 @@ API void nb_steps(void* hp, int H, int W, float x0, float z0, float step, const 
     std::vector<std::thread> pool;
     for (int k = 0; k < std::max(1, threads); k++) pool.emplace_back(work);
     for (auto& t : pool) t.join();
+}
+
+// ================================================================ Stage 2: queries by global polygon index
+// Global polygon indices are nb_export's: tiles in mesh order, polygons in tile order (graph.py's numbering).
+
+static dtPolyRef refOf(Handle* h, int gi)
+{
+    int t = (int)(std::upper_bound(h->base.begin(), h->base.end(), gi) - h->base.begin()) - 1;
+    const dtMeshTile* tile = ((const dtNavMesh*)h->mesh)->getTile(t);
+    return h->mesh->getPolyRefBase(tile) | (dtPolyRef)(gi - h->base[t]);
+}
+
+static int giOf(Handle* h, dtPolyRef r)
+{
+    unsigned int salt, it, ip;
+    h->mesh->decodePolyId(r, salt, it, ip);
+    return h->base[it] + (int)ip;
+}
+
+static dtNavMeshQuery* newQuery(Handle* h, int nodes)
+{
+    dtNavMeshQuery* q = dtAllocNavMeshQuery();
+    q->init(h->mesh, nodes);
+    return q;
+}
+
+template <class F> static void parallel(int n, int threads, F f)
+{
+    std::atomic<int> next(0);
+    std::vector<std::thread> pool;
+    for (int k = 0; k < std::max(1, threads); k++)
+        pool.emplace_back([&, k]() { for (int i = next++; i < n; i = next++) f(i, k); });
+    for (auto& t : pool) t.join();
+}
+
+// Sets up the global numbering; returns the polygon count.
+API int nb_index(void* hp)
+{
+    Handle* h = (Handle*)hp;
+    const dtNavMesh* mesh = h->mesh;
+    const int T = mesh->getMaxTiles();
+    h->base.assign(T + 1, 0);
+    for (int t = 0; t < T; t++) {
+        const dtMeshTile* tile = mesh->getTile(t);
+        h->base[t + 1] = h->base[t] + (tile && tile->header ? tile->header->polyCount : 0);
+    }
+    return h->base[T];
+}
+
+// Takes polygons out of every later query (their flags to 0: the filter includes none).
+API void nb_exclude(void* hp, const int* polys, int n)
+{
+    Handle* h = (Handle*)hp;
+    for (int i = 0; i < n; i++) h->mesh->setPolyFlags(refOf(h, polys[i]), 0);
+}
+
+// A class code (0..15) per polygon, for nb_raycast's per-class lengths.
+API void nb_set_class(void* hp, const unsigned char* cls, int P)
+{
+    Handle* h = (Handle*)hp;
+    h->cls.assign(cls, cls + P);
+}
+
+// The part [t0, t1] of segment a-b (xz) inside convex polygon poly (Cyrus-Beck); false if it misses.
+static bool clipSeg(const float* a, const float* b, const float* verts, int nv, float& t0, float& t1)
+{
+    t0 = 0; t1 = 1;
+    float dx = b[0] - a[0], dz = b[2] - a[2];
+    // Detour polygons wind clockwise seen from above in Recast's axes: find the inside side from the area's sign.
+    float area = 0;
+    for (int i = 0, j = nv - 1; i < nv; j = i++) area += verts[j * 3] * verts[i * 3 + 2] - verts[i * 3] * verts[j * 3 + 2];
+    const float s = area > 0 ? 1.0f : -1.0f;
+    for (int i = 0, j = nv - 1; i < nv; j = i++) {
+        const float* p = verts + j * 3;
+        const float* q = verts + i * 3;
+        float ex = q[0] - p[0], ez = q[2] - p[2];
+        // inside: s * cross(e, x - p) >= 0
+        float num = s * (ex * (a[2] - p[2]) - ez * (a[0] - p[0]));
+        float den = s * (ex * dz - ez * dx);
+        if (fabsf(den) < 1e-9f) { if (num < -1e-4f) return false; continue; }
+        float t = -num / den;
+        if (den > 0) t0 = std::max(t0, t); else t1 = std::min(t1, t);
+        if (t0 > t1 + 1e-6f) return false;
+    }
+    return true;
+}
+
+// n rays: from point s (Recast xyz) on polygon sp to point e, expected on polygon ep (-1: anywhere).
+// out[i * 17]: 1 when the ray reaches e on ep without leaving the mesh, else 0; out[i * 17 + 1 + c]: the yards of it
+// over polygons of class c (nb_set_class; all class 0 without it), 3D, split by each polygon's share of it.
+API void nb_raycast(void* hp, int n, const int* sp, const float* s, const int* ep, const float* e, float* out,
+                    int threads, int maxPath)
+{
+    Handle* h = (Handle*)hp;
+    std::vector<dtNavMeshQuery*> qs(std::max(1, threads));
+    for (auto& q : qs) q = newQuery(h, 256);
+    parallel(n, threads, [&](int i, int k) {
+        dtNavMeshQuery* q = qs[k];
+        std::vector<dtPolyRef> path(maxPath);
+        float* o = out + (size_t)i * 17;
+        memset(o, 0, 17 * sizeof(float));
+        const float* a = s + i * 3;
+        const float* b = e + i * 3;
+        float t = 0, nrm[3];
+        int np = 0;
+        dtPolyRef start = refOf(h, sp[i]);
+        if (dtStatusFailed(q->raycast(start, a, b, &h->filter, &t, nrm, path.data(), &np, maxPath)) || np == 0) return;
+        if (t < 1.0f || np >= maxPath) return;
+        if (ep[i] >= 0 && path[np - 1] != refOf(h, ep[i])) return;
+        o[0] = 1;
+        const float L = dtVdist(a, b);
+        for (int m = 0; m < np; m++) {
+            const dtMeshTile* tile; const dtPoly* poly;
+            h->mesh->getTileAndPolyByRefUnsafe(path[m], &tile, &poly);
+            float vv[DT_VERTS_PER_POLYGON * 3];
+            for (int v = 0; v < poly->vertCount; v++) dtVcopy(vv + v * 3, &tile->verts[poly->verts[v] * 3]);
+            float t0, t1;
+            if (!clipSeg(a, b, vv, poly->vertCount, t0, t1)) continue;
+            int c = h->cls.empty() ? 0 : h->cls[giOf(h, path[m])];
+            o[1 + (c & 15)] += (t1 - t0) * L;
+        }
+    });
+    for (auto q : qs) dtFreeNavMeshQuery(q);
+}
+
+// Detour's own path between points on given polygons, n at once: out[i * 4] = straight-path length (ground plane),
+// swum yards of it, 1 if it reached ep, corner count. pts (optional, maxPts * 3 per query) gets the corners.
+API void nb_path_batch(void* hp, int n, const int* sp, const float* s, const int* ep, const float* e, float* out,
+                       float* pts, int maxPts, int threads)
+{
+    Handle* h = (Handle*)hp;
+    std::vector<dtNavMeshQuery*> qs(std::max(1, threads));
+    for (auto& q : qs) q = newQuery(h, 65535);
+    parallel(n, threads, [&](int i, int k) {
+        dtNavMeshQuery* q = qs[k];
+        std::vector<dtPolyRef> cor(16384);
+        float* o = out + (size_t)i * 4;
+        o[0] = o[1] = o[2] = o[3] = 0;
+        dtPolyRef a = refOf(h, sp[i]), b = refOf(h, ep[i]);
+        int nc = 0;
+        if (dtStatusFailed(q->findPath(a, b, s + i * 3, e + i * 3, &h->filter, cor.data(), &nc, (int)cor.size())) || !nc) return;
+        o[2] = cor[nc - 1] == b ? 1.0f : 0.0f;
+        const int cap = std::max(maxPts, 4096);
+        std::vector<float> sp_(cap * 3);
+        std::vector<unsigned char> fl(cap);
+        std::vector<dtPolyRef> refs(cap);
+        int m = 0;
+        q->findStraightPath(s + i * 3, e + i * 3, cor.data(), nc, sp_.data(), fl.data(), refs.data(), &m, cap);
+        float len = 0, swim = 0;
+        for (int j = 0; j + 1 < m; j++) {
+            float dx = sp_[(j + 1) * 3] - sp_[j * 3], dz = sp_[(j + 1) * 3 + 2] - sp_[j * 3 + 2];
+            float d = sqrtf(dx * dx + dz * dz);
+            len += d;
+            unsigned char area = 0;
+            if (refs[j]) h->mesh->getPolyArea(refs[j], &area);
+            if (area == AREA_SWIM) swim += d;
+        }
+        o[0] = len; o[1] = swim; o[3] = (float)m;
+        if (pts) memcpy(pts + (size_t)i * maxPts * 3, sp_.data(), sizeof(float) * 3 * std::min(m, maxPts));
+    });
+    for (auto q : qs) dtFreeNavMeshQuery(q);
+}
+
+// String-pulls a given corridor (global indices, in order) from s to e: corners to out (xyz), stats[0] ground-plane
+// length, stats[1] swum yards. Returns the corner count (0: failed).
+API int nb_straight(void* hp, const int* corridor, int n, const float* s, const float* e, float* out, int maxPts,
+                    float* stats)
+{
+    Handle* h = (Handle*)hp;
+    std::vector<dtPolyRef> cor(n);
+    for (int i = 0; i < n; i++) cor[i] = refOf(h, corridor[i]);
+    std::vector<unsigned char> fl(maxPts);
+    std::vector<dtPolyRef> refs(maxPts);
+    int m = 0;
+    if (dtStatusFailed(h->query->findStraightPath(s, e, cor.data(), n, out, fl.data(), refs.data(), &m, maxPts))) return 0;
+    float len = 0, swim = 0;
+    for (int j = 0; j + 1 < m; j++) {
+        float dx = out[(j + 1) * 3] - out[j * 3], dz = out[(j + 1) * 3 + 2] - out[j * 3 + 2];
+        float d = sqrtf(dx * dx + dz * dz);
+        len += d;
+        unsigned char area = 0;
+        if (refs[j]) h->mesh->getPolyArea(refs[j], &area);
+        if (area == AREA_SWIM) swim += d;
+    }
+    stats[0] = len; stats[1] = swim;
+    return m;
+}
+
+// Nearest polygon (global index, -1 none) and point on it for n points (Recast xyz) within ext.
+API void nb_nearest_batch(void* hp, int n, const float* p, const float* ext, int* gi, float* pt, int threads)
+{
+    Handle* h = (Handle*)hp;
+    std::vector<dtNavMeshQuery*> qs(std::max(1, threads));
+    for (auto& q : qs) q = newQuery(h, 64);
+    parallel(n, threads, [&](int i, int k) {
+        dtPolyRef r = 0;
+        if (dtStatusFailed(qs[k]->findNearestPoly(p + i * 3, ext, &h->filter, &r, pt + i * 3)) || !r) { gi[i] = -1; return; }
+        gi[i] = giOf(h, r);
+    });
+    for (auto q : qs) dtFreeNavMeshQuery(q);
+}
+
+// Adds the 3D yards of leg a-b over each polygon class to co[16], by a raycast from polygon start (a leg of a
+// string-pulled path stays on the mesh; if the ray stops short, the rest goes to the start polygon's class).
+static void classLengths(Handle* h, dtNavMeshQuery* q, dtPolyRef start, const float* a, const float* b, float* co)
+{
+    const float L = dtVdist(a, b);
+    if (L < 1e-4f || !start) return;
+    dtPolyRef path[512];
+    int np = 0;
+    float t = 0, nrm[3];
+    float got = 0;
+    if (dtStatusSucceed(q->raycast(start, a, b, &h->filter, &t, nrm, path, &np, 512))) {
+        for (int m = 0; m < np; m++) {
+            const dtMeshTile* tile; const dtPoly* poly;
+            h->mesh->getTileAndPolyByRefUnsafe(path[m], &tile, &poly);
+            float vv[DT_VERTS_PER_POLYGON * 3];
+            for (int v = 0; v < poly->vertCount; v++) dtVcopy(vv + v * 3, &tile->verts[poly->verts[v] * 3]);
+            float t0, t1;
+            if (!clipSeg(a, b, vv, poly->vertCount, t0, t1)) continue;
+            int c = h->cls.empty() ? 0 : h->cls[giOf(h, path[m])];
+            co[c & 15] += (t1 - t0) * L;
+            got += (t1 - t0) * L;
+        }
+    }
+    if (got < L) co[h->cls.empty() ? 0 : h->cls[giOf(h, start)] & 15] += L - got;
+}
+
+// For each region: string-pulled paths between every pair of its gates, through its own polygons only.
+// Polygon graph: CSR (astart[P + 1], ato, aw: centre-to-centre weights). region[P]. Gates: gstart[R + 1] into
+// gpoly / gpt (Recast xyz). out (per region, its gates g x g, row-major, from goff[r]): length (ground plane, -1 if
+// none); cls (16 per entry) its yards over polygons of each class (nb_set_class; each straight leg raycast and split
+// by polygon, 3D); bends the corner count minus 2 (interior corners).
+API void nb_region_cliques(void* hp, int P, const long long* astart, const int* ato, const float* aw, const int* region,
+                           int R, const int* gstart, const int* gpoly, const float* gpt, const long long* goff,
+                           float* len, float* cls, int* bends, int threads)
+{
+    Handle* h = (Handle*)hp;
+    std::vector<dtNavMeshQuery*> qs(std::max(1, threads));
+    for (auto& q : qs) q = newQuery(h, 64);
+    parallel(R, threads, [&](int r, int k) {
+        int g0 = gstart[r], g1 = gstart[r + 1], G = g1 - g0;
+        if (G < 2) return;
+        std::vector<int> local;          // the region's polygons, by BFS from its first gate
+        std::unordered_map<int, int> idx;
+        local.push_back(gpoly[g0]); idx[gpoly[g0]] = 0;
+        for (size_t u = 0; u < local.size(); u++)
+            for (long long j = astart[local[u]]; j < astart[local[u] + 1]; j++) {
+                int v = ato[j];
+                if (region[v] == r && !idx.count(v)) { idx[v] = (int)local.size(); local.push_back(v); }
+            }
+        const int N = (int)local.size();
+        std::vector<float> dist(N);
+        std::vector<int> pred(N);
+        std::vector<dtPolyRef> cor;
+        std::vector<float> sp(2048 * 3);
+        std::vector<unsigned char> fl(2048);
+        std::vector<dtPolyRef> refs(2048);
+        for (int a = 0; a < G; a++) {
+            auto ia = idx.find(gpoly[g0 + a]);
+            if (ia == idx.end()) continue;
+            std::fill(dist.begin(), dist.end(), 1e30f);
+            std::fill(pred.begin(), pred.end(), -1);
+            typedef std::pair<float, int> QE;
+            std::priority_queue<QE, std::vector<QE>, std::greater<QE>> pq;
+            dist[ia->second] = 0; pq.push(QE(0, ia->second));
+            while (!pq.empty()) {
+                QE t = pq.top(); pq.pop();
+                if (t.first > dist[t.second]) continue;
+                int u = local[t.second];
+                for (long long j = astart[u]; j < astart[u + 1]; j++) {
+                    auto it = idx.find(ato[j]);
+                    if (it == idx.end()) continue;
+                    float nd = t.first + aw[j];
+                    if (nd < dist[it->second]) { dist[it->second] = nd; pred[it->second] = t.second; pq.push(QE(nd, it->second)); }
+                }
+            }
+            for (int b = 0; b < G; b++) {
+                long long o = goff[r] + (long long)a * G + b;
+                len[o] = -1; bends[o] = 0;
+                float* co = cls + o * 16;
+                for (int c = 0; c < 16; c++) co[c] = 0;
+                if (a == b) { len[o] = 0; continue; }
+                auto ib = idx.find(gpoly[g0 + b]);
+                if (ib == idx.end() || dist[ib->second] >= 1e29f) continue;
+                cor.clear();
+                for (int v = ib->second; v >= 0; v = pred[v]) cor.push_back(refOf(h, local[v]));
+                std::reverse(cor.begin(), cor.end());
+                int m = 0;
+                const float* pa = gpt + (size_t)(g0 + a) * 3;
+                const float* pb = gpt + (size_t)(g0 + b) * 3;
+                if (dtStatusFailed(qs[k]->findStraightPath(pa, pb, cor.data(), (int)cor.size(), sp.data(), fl.data(),
+                                                           refs.data(), &m, 2048)) || m < 2) continue;
+                float L = 0;
+                for (int j = 0; j + 1 < m; j++) {
+                    float dx = sp[(j + 1) * 3] - sp[j * 3], dz = sp[(j + 1) * 3 + 2] - sp[j * 3 + 2];
+                    L += sqrtf(dx * dx + dz * dz);
+                    classLengths(h, qs[k], refs[j], sp.data() + j * 3, sp.data() + (j + 1) * 3, co);
+                }
+                len[o] = L; bends[o] = m - 2;
+            }
+        }
+    });
+    for (auto q : qs) dtFreeNavMeshQuery(q);
+}
+
+// ================================================================ Stage 2: plain graph algorithms (no mesh)
+
+// Regions: polygons grown from seeds (in index order) over the CSR graph, through neighbours with the same key, while
+// within radius (2D) of the seed's centre. region[P] out; returns the region count. skip[i]: never in any (-1).
+API int ng_regions(int P, const long long* astart, const int* ato, const long long* key, const float* centre,
+                   const unsigned char* skip, float radius, int* region)
+{
+    for (int i = 0; i < P; i++) region[i] = -1;
+    int R = 0;
+    std::vector<int> stack;
+    const float r2 = radius * radius;
+    for (int s = 0; s < P; s++) {
+        if (region[s] >= 0 || skip[s]) continue;
+        region[s] = R;
+        stack.assign(1, s);
+        const float sx = centre[s * 3], sy = centre[s * 3 + 1];
+        while (!stack.empty()) {
+            int u = stack.back(); stack.pop_back();
+            for (long long j = astart[u]; j < astart[u + 1]; j++) {
+                int v = ato[j];
+                if (region[v] >= 0 || skip[v] || key[v] != key[s]) continue;
+                float dx = centre[v * 3] - sx, dy = centre[v * 3 + 1] - sy;
+                if (dx * dx + dy * dy > r2) continue;
+                region[v] = R;
+                stack.push_back(v);
+            }
+        }
+        R++;
+    }
+    return R;
+}
+
+// Boundary-to-boundary costs inside cells: for each cell c, from each of its boundary vertices, a search over the
+// vertices of cell c only (cell[v] == c; CSR astart/ato/aw over all V vertices, directed). bstart[C + 1] into bvert;
+// out from boff[c]: b x b costs row-major (-1: none), hops the edge count of each.
+API void ng_cliques(int V, const long long* astart, const int* ato, const float* aw, const int* cell, int C,
+                    const int* bstart, const int* bvert, const long long* boff, float* out, int* hops, int threads)
+{
+    parallel(C, threads, [&](int c, int k) {
+        int b0 = bstart[c], b1 = bstart[c + 1], B = b1 - b0;
+        if (B == 0) return;
+        std::unordered_map<int, float> dist;
+        std::unordered_map<int, int> nh;
+        typedef std::pair<float, int> QE;
+        for (int a = 0; a < B; a++) {
+            dist.clear(); nh.clear();
+            std::priority_queue<QE, std::vector<QE>, std::greater<QE>> pq;
+            dist[bvert[b0 + a]] = 0; nh[bvert[b0 + a]] = 0; pq.push(QE(0, bvert[b0 + a]));
+            while (!pq.empty()) {
+                QE t = pq.top(); pq.pop();
+                if (t.first > dist[t.second]) continue;
+                for (long long j = astart[t.second]; j < astart[t.second + 1]; j++) {
+                    int v = ato[j];
+                    if (cell[v] != c) continue;
+                    float nd = t.first + aw[j];
+                    auto it = dist.find(v);
+                    if (it == dist.end() || nd < it->second) { dist[v] = nd; nh[v] = nh[t.second] + 1; pq.push(QE(nd, v)); }
+                }
+            }
+            for (int b = 0; b < B; b++) {
+                long long o = boff[c] + (long long)a * B + b;
+                auto it = dist.find(bvert[b0 + b]);
+                out[o] = it == dist.end() ? -1.0f : it->second;
+                hops[o] = it == dist.end() ? 0 : nh[bvert[b0 + b]];
+            }
+        }
+    });
+}
+
+// One search on a CSR graph (directed): sources with starting costs, optional mask (vertices with mask 0 left out)
+// and a heuristic target point (A*; pass ntgt 0 for plain Dijkstra over everything reachable). Stops when every
+// target is settled. dist/pred out (V each); returns settled vertex count.
+API int ng_search(int V, const long long* astart, const int* ato, const float* aw, const float* xy,
+                  int nsrc, const int* src, const float* src_d, const unsigned char* mask,
+                  int ntgt, const int* tgt, float hx, float hy, float hscale, float* dist, int* pred)
+{
+    for (int i = 0; i < V; i++) { dist[i] = 1e30f; pred[i] = -1; }
+    std::vector<unsigned char> done(V, 0), want(V, 0);
+    int left = 0;
+    for (int i = 0; i < ntgt; i++) if (!want[tgt[i]]) { want[tgt[i]] = 1; left++; }
+    typedef std::pair<float, int> QE;
+    std::priority_queue<QE, std::vector<QE>, std::greater<QE>> pq;
+    auto hf = [&](int v) {
+        if (hscale <= 0) return 0.0f;
+        float dx = xy[v * 2] - hx, dy = xy[v * 2 + 1] - hy;
+        return hscale * sqrtf(dx * dx + dy * dy);
+    };
+    for (int i = 0; i < nsrc; i++)
+        if (src_d[i] < dist[src[i]]) { dist[src[i]] = src_d[i]; pq.push(QE(src_d[i] + hf(src[i]), src[i])); }
+    int settled = 0;
+    while (!pq.empty()) {
+        QE t = pq.top(); pq.pop();
+        int u = t.second;
+        if (done[u]) continue;
+        done[u] = 1; settled++;
+        if (want[u] && --left == 0 && ntgt > 0) break;
+        for (long long j = astart[u]; j < astart[u + 1]; j++) {
+            int v = ato[j];
+            if (mask && !mask[v]) continue;
+            float nd = dist[u] + aw[j];
+            if (nd < dist[v]) { dist[v] = nd; pred[v] = u; pq.push(QE(nd + hf(v), v)); }
+        }
+    }
+    return settled;
+}
+
+// For n points (Recast xyz): 1 if some polygon the filter takes comes within `half` (ground plane) of it, at any height
+// within dy of it, else 0.
+API void nb_onmesh(void* hp, int n, const float* p, float half, float dy, unsigned char* out, int threads)
+{
+    Handle* h = (Handle*)hp;
+    std::vector<dtNavMeshQuery*> qs(std::max(1, threads));
+    for (auto& q : qs) q = newQuery(h, 64);
+    parallel(n, threads, [&](int i, int k) {
+        const float ext[3] = {half, dy, half};
+        dtPolyRef polys[128];
+        int m = 0;
+        out[i] = 0;
+        qs[k]->queryPolygons(p + i * 3, ext, &h->filter, polys, &m, 128);
+        for (int j = 0; j < m; j++) {
+            float cp[3];
+            bool over = false;
+            if (dtStatusFailed(qs[k]->closestPointOnPoly(polys[j], p + i * 3, cp, &over))) continue;
+            float dx = cp[0] - p[i * 3], dz = cp[2] - p[i * 3 + 2];
+            if (dx * dx + dz * dz <= half * half) { out[i] = 1; return; }
+        }
+    });
+    for (auto q : qs) dtFreeNavMeshQuery(q);
 }

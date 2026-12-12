@@ -137,7 +137,64 @@
             },
             "seconds": 20,
             "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time an estimate (75 yd of rise); not checked in game"
+        },
+        {
+            "name": "Great Lift, north car",
+            "instance": 1,
+            "a": {
+                "x": -4656.7,
+                "y": -1829.6,
+                "z": 85.7
+            },
+            "b": {
+                "x": -4659.4,
+                "y": -1842.6,
+                "z": -48.0
+            },
+            "seconds": 21,
+            "unchecked": true,
+            "source": "Placed from the mesh and the shaft model (WMO 112647 'elevator; bottom', the Freewind shaft, at -4666.4, -1839.1, z -52.5 to 121; lift_scan.py): the Barrens' ground at the top (z 85.7) nearest the shaft on its north side, and the Needles' floor (z -48) nearest under it. Time an estimate (134 yd of rise, as Freewind's 125 yd at 20 s); not checked in game"
+        },
+        {
+            "name": "Great Lift, south car",
+            "instance": 1,
+            "a": {
+                "x": -4662.9,
+                "y": -1852.4,
+                "z": 85.7
+            },
+            "b": {
+                "x": -4665.8,
+                "y": -1849.3,
+                "z": -49.0
+            },
+            "seconds": 21,
+            "unchecked": true,
+            "source": "As the north car, on the shaft's south side"
+        },
+        {
+            "name": "Gnomeregan lift",
+            "instance": 0,
+            "a": {
+                "x": -5175.5,
+                "y": 638.0,
+                "z": 349.0
+            },
+            "b": {
+                "x": -5166.6,
+                "y": 648.2,
+                "z": 248.0
+            },
+            "seconds": 15,
+            "unchecked": true,
+            "source": "Placed from the mesh and the hall model (WMO 'Elevator01; ElevatorHall01; ...' at -5183.5, 606.6, z 410; lift_scan.py): inside the hall the main ground's lowest floor (z 349, a ring round the shaft, its car's landing taken 6 yd out on the ring's south side) stands over the instance entrance's own piece of ground (z 248, 581 polygons, which holds INSTANCE_GNOMEREGAN and has no other way in). Only reaches the entrance node; no instance navigation. Time an estimate (101 yd of rise, as Undercity's 97 yd at 13 s); not checked in game"
         }
     ],
-    "unplaced": []
+    "unplaced": [
+        {
+            "name": "Skywatcher Plateau lift",
+            "instance": 1,
+            "why": "No lift model in the client's map files near DOCK_SKYWATCHER (the plateau carries the new TaurenDock_01 WMO 7814111 at -753.5, 394.7, z 186, and no shaft or elevator model within 200 yd), and the mesh shows no ground at the plateau's foot stacked under its top: the car is likely a server-side transport only. Today the mesh climbs to the dock by a 1,078 yd ramp walk from the foot at -800, 250 (170 yd straight). Needs the lift's foot and top spots from the game"
+        }
+    ]
 }

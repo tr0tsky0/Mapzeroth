@@ -5,6 +5,7 @@ Stage 0 of the navmesh routing spec: the baseline any new ground router has to b
     python tools/corpus/corpus.py make       # Corpus.tsv (deterministic; only rerun to change the corpus)
     python tools/corpus/corpus.py score      # results/<tag>_safest.tsv, results/<tag>_fastest.tsv, results/<tag>_summary.txt
     python tools/corpus/corpus.py score --tag baseline --only repro   # one kind of query
+    python tools/corpus/corpus.py score --engine navgraph             # the Stage 2 navmesh router (tools/navsim/router.py)
     (--bounds <file> uses another MapBounds.lua.)
 
 Queries are walking only (the player's own way: walk, gates, phases), as Journey:Plan plans them with OWN_WAY, in both
@@ -31,6 +32,12 @@ Measured per query (results/*.tsv):
             the line drawn
   hostile   yards from the line to the nearest other-faction flight master, when under 150 (else -1)
   ms        planning and drawing time in this headless Lua (WoW's is slower)
+
+--engine navgraph routes each query point to point with tools/navsim/router.py instead (walking only, the query's
+faction and level; safest = level-aware bands, fastest = free everywhere, hostile ground priced in both). Its walk is one
+step, so priced = shown = its seconds, via and borders are 0, and the ground measures come from the same Lua. Extra
+columns: offmesh (yards of the line off the kept navmesh, drop/lift jumps left out), swum, drops, lifts, settled
+(search vertices settled), searchMs (the overlay search alone; ms is the whole query, drawing included, in Python).
 """
 import argparse
 import csv
@@ -53,6 +60,7 @@ SEED = 20261212
 FIELDS = ["id", "kind", "faction", "level", "fromMap", "fx", "fy", "toMap", "tx", "ty", "toNode", "note"]
 MEASURES = ["status", "priced", "shown", "straight", "drawn", "blocked", "worstWall", "wet", "reversals", "via",
             "borders", "pace", "hostile", "steps", "points", "ms", "error"]
+NAVGRAPH_EXTRA = ["offmesh", "swum", "drops", "lifts", "settled", "searchMs"]
 
 PER_ZONE = {"zone": 16, "cross": 4, "dest": 6}
 CITY_FOLD = {1454: 1411, 1456: 1412, 1457: 1438, 1453: 1429, 1455: 1426, 1458: 1420}
@@ -280,25 +288,100 @@ def summarise(mode, rows, results):
                        % (sum(1 for x in mismatch if x > .2), len(fast)))
             out.append("         doubling back: %d; same-zone walks via a border node: %d; near a hostile flight master: %d"
                        % (len(rev), len(bord), len(hostile)))
+            off = [r["offmesh"] for _, r in ok if r.get("offmesh") is not None]
+            if off:
+                out.append("         off the navmesh over 1 yd: %d, total %.0f yd, max %.0f yd; swum: median %.0f yd; "
+                           "drops used: %d routes; lifts: %d routes"
+                           % (sum(1 for x in off if x > 1), sum(off), max(off),
+                              pct([r["swum"] for _, r in ok], .5), sum(1 for _, r in ok if r["drops"]),
+                              sum(1 for _, r in ok if r["lifts"])))
+                sm = [r["searchMs"] for _, r in ok]
+                out.append("         overlay search alone: median %.0f ms, p95 %.0f ms; settled median %.0f, p95 %.0f"
+                           % (pct(sm, .5), pct(sm, .95), pct([r["settled"] for _, r in ok], .5),
+                              pct([r["settled"] for _, r in ok], .95)))
         out.append("         time: median %.0f ms, p95 %.0f ms, max %.0f ms" % (pct(ms, .5), pct(ms, .95), max(ms)))
     return out
+
+
+class NavgraphScorer:
+    """Corpus.Score's measures for tools/navsim/router.py's routes."""
+
+    def __init__(self, lua):
+        sys.path.insert(0, os.path.join(REPO, "tools", "navsim"))
+        import router
+        self.router = router.Router()
+        for instance in (0, 1, 2991):          # load up front, so no query's time includes a continent's load
+            self.router.continent(instance)
+        self.lua = lua
+        self.probe = lua.eval("Corpus.Probe")
+        self.node = lua.eval("Corpus.NodeWorld")
+        self.measure = lua.eval("Corpus.Measure")
+
+    def world(self, mapID, x, y):
+        p = self.probe(mapID, lua_list(self.lua, [(x, y)]))[1]
+        return (float(p[1]), float(p[2]), int(p[3])) if p else None
+
+    def __call__(self, q, mode):
+        r = dict(status="ok", via=0, borders=0, steps=1)
+        a = self.world(q["fromMap"], q["fx"], q["fy"])
+        if q["toNode"]:
+            n = self.node(q["toNode"])
+            b = (float(n[1]), float(n[2]), int(n[3])) if n else None
+        else:
+            b = self.world(q["toMap"], q["tx"], q["ty"])
+        if not a or not b:
+            return dict(status="error", error="no world position")
+        r["straight"] = math.hypot(b[0] - a[0], b[1] - a[1]) if a[2] == b[2] else -1
+        if a[2] != b[2]:
+            return dict(r, status="noroute", ms=0.0)
+        t0 = time.perf_counter()
+        try:
+            res = self.router.route(a[:2], b[:2], a[2], q["faction"], q["level"], free=(mode == "fastest"))
+        except Exception as e:  # noqa: BLE001
+            return dict(r, status="error", error=repr(e).replace("\t", " ").replace("\n", " "),
+                        ms=(time.perf_counter() - t0) * 1000)
+        r["ms"] = (time.perf_counter() - t0) * 1000
+        if res["status"] != "ok":
+            return dict(r, status="noroute", error=res["status"], settled=res.get("settled"))
+        pts = res["points"]
+        line = [(float(p[0]), float(p[1]), a[2]) for p in pts]
+        m = dict(self.measure(lua_list(self.lua, line), q["faction"]).items())
+        r.update(m)
+        r.update(priced=res["seconds"], shown=res["seconds"], drawn=res["yards"], points=len(pts),
+                 offmesh=self.router.off_mesh(a[2], res), swum=res["swum"], drops=res["drops"], lifts=res["lifts"],
+                 settled=res["settled"], searchMs=res["ms"], path=pts)
+        return r
 
 
 def score(args):
     rows = read_corpus(args.only)
     lua = runtime(args.bounds)
-    scorer = lua.eval("Corpus.Score")
+    navgraph = args.engine == "navgraph"
+    if navgraph:
+        nav = NavgraphScorer(lua)
+        measures = MEASURES + NAVGRAPH_EXTRA
+        if args.tag == "baseline":
+            args.tag = "navgraph"
+    else:
+        scorer = lua.eval("Corpus.Score")
+        measures = MEASURES
+    paths = {}
     os.makedirs(RESULTS, exist_ok=True)
     summary = ["Route corpus results '%s', %s, %d queries" % (args.tag, time.strftime("%Y-%m-%d %H:%M"), len(rows)), ""]
     for mode in ("safest", "fastest"):
         results = []
         t0 = time.time()
         for i, q in enumerate(rows):
-            query = lua.table_from(dict(faction=q["faction"], level=int(q["level"]), fromMap=int(q["fromMap"]),
-                                        fx=float(q["fx"]), fy=float(q["fy"]), toMap=int(q["toMap"]),
-                                        tx=float(q["tx"]), ty=float(q["ty"]), toNode=q["toNode"]))
-            r = dict(scorer(query, mode).items())
-            for k in MEASURES:
+            qd = dict(faction=q["faction"], level=int(q["level"]), fromMap=int(q["fromMap"]), fx=float(q["fx"]),
+                      fy=float(q["fy"]), toMap=int(q["toMap"]), tx=float(q["tx"]), ty=float(q["ty"]),
+                      toNode=q["toNode"])
+            if navgraph:
+                r = nav(qd, mode)
+                if r.get("path") is not None:
+                    paths[(mode, q["id"])] = r.pop("path")
+            else:
+                r = dict(scorer(lua.table_from(qd), mode).items())
+            for k in measures:
                 r.setdefault(k, None)
             r["sameZone"] = q["fromMap"] == q["toMap"]
             if r["status"] == "ok":
@@ -309,15 +392,21 @@ def score(args):
         path = os.path.join(RESULTS, "%s_%s.tsv" % (args.tag, mode))
         with open(path, "w", encoding="utf-8", newline="") as f:
             w = csv.writer(f, delimiter="\t", lineterminator="\n")
-            w.writerow(["id", "kind"] + MEASURES)
+            w.writerow(["id", "kind"] + measures)
             for q, r in zip(rows, results):
-                w.writerow([q["id"], q["kind"]] + [fmt(r[k]) for k in MEASURES])
+                w.writerow([q["id"], q["kind"]] + [fmt(r[k]) for k in measures])
         summary += summarise(mode, rows, results) + [""]
         print("scored %s: %d queries (%.0fs) -> %s" % (mode, len(rows), time.time() - t0, os.path.relpath(path, REPO)))
     path = os.path.join(RESULTS, "%s_summary.txt" % args.tag)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(summary) + "\n")
     print("\n".join(summary))
+    if paths:
+        import pickle
+        cache = os.path.join(REPO, "tools", "navsim", "cache", "%s_paths.pkl" % args.tag)
+        with open(cache, "wb") as f:
+            pickle.dump(paths, f)
+        print("drawn lines -> %s" % os.path.relpath(cache, REPO))
 
 
 def main():
@@ -327,6 +416,7 @@ def main():
     p.add_argument("--tag", default="baseline")
     p.add_argument("--only", help="comma-separated kinds to score (repro, zone, cross, dest)")
     p.add_argument("--progress", action="store_true")
+    p.add_argument("--engine", choices=["addon", "navgraph"], default="addon")
     args = p.parse_args()
     if not os.path.isfile(args.bounds):
         raise SystemExit("no %s: run tools/corpus/export_bounds.py first (needs the game files)" % args.bounds)
