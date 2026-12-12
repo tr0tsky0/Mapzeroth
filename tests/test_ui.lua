@@ -810,6 +810,27 @@ check(addon.Navigation:IsActive() and nav.count._text == "Route updated", "on la
 check(state.pinned and state.plan ~= oldPlan and state.plan and #state.plan.steps > 0, "the panel shows the new route")
 addon.Navigator:Stop()
 
+-- Knowing where the ticket leaves from, the route is planned again at take-off, with that flight as its first step
+-- (Stormwind > Ironforge > Thelsamar on a trip to Ironforge's flight master), so the time left counts it.
+startTrip()
+oldPlan = state.plan
+addon.Navigation:OnTakeTaxi({ "TAXI_6", "TAXI_8" }, GetTime(), "TAXI_2")
+UnitOnTaxi = function() return true end
+addon.Navigator:Tick()
+local first = state.plan and state.plan.steps[1]
+check(state.plan ~= oldPlan and first and first.method == "taxi" and first.fromID == "TAXI_2" and first.nodeID == "TAXI_8",
+    "taking off off the route plans again at once, starting with that flight: " .. tostring(first and first.nodeID))
+check(first and first.via and #first.via == 1, "the flight names the stop it passes through")
+local model = addon.Navigation:Model()
+check(model and not model.offRoute and model.index == 1 and model.phase == "flying", "the new route is followed in the air at once")
+check(nav.count._text == "Route updated", "and says so: " .. tostring(nav.count._text))
+local after = 0
+for i = 2, #state.plan.steps do after = after + state.plan.steps[i].seconds end
+check(model and math.abs(model.remaining - (first.seconds + after)) < 1, "the time left is the flight plus the way on from its landing: " .. tostring(model and model.remaining))
+check(#state.plan.steps > 1, "and the way on goes from Thelsamar back to Ironforge")
+UnitOnTaxi = function() return false end
+addon.Navigator:Stop()
+
 -- The skip button moves the trip on to the next step, wherever the player is.
 startTrip()
 check(nav.skip._shown, "on the ground the skip button shows")

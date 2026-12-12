@@ -689,6 +689,61 @@ function Journey:PlanFromHere(entry, returnTo, yield)
     return session and self:PlanEntry(session, entry, yield) or nil
 end
 
+-- The flight edge from -> to as the search would take it: the session graph's own (priced for this player), else the
+-- data's (a hop to a point the rules leave out, which the player is flying through all the same). Nil if neither has it.
+local function flightEdge(session, from, to)
+    for _, edge in ipairs(session.graph.adjacency[from] or {}) do
+        if edge.method == "taxi" and edge.to == to then return edge end
+    end
+    for _, edge in ipairs(addon.Edges or {}) do
+        if edge.method == "taxi" and edge.cost and ((edge.from == from and edge.to == to)
+                or (not edge.oneway and edge.from == to and edge.to == from)) then
+            return { from = from, to = to, method = "taxi", source = edge, fare = edge.fare,
+                     cost = edge.cost / addon:GetFlightSpeedMultiplier(session.ctx) }
+        end
+    end
+end
+
+-- The route on from a flight the player has just taken that the trip didn't have: that flight first (fromID through
+-- `stops`, the last being where it lands), then the way on to `entry` from its landing. Nil when the flight's legs or a
+-- way on can't be found. returnTo: as for PlanFromHere.
+function Journey:PlanFromFlight(entry, returnTo, fromID, stops)
+    local World = addon.World
+    local landing = stops and #stops > 0 and World:GetNode(stops[#stops])
+    if not (fromID and landing and World:GetNode(fromID)) then return nil end
+    -- The way on starts at the flight master it lands at, as if the player stood there.
+    local start = { id = "LANDING_" .. landing.id, mapID = landing.mapID, x = landing.x, y = landing.y,
+                    floorContainer = World:GetNodeContainer(landing.id) }
+    local session = self:Build(addon:GetPlayerContext(), start, self:ExtrasOf(entry))
+    if not session then return nil end
+    session.returnTo = returnTo
+    local raw, at = {}, fromID
+    for i, to in ipairs(stops) do
+        local edge = flightEdge(session, at, to)
+        if not edge then return nil end
+        raw[i] = { from = edge.from, to = edge.to, cost = edge.cost, method = "taxi", source = edge.source,
+                   fare = edge.fare, through = i > 1 or nil }
+        at = to
+    end
+    local flight = readableSteps({ steps = raw }, session)
+    local plan = self:PlanEntry(session, entry)
+    if not (plan and plan.steps and #flight > 0) then return nil end
+    local seconds = 0
+    for _, step in ipairs(flight) do seconds = seconds + step.seconds end
+    -- Before the first leg's steps (a tour's or a round trip's, which Navigation:Start reads from plan.steps when
+    -- there are no legs), with its time; the fare is paid already.
+    local function prepend(list)
+        for i = #flight, 1, -1 do table.insert(list, 1, flight[i]) end
+    end
+    prepend(plan.steps)
+    plan.cost = (plan.cost or 0) + seconds
+    if plan.legs and plan.legs[1] then
+        if plan.legs[1].steps ~= plan.steps then prepend(plan.legs[1].steps) end
+        plan.legs[1].cost = (plan.legs[1].cost or 0) + seconds
+    end
+    return plan
+end
+
 -- A line for a route that flies to points nobody has confirmed the player found, or nil.
 function Journey:AssumedText(plan)
     if not (plan and plan.assumed and #plan.assumed > 0) then return nil end

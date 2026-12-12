@@ -111,7 +111,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
         if type(TakeTaxiNode) == "function" and not addon.takeTaxiHooked then
             addon.takeTaxiHooked = true
             hooksecurefunc("TakeTaxiNode", function(slot)
-                addon.Navigation:OnTakeTaxi(addon.FlightKnowledge:StopsForSlot(slot), GetTime())
+                local stops, from = addon.FlightKnowledge:StopsForSlot(slot)
+                addon.Navigation:OnTakeTaxi(stops, GetTime(), from)
             end)
         end
     end

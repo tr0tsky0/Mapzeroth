@@ -332,6 +332,11 @@ local function beginStep(sample)
     if type(step.nodeID) == "string" then a, b = step.nodeID:match("^BORDER_(.+)_TO_(.+)$") end
     local pair = a and addon.World:GetNode("BORDER_" .. b .. "_TO_" .. a)
     if kind == "walk" and pair and node and pair.mapID ~= node.mapID then state.farSide = pair.mapID end
+    -- A trip started in the air (planned on from a flight the route didn't have): the flight is timed from take-off.
+    if kind == "flight" and active.airborneSince then
+        state.flying, state.flightStart = true, active.airborneSince
+    end
+    active.airborneSince = nil
     active.state = state
 end
 
@@ -489,11 +494,12 @@ end
 -- ---------------------------------------------------------------------------------------
 
 -- Begin following a plan (from Journey:PlanEntry) to a destination entry.
--- `notice` (optional) is a string key shown for a few seconds ("NAV_REROUTED").
+-- `notice` (optional) is a string key shown for a few seconds ("NAV_REROUTED"). `airborneSince` (optional): the
+-- plan begins with a flight the player is already on, which took off then (GetTime()).
 -- A plan with legs (Journey:Legs: a round trip's way there and back, a tour's stops) is followed as one trip, leg after
 -- leg. `legEnds` holds where each leg ends: the later legs' places are not looked for before then (the way back ends
 -- where the player is now; a tour can pass a later stop on the way to an earlier one).
-function Navigation:Start(entry, plan, notice)
+function Navigation:Start(entry, plan, notice, airborneSince)
     local steps, legs, legEnds, legOf = plan.steps, addon.Journey:Legs(plan), nil, nil
     if legs then
         steps, legEnds, legOf = {}, {}, {}
@@ -520,7 +526,7 @@ function Navigation:Start(entry, plan, notice)
         extra["RETURN_" .. plan.returnTo.id] = plan.returnTo
     end
     active = { entry = entry, plan = plan, steps = steps, legs = legs, legEnds = legEnds, legOf = legOf, returnTo = plan.returnTo,
-               index = 1, finished = false, jumped = false, notice = notice, extra = extra }
+               index = 1, finished = false, jumped = false, notice = notice, extra = extra, airborneSince = airborneSince }
 end
 
 -- What the navigator's title says: where the trip goes, or for a tour the stop this leg goes to (the step count beside
@@ -586,10 +592,11 @@ function Navigation:StopsGone(present)
 end
 
 -- A flight was chosen at a flight master: stops = the node ids the ticket lands at, the last being where
--- it ends (FlightKnowledge:StopsForSlot); now = GetTime(). It takes effect once the taxi is moving.
-function Navigation:OnTakeTaxi(stops, now)
+-- it ends (FlightKnowledge:StopsForSlot); now = GetTime(); fromID (optional) the flight point it leaves from. It
+-- takes effect once the taxi is moving.
+function Navigation:OnTakeTaxi(stops, now, fromID)
     if not active or active.finished or not stops or #stops == 0 then return end
-    active.ticket = { stops = stops, at = now or 0 }
+    active.ticket = { stops = stops, at = now or 0, from = fromID }
 end
 
 -- Where the trip flies to from a flight master (a node id, "TAXI_<id>"), for marking it on the flight map: the last
@@ -614,8 +621,9 @@ function Navigation:FlightTarget(fromID)
 end
 
 -- The flight has begun. If it ends where a step of the route ends, that is the step being flown (the
--- ones before it, if any, were flown through, or are skipped); otherwise it is the wrong place, and the
--- route is worked out again on landing.
+-- ones before it, if any, were flown through, or are skipped); otherwise it is somewhere the route doesn't go, and
+-- the route is worked out again at once with this flight as its first step (the update's model asks, `flightReplan`),
+-- or, if that can't be done, on landing.
 local function applyTicket(sample)
     local destination = active.ticket.stops[#active.ticket.stops]
     local match
@@ -626,7 +634,8 @@ local function applyTicket(sample)
         end
     end
     if not match then
-        active.offRoute = { destination = destination }
+        active.offRoute = { destination = destination, stops = active.ticket.stops, from = active.ticket.from,
+                            takeoff = sample.now }
     elseif match > active.index then
         local seconds = 0
         for i = active.index, match do
@@ -722,6 +731,15 @@ update = function(sample)
             remember(sample)
             active.model = buildModel(sample)
             active.model.offRoute, active.model.flyingTo = true, active.offRoute.destination
+            -- Asked once, the moment the flight begins: the navigator plans on from this flight's landing, with the
+            -- flight as the first step (Journey:PlanFromFlight), and starts that. If it can't, this goes on as is.
+            local off = active.offRoute
+            if off.from and not off.asked then
+                off.asked = true
+                local entry, returnTo = Navigation:ReplanTarget()
+                active.model.flightReplan = { from = off.from, stops = off.stops, takeoff = off.takeoff,
+                                              entry = entry, returnTo = returnTo }
+            end
             return active.model
         end
 

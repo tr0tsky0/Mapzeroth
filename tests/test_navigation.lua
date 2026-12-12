@@ -262,6 +262,24 @@ m = N:Update(at("TAXI_8", 0.002, 0, { now = 200 }))
 check(m.replan and m.entry == entry, "landing asks for a new route to the same destination")
 check(not N:IsActive(), "and the old trip is done with")
 
+-- Knowing where the ticket leaves from, the model asks once, at take-off, for the route on from that flight.
+N:Start(entry, twoFlights)
+N:Update(at("TAXI_2"))
+N:OnTakeTaxi({ "TAXI_6", "TAXI_8" }, 5, "TAXI_2")
+m = N:Update(flying("TAXI_2", 10))
+local ask = m.flightReplan
+check(m.offRoute and ask and ask.from == "TAXI_2" and ask.stops[2] == "TAXI_8" and ask.entry == entry and ask.takeoff == 10,
+    "an off-route flight with its origin asks for the route on from it, at take-off")
+m = N:Update(flying("TAXI_2", 11))
+check(m.offRoute and not m.flightReplan, "only once: if that can't be planned, the trip waits for the landing")
+m = N:Update(at("TAXI_8", 0.002, 0, { now = 200 }))
+check(m.replan, "and plans again there as before")
+
+-- A trip started in the air times its first flight from take-off.
+N:Start(entry, { steps = { step("taxi", "TAXI_2", "TAXI_8", 300) } }, "NAV_REROUTED", 10)
+m = N:Update(flying("TAXI_2", 12))
+check(m.phase == "flying" and math.abs(m.remaining - 298) < 1e-9, "a route begun in the air counts the flight from take-off: " .. tostring(m.remaining))
+
 -- A flight that never leaves (no money, cancelled) changes nothing.
 N:Start(entry, twoFlights)
 N:Update(at("TAXI_2"))

@@ -229,13 +229,16 @@ end
 
 -- The flight points a chosen flight lands at, in order, the last being where it ends, as node ids: the
 -- game's own route for the slot the player clicked (the same GetNumRoutes / TaxiGetNodeSlot reading as
--- /mzroutes). Nil when it can't be read.
+-- /mzroutes). Nil when it can't be read. Second: the flight point the window is open at (where the ticket leaves
+-- from), or nil.
 function FlightKnowledge:StopsForSlot(slot)
     local nodes = self:WindowNodes()
     if not (nodes and slot) then return nil end
-    local bySlot = {}
+    local bySlot, from = {}, nil
+    local current = states()
     for _, node in ipairs(nodes) do
         if node.slotIndex and node.nodeID then bySlot[node.slotIndex] = "TAXI_" .. node.nodeID end
+        if node.nodeID and node.state == current then from = "TAXI_" .. node.nodeID end
     end
     local stops = {}
     local okHops, hops = pcall(GetNumRoutes, slot)
@@ -248,7 +251,8 @@ function FlightKnowledge:StopsForSlot(slot)
         end
     end
     if #stops == 0 and bySlot[slot] then stops[1] = bySlot[slot] end
-    return #stops > 0 and stops or nil
+    if #stops == 0 then return nil end
+    return stops, from
 end
 
 -- Call when the flight map opens.

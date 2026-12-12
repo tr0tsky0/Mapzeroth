@@ -263,10 +263,11 @@ end
 -- The player flew somewhere the route didn't go (a mis-click; to change their mind they can stop and pick
 -- again): plan the way on from where they landed.
 -- Follows `plan` instead of the trip being followed; false when there is no plan to follow.
-local function restart(entry, plan)
+-- airborneSince (optional): the plan begins with the flight the player is on (Navigation:Start).
+local function restart(entry, plan, airborneSince)
     if not (plan and #plan.steps > 0) then return false end
     plan.holiday = entry and entry.holiday              -- a holiday route keeps its look on the map
-    Navigation:Start(entry, plan, "NAV_REROUTED")
+    Navigation:Start(entry, plan, "NAV_REROUTED", airborneSince)
     addon.Panel:OnRerouted(entry, plan)
     ui.useStep = nil
     Navigator:Tick()
@@ -315,6 +316,13 @@ end
 -- Show the current model of the trip.
 function Navigator:Render(model)
     if not ui then return end
+    -- Just took off on a flight the route doesn't have: the route from now on starts with that flight. If it can't
+    -- be planned, the trip waits for the landing and plans again from there (model.offRoute, below).
+    local flight = model and model.flightReplan
+    if flight and restart(flight.entry, Journey:PlanFromFlight(flight.entry, flight.returnTo, flight.from, flight.stops),
+                          flight.takeoff) then
+        return
+    end
     ui.pointing = false             -- until a step on foot says otherwise
     -- The map and the minimap show the route of the trip that has been started, over any the panel is previewing.
     local plan = model and not model.finished and not model.replan and Navigation:CurrentPlan() or nil
