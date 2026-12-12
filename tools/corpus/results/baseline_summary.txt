@@ -1,0 +1,66 @@
+Route corpus results 'baseline', 2026-12-12 13:03, 1120 queries
+
+== safest: 1120 queries
+  all    n=1120 ok=1108 noroute=12  error=0  
+         over 20 yd of blocked ground on the line: 608 (55%); an unbroken wall over 20 yd: 530
+         drawn / straight: median 1.27, p90 2.33, max 18.3; over 2x: 166
+         shown vs priced time off by over 20%: 118; line drawn faster than 15 yd/s of shown time: 3
+         doubling back: 124; same-zone walks via a border node: 61; near a hostile flight master: 196
+         time: median 57 ms, p95 397 ms, max 1267 ms
+  cross  n=164  ok=162  noroute=2   error=0  
+         over 20 yd of blocked ground on the line: 123 (76%); an unbroken wall over 20 yd: 109
+         drawn / straight: median 1.85, p90 4.74, max 18.3; over 2x: 72
+         shown vs priced time off by over 20%: 22; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 80; same-zone walks via a border node: 0; near a hostile flight master: 36
+         time: median 128 ms, p95 564 ms, max 1267 ms
+  dest   n=252  ok=248  noroute=4   error=0  
+         over 20 yd of blocked ground on the line: 137 (55%); an unbroken wall over 20 yd: 124
+         drawn / straight: median 1.29, p90 1.92, max 5.2; over 2x: 23
+         shown vs priced time off by over 20%: 32; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 14; same-zone walks via a border node: 19; near a hostile flight master: 91
+         time: median 38 ms, p95 226 ms, max 697 ms
+  repro  n=16   ok=16   noroute=0   error=0  
+         over 20 yd of blocked ground on the line: 13 (81%); an unbroken wall over 20 yd: 13
+         drawn / straight: median 1.30, p90 4.06, max 6.5; over 2x: 4
+         shown vs priced time off by over 20%: 2; line drawn faster than 15 yd/s of shown time: 2
+         doubling back: 0; same-zone walks via a border node: 4; near a hostile flight master: 3
+         time: median 130 ms, p95 953 ms, max 1138 ms
+  zone   n=688  ok=682  noroute=6   error=0  
+         over 20 yd of blocked ground on the line: 335 (49%); an unbroken wall over 20 yd: 284
+         drawn / straight: median 1.20, p90 1.98, max 7.1; over 2x: 67
+         shown vs priced time off by over 20%: 62; line drawn faster than 15 yd/s of shown time: 1
+         doubling back: 30; same-zone walks via a border node: 38; near a hostile flight master: 66
+         time: median 56 ms, p95 367 ms, max 1266 ms
+
+== fastest: 1120 queries
+  all    n=1120 ok=1107 noroute=13  error=0  
+         over 20 yd of blocked ground on the line: 654 (59%); an unbroken wall over 20 yd: 586
+         drawn / straight: median 1.13, p90 2.09, max 17.1; over 2x: 126
+         shown vs priced time off by over 20%: 116; line drawn faster than 15 yd/s of shown time: 2
+         doubling back: 101; same-zone walks via a border node: 69; near a hostile flight master: 183
+         time: median 56 ms, p95 315 ms, max 913 ms
+  cross  n=164  ok=161  noroute=3   error=0  
+         over 20 yd of blocked ground on the line: 132 (82%); an unbroken wall over 20 yd: 121
+         drawn / straight: median 1.69, p90 3.91, max 17.1; over 2x: 57
+         shown vs priced time off by over 20%: 25; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 66; same-zone walks via a border node: 0; near a hostile flight master: 35
+         time: median 118 ms, p95 420 ms, max 913 ms
+  dest   n=252  ok=248  noroute=4   error=0  
+         over 20 yd of blocked ground on the line: 145 (58%); an unbroken wall over 20 yd: 134
+         drawn / straight: median 1.13, p90 1.71, max 3.6; over 2x: 18
+         shown vs priced time off by over 20%: 38; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 8; same-zone walks via a border node: 21; near a hostile flight master: 90
+         time: median 35 ms, p95 233 ms, max 545 ms
+  repro  n=16   ok=16   noroute=0   error=0  
+         over 20 yd of blocked ground on the line: 14 (88%); an unbroken wall over 20 yd: 13
+         drawn / straight: median 1.09, p90 2.77, max 4.6; over 2x: 3
+         shown vs priced time off by over 20%: 2; line drawn faster than 15 yd/s of shown time: 1
+         doubling back: 0; same-zone walks via a border node: 4; near a hostile flight master: 2
+         time: median 122 ms, p95 471 ms, max 551 ms
+  zone   n=688  ok=682  noroute=6   error=0  
+         over 20 yd of blocked ground on the line: 363 (53%); an unbroken wall over 20 yd: 318
+         drawn / straight: median 1.07, p90 1.73, max 6.2; over 2x: 48
+         shown vs priced time off by over 20%: 51; line drawn faster than 15 yd/s of shown time: 1
+         doubling back: 27; same-zone walks via a border node: 44; near a hostile flight master: 56
+         time: median 56 ms, p95 299 ms, max 802 ms
+
