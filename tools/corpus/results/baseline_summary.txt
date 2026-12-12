@@ -1,66 +1,80 @@
-Route corpus results 'baseline', 2026-12-12 13:03, 1120 queries
+Route corpus results 'baseline', 2026-12-12 15:13, 1120 queries
 
 == safest: 1120 queries
-  all    n=1120 ok=1108 noroute=12  error=0  
-         over 20 yd of blocked ground on the line: 608 (55%); an unbroken wall over 20 yd: 530
-         drawn / straight: median 1.27, p90 2.33, max 18.3; over 2x: 166
+   ("all" and the kinds leave out the 37 queries with an end on ground the navmesh can't reach from the main ground: those are scored apart as "unreachable end")
+  all    n=1083 ok=1071 noroute=12  error=0   snapped far: 1
+         over 20 yd of blocked ground on the line: 572 (53%); an unbroken wall over 20 yd: 499; over 1 yd off the navmesh: 955 (163585 yd in all)
+         drawn / straight: median 1.26, p90 2.36, max 18.3; over 2x: 159
          shown vs priced time off by over 20%: 118; line drawn faster than 15 yd/s of shown time: 3
-         doubling back: 124; same-zone walks via a border node: 61; near a hostile flight master: 196
-         time: median 57 ms, p95 397 ms, max 1267 ms
-  cross  n=164  ok=162  noroute=2   error=0  
-         over 20 yd of blocked ground on the line: 123 (76%); an unbroken wall over 20 yd: 109
-         drawn / straight: median 1.85, p90 4.74, max 18.3; over 2x: 72
+         doubling back: 115; same-zone walks via a border node: 59; near a hostile flight master: 192
+         time: median 57 ms, p95 382 ms, max 1337 ms
+  cross  n=157  ok=155  noroute=2   error=0   snapped far: 1
+         over 20 yd of blocked ground on the line: 116 (75%); an unbroken wall over 20 yd: 102; over 1 yd off the navmesh: 155 (64021 yd in all)
+         drawn / straight: median 1.85, p90 4.74, max 18.3; over 2x: 69
          shown vs priced time off by over 20%: 22; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 80; same-zone walks via a border node: 0; near a hostile flight master: 36
-         time: median 128 ms, p95 564 ms, max 1267 ms
-  dest   n=252  ok=248  noroute=4   error=0  
-         over 20 yd of blocked ground on the line: 137 (55%); an unbroken wall over 20 yd: 124
-         drawn / straight: median 1.29, p90 1.92, max 5.2; over 2x: 23
+         doubling back: 75; same-zone walks via a border node: 0; near a hostile flight master: 33
+         time: median 125 ms, p95 559 ms, max 1337 ms
+  dest   n=249  ok=245  noroute=4   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 134 (55%); an unbroken wall over 20 yd: 122; over 1 yd off the navmesh: 226 (19434 yd in all)
+         drawn / straight: median 1.29, p90 1.91, max 5.2; over 2x: 22
          shown vs priced time off by over 20%: 32; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 14; same-zone walks via a border node: 19; near a hostile flight master: 91
-         time: median 38 ms, p95 226 ms, max 697 ms
-  repro  n=16   ok=16   noroute=0   error=0  
-         over 20 yd of blocked ground on the line: 13 (81%); an unbroken wall over 20 yd: 13
+         doubling back: 13; same-zone walks via a border node: 19; near a hostile flight master: 91
+         time: median 39 ms, p95 205 ms, max 715 ms
+  repro  n=16   ok=16   noroute=0   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 13 (81%); an unbroken wall over 20 yd: 13; over 1 yd off the navmesh: 16 (3858 yd in all)
          drawn / straight: median 1.30, p90 4.06, max 6.5; over 2x: 4
          shown vs priced time off by over 20%: 2; line drawn faster than 15 yd/s of shown time: 2
          doubling back: 0; same-zone walks via a border node: 4; near a hostile flight master: 3
-         time: median 130 ms, p95 953 ms, max 1138 ms
-  zone   n=688  ok=682  noroute=6   error=0  
-         over 20 yd of blocked ground on the line: 335 (49%); an unbroken wall over 20 yd: 284
-         drawn / straight: median 1.20, p90 1.98, max 7.1; over 2x: 67
+         time: median 133 ms, p95 962 ms, max 1117 ms
+  unreachable end n=37   ok=37   noroute=0   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 36 (97%); an unbroken wall over 20 yd: 31; over 1 yd off the navmesh: 37 (12821 yd in all)
+         drawn / straight: median 1.37, p90 2.11, max 8.3; over 2x: 7
+         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 9; same-zone walks via a border node: 2; near a hostile flight master: 4
+         time: median 166 ms, p95 606 ms, max 845 ms
+  zone   n=661  ok=655  noroute=6   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 309 (47%); an unbroken wall over 20 yd: 262; over 1 yd off the navmesh: 558 (76272 yd in all)
+         drawn / straight: median 1.20, p90 1.98, max 7.1; over 2x: 64
          shown vs priced time off by over 20%: 62; line drawn faster than 15 yd/s of shown time: 1
-         doubling back: 30; same-zone walks via a border node: 38; near a hostile flight master: 66
-         time: median 56 ms, p95 367 ms, max 1266 ms
+         doubling back: 27; same-zone walks via a border node: 36; near a hostile flight master: 65
+         time: median 56 ms, p95 366 ms, max 1254 ms
 
 == fastest: 1120 queries
-  all    n=1120 ok=1107 noroute=13  error=0  
-         over 20 yd of blocked ground on the line: 654 (59%); an unbroken wall over 20 yd: 586
-         drawn / straight: median 1.13, p90 2.09, max 17.1; over 2x: 126
+   ("all" and the kinds leave out the 37 queries with an end on ground the navmesh can't reach from the main ground: those are scored apart as "unreachable end")
+  all    n=1083 ok=1070 noroute=13  error=0   snapped far: 1
+         over 20 yd of blocked ground on the line: 618 (58%); an unbroken wall over 20 yd: 554; over 1 yd off the navmesh: 987 (198852 yd in all)
+         drawn / straight: median 1.13, p90 2.09, max 17.1; over 2x: 122
          shown vs priced time off by over 20%: 116; line drawn faster than 15 yd/s of shown time: 2
-         doubling back: 101; same-zone walks via a border node: 69; near a hostile flight master: 183
-         time: median 56 ms, p95 315 ms, max 913 ms
-  cross  n=164  ok=161  noroute=3   error=0  
-         over 20 yd of blocked ground on the line: 132 (82%); an unbroken wall over 20 yd: 121
-         drawn / straight: median 1.69, p90 3.91, max 17.1; over 2x: 57
+         doubling back: 90; same-zone walks via a border node: 66; near a hostile flight master: 179
+         time: median 56 ms, p95 283 ms, max 949 ms
+  cross  n=157  ok=154  noroute=3   error=0   snapped far: 1
+         over 20 yd of blocked ground on the line: 125 (81%); an unbroken wall over 20 yd: 114; over 1 yd off the navmesh: 153 (78449 yd in all)
+         drawn / straight: median 1.70, p90 3.86, max 17.1; over 2x: 55
          shown vs priced time off by over 20%: 25; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 66; same-zone walks via a border node: 0; near a hostile flight master: 35
-         time: median 118 ms, p95 420 ms, max 913 ms
-  dest   n=252  ok=248  noroute=4   error=0  
-         over 20 yd of blocked ground on the line: 145 (58%); an unbroken wall over 20 yd: 134
-         drawn / straight: median 1.13, p90 1.71, max 3.6; over 2x: 18
+         doubling back: 61; same-zone walks via a border node: 0; near a hostile flight master: 32
+         time: median 114 ms, p95 357 ms, max 949 ms
+  dest   n=249  ok=245  noroute=4   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 142 (58%); an unbroken wall over 20 yd: 132; over 1 yd off the navmesh: 235 (26769 yd in all)
+         drawn / straight: median 1.13, p90 1.70, max 3.6; over 2x: 17
          shown vs priced time off by over 20%: 38; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 8; same-zone walks via a border node: 21; near a hostile flight master: 90
-         time: median 35 ms, p95 233 ms, max 545 ms
-  repro  n=16   ok=16   noroute=0   error=0  
-         over 20 yd of blocked ground on the line: 14 (88%); an unbroken wall over 20 yd: 13
+         doubling back: 7; same-zone walks via a border node: 21; near a hostile flight master: 90
+         time: median 38 ms, p95 221 ms, max 516 ms
+  repro  n=16   ok=16   noroute=0   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 14 (88%); an unbroken wall over 20 yd: 13; over 1 yd off the navmesh: 16 (5044 yd in all)
          drawn / straight: median 1.09, p90 2.77, max 4.6; over 2x: 3
          shown vs priced time off by over 20%: 2; line drawn faster than 15 yd/s of shown time: 1
          doubling back: 0; same-zone walks via a border node: 4; near a hostile flight master: 2
-         time: median 122 ms, p95 471 ms, max 551 ms
-  zone   n=688  ok=682  noroute=6   error=0  
-         over 20 yd of blocked ground on the line: 363 (53%); an unbroken wall over 20 yd: 318
-         drawn / straight: median 1.07, p90 1.73, max 6.2; over 2x: 48
+         time: median 124 ms, p95 463 ms, max 522 ms
+  unreachable end n=37   ok=37   noroute=0   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 36 (97%); an unbroken wall over 20 yd: 32; over 1 yd off the navmesh: 37 (14990 yd in all)
+         drawn / straight: median 1.27, p90 1.92, max 7.5; over 2x: 4
+         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 11; same-zone walks via a border node: 3; near a hostile flight master: 4
+         time: median 139 ms, p95 545 ms, max 601 ms
+  zone   n=661  ok=655  noroute=6   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 337 (51%); an unbroken wall over 20 yd: 295; over 1 yd off the navmesh: 583 (88590 yd in all)
+         drawn / straight: median 1.07, p90 1.73, max 6.2; over 2x: 47
          shown vs priced time off by over 20%: 51; line drawn faster than 15 yd/s of shown time: 1
-         doubling back: 27; same-zone walks via a border node: 44; near a hostile flight master: 56
-         time: median 56 ms, p95 299 ms, max 802 ms
+         doubling back: 22; same-zone walks via a border node: 41; near a hostile flight master: 55
+         time: median 56 ms, p95 275 ms, max 868 ms
 

@@ -7,7 +7,7 @@
 --   Corpus.NodeWorld(id)           a node's world x, y, continent
 --   Corpus.Measure(w, faction)     the ground measures of a line {{x, y, continent}, ...} from another engine
 --   Corpus.BlockedGrid(c, x0, y0, step, nx, ny)   1/0 per cell of a world grid (x falling, then y falling): blocked
---   Corpus.lastLine                the last scored query's drawn line {{x, y, continent}, ...}
+--   Corpus.lastLine                the last scored query's drawn line {{x, y, continent, step}, ...}
 local boundsFile = ...
 local BOUNDS = dofile(boundsFile)
 
@@ -202,7 +202,7 @@ function Corpus.Score(q, mode)
     for _, s in ipairs(plan.raw or {}) do priced = priced + (s.cost or 0) end
     local shown, borders, via, steps = 0, 0, 0, #plan.steps
     local w = {}
-    for _, s in ipairs(plan.steps) do
+    for si, s in ipairs(plan.steps) do
         shown = shown + (s.seconds or 0)
         if s.method == "walk" and s.path then
             for i, p in ipairs(s.path) do
@@ -213,7 +213,7 @@ function Corpus.Score(q, mode)
             end
             for _, p in ipairs(RN:Expand(s.path)) do
                 local x, y, c = worldOf(p)
-                if x then w[#w + 1] = { x, y, c } end
+                if x then w[#w + 1] = { x, y, c, si } end
             end
         end
     end

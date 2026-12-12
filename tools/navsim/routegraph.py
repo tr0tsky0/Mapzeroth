@@ -414,6 +414,61 @@ def load(instance):
         return pickle.load(f)
 
 
+def prune_block(m, tol=1e-4):
+    """A k x k clique block (0 = no entry) with its dominated entries removed: (i, j) goes when some third
+    boundary vertex k has M[i,k] + M[k,j] <= M[i,j], both strictly cheaper than M[i,j]. Distances over the pruned
+    block equal the clique's (each removed entry has a strictly shorter-legged detour, so by induction on cost the
+    detour survives). Returns the pruned block."""
+    k = m.shape[0]
+    if k < 3:
+        return m
+    a = np.where(m > 0, m, np.inf).astype(np.float64)
+    np.fill_diagonal(a, np.inf)
+    keep = np.isfinite(a)
+    for i in range(k):
+        row = a[i]                                     # M[i,k]
+        via = row[:, None] + a                         # M[i,k] + M[k,j]
+        ok = (row[:, None] < row[None, :]) & (a < row[None, :])
+        dom = np.any(ok & (via <= row[None, :] * (1 + tol)), axis=0)
+        keep[i] &= ~dom
+    out = np.where(keep, m, 0).astype(m.dtype)
+    return out
+
+
+def pruned_path(instance, tol):
+    return os.path.join(graph.mesh_dir(instance), "pruned_%g.pkl" % tol)
+
+
+def pruned(rg, tol=1e-4):
+    """{level: {(band, faction): pruned flat matrix}}, cached beside route.pkl. With tol over 0, an entry also goes
+    when the detour costs at most (1 + tol) times as much: an approximation, measured in stage2_report.txt."""
+    path = pruned_path(rg.instance, tol)
+    if os.path.isfile(path) and os.path.getmtime(path) >= os.path.getmtime(route_path(rg.instance)):
+        with open(path, "rb") as f:
+            return pickle.load(f)
+    out = {}
+    for name in ("cell", "zone"):
+        L = rg.levels[name]
+        out[name] = {}
+        done = {}
+        for key, flat in L["mats"].items():
+            res = np.zeros_like(flat)
+            for c in range(L["n"]):
+                k = int(L["cnt"][c])
+                if k == 0:
+                    continue
+                o = int(L["boff"][c])
+                blk = flat[o:o + k * k]
+                h = (c, blk.tobytes())
+                if h not in done:
+                    done[h] = prune_block(blk.reshape(k, k), tol).ravel()
+                res[o:o + k * k] = done[h]
+            out[name][key] = res
+    with open(path, "wb") as f:
+        pickle.dump(out, f, protocol=4)
+    return out
+
+
 def main():
     which = [int(a) for a in sys.argv[2:]] or list(graph.CONTINENTS)
     path = os.path.join(graph.CACHE, "route_sizes.json")

@@ -68,6 +68,10 @@ def lib():
     d.ng_cliques.argtypes = [c_int, ll, i, f, i, c_int, i, i, ll, f, i, c_int]
     d.ng_search.argtypes = [c_int, ll, i, f, f, c_int, i, f, ub, c_int, i, c_float, c_float, c_float, f, i]
     d.ng_search.restype = c_int
+    d.nb_corridor.argtypes = [ctypes.c_void_p, c_int, f, c_int, f, i, c_int]
+    d.nb_corridor.restype = c_int
+    d.ng_dsearch.argtypes = [c_int, ll, i, f, f, c_int, f, c_int, f, c_float, i, c_int, i]
+    d.ng_dsearch.restype = c_int
     return d
 
 
@@ -148,6 +152,13 @@ class Mesh:
         st = np.zeros(2, np.float32)
         m = self.lib.nb_straight(self.h, I(cor), len(cor), F(rc(s)), F(rc(e)), F(out), max_pts, F(st))
         return (world(out[:m]), float(st[0]), float(st[1])) if m else (None, 0.0, 0.0)
+
+    def corridor(self, sp, s, ep, e, max_n=16384):
+        """Detour findPath's polygon corridor (global indices), or None."""
+        out = np.zeros(max_n, np.int32)
+        m = self.lib.nb_corridor(self.h, int(sp), F(rc(np.asarray([s], float))), int(ep),
+                                 F(rc(np.asarray([e], float))), I(out), max_n)
+        return out[:m] if m else None
 
     def nearest(self, xyz, ext=(1.0, 3.0, 1.0)):
         n = len(xyz)
@@ -846,6 +857,34 @@ def trial(instance, log=print):
                        results={k: v["summary"] for k, v in results.items()},
                        rows={k: v["rows"] for k, v in results.items()}), f)
     mesh.close()
+
+
+def off_ground(mesh, xy, step=1.0, half=1.0, skip=()):
+    """Yards of a 2D polyline (world x, y) more than `half` yd (ground plane) from any polygon of the mesh, at any
+    height: the like-for-like measure for lines with no heights (the addon's). Legs whose index is in `skip` (jumps:
+    lifts, portals, drops) count none."""
+    xy = np.asarray(xy, np.float64)[:, :2]
+    if len(xy) < 2:
+        return 0.0
+    samp, seg = [], []
+    for k in range(len(xy) - 1):
+        if k in skip:
+            continue
+        a, b = xy[k], xy[k + 1]
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < 0.01:
+            continue
+        n = max(1, int(L / step))
+        tt = (np.arange(n) + 0.5) / n
+        samp.append(a + (b - a) * tt[:, None])
+        seg.append(np.full(n, L / n))
+    if not samp:
+        return 0.0
+    S = np.vstack(samp)
+    S3 = np.column_stack([S, np.zeros(len(S))])
+    W = np.concatenate(seg)
+    miss = ~mesh.onmesh(S3, half, 5000.0)
+    return float(W[miss].sum())
 
 
 def off_mesh(mesh, pts, step=1.0):

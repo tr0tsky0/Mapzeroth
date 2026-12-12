@@ -37,6 +37,26 @@ import routegraph as RG       # noqa: E402
 SHORTCUT = 20.0              # yd: fixed edges saving more ground than this are waypoints of the A* bound
 RUN = 7.0                     # yd a second on foot (annotations.RUN; the corpus' baseline walks at 7)
 SNAP = (5.0, 10.0)
+FAR_SNAP = 40.0               # an end with no main ground within 10 yd snaps to main ground this far away, flagged "far"
+UNREACH_DZ = 15.0             # an end whose own ground (the floor nearest the terrain) isn't main ground, while the
+                              # nearest main ground stands this far above or below it, is marked "unreachable"
+UNREACH_PIECE = 25            # ... when that ground is a piece of this many polygons or more (not a rock or a roof)
+
+
+def c_classify(c, pts, pa):
+    """Per-class yards along a funnelled line (raycast leg by leg; a leg the ray can't finish counts by its start
+    polygon's class)."""
+    cls = np.zeros(16)
+    if len(pts) > 1:
+        gi, _ = c.mesh.nearest(pts[:-1], ext=(0.3, 2.0, 0.3))
+        gi = np.where(gi >= 0, gi, pa)
+        rr = c.mesh.raycast(gi, pts[:-1], np.full(len(pts) - 1, -1), pts[1:])
+        for k in range(len(pts) - 1):
+            if rr[k, 0] > 0:
+                cls += rr[k, 1:]
+            else:
+                cls[int(c._cls[gi[k]])] += math.dist(pts[k][:2], pts[k + 1][:2])
+    return cls
 
 
 class Continent:
@@ -50,6 +70,9 @@ class Continent:
         self.mesh = N.Mesh(instance, exclude=np.nonzero(~self.base.keep)[0])
         self.mesh.set_class(self.base.cls())
         self.start, self.to, self.w, _ = self.base.fine_csr(False)
+        k = self.base.kept_edge                       # each directed edge's portal midpoint, in fine_csr's order
+        src = np.concatenate([self.g.ea[k], self.g.eb[k]])
+        self.fmid = N.f32(np.concatenate([self.g.emid[k], self.g.emid[k]])[np.argsort(src, kind="stable")])
         ground, _ = stage1.ground_fn(instance)
         here = {n["id"]: n for n in nodes if n["instance"] == instance}
         self.res = ann.Resolver(self.g, here, ground, ~self.base.keep)
@@ -73,6 +96,29 @@ class Continent:
         self.zid = np.array([rg.zone_ids[z] for z in rg.vzone], np.int64)
         self.swim_cols = [c for c in range(16) if c & N.C_SWIM]
         self.price_cache = {}
+        self.pruned = {}
+        # Region adjacency (gates and cuts), for the corridor's slack when drawing.
+        radj = [set() for _ in range(rg.R)]
+        both = np.nonzero(rg.vreg[:, 1] >= 0)[0]
+        for a_, b_ in zip(rg.vreg[both, 0].tolist(), rg.vreg[both, 1].tolist()):
+            radj[a_].add(b_)
+            radj[b_].add(a_)
+        cut = rg.ekind == 9
+        csrc = np.repeat(np.arange(rg.V), np.diff(rg.start))[cut]
+        for a_, b_ in zip(rg.vreg[csrc, 0].tolist(), rg.vreg[rg.dst[cut], 0].tolist()):
+            radj[a_].add(b_)
+            radj[b_].add(a_)
+        self.radj = radj
+        self.pzone = np.asarray(rg.zone, np.int64)
+        self.lab_n = np.bincount(self.base.lab)
+        self.pcls = self.base.cls().astype(np.int64) & ~N.C_SWIM
+        # Polygon -> its kept portals (undirected edge ids), for the portal-to-portal search Detour's A* does.
+        ke = np.nonzero(self.base.kept_edge)[0]
+        inc_p = np.concatenate([self.g.ea[ke], self.g.eb[ke]])
+        inc_e = np.concatenate([ke, ke])
+        o = np.argsort(inc_p, kind="stable")
+        self.inc_e = inc_e[o]
+        self.inc_start = np.searchsorted(inc_p[o], np.arange(self.g.P + 1))
         # A* bound: every yard costs at least 1 (roads, free band), so the straight distance is a lower bound,
         # except over fixed-cost edges (drops, lifts, doors, transitions) that cover more ground than they cost.
         # Those saving over SHORTCUT yd (portals, long drops) are waypoints of the bound; shorter ones are ignored
@@ -90,14 +136,35 @@ class Continent:
             self._rp[r] = set(self._rpo[self._rpb[r]:self._rpb[r + 1]].tolist())
         return self._rp[r]
 
-    def snap(self, x, y, z=None):
-        for r in SNAP:
+    def snap(self, x, y, z=None, far=True):
+        for r in SNAP + ((FAR_SNAP,) if far else ()):
             p = self.res.poly(x, y, z, r=r)
             if p is not None:
                 poly, d, h = p
                 return poly, np.array([x, y, h]) if d < 0.05 else self.on_poly(poly, x, y), d
         return None
 
+    def end_mark(self, x, y, node=False):
+        """How an end sits on the navmesh: "" on main ground (within 10 yd), "far" when the nearest main ground is
+        10-40 yd off and the spot has no ground of its own, "unreachable" when the spot stands on ground that isn't
+        main ground (a mountain top or ledge the mesh can't reach from the main ground: the floor nearest the terrain's
+        height within 10 yd isn't kept, and no kept floor is within UNREACH_DZ of that height), "none" when there's
+        no main ground within 40 yd. Nodes (towns, trainers, flight masters) stand in buildings and cities, where the
+        terrain's height is no guide: they're only checked for main ground within 40 yd."""
+        gz = self.res.ground(x, y)
+        cand = self.g.snap(x, y, None, SNAP[-1])
+        if cand and gz == gz and not node:
+            own = min(cand, key=lambda c: c[0] + abs(self.g.dist2d(c[2], x, y)[1] - gz))
+            h = self.g.dist2d(own[2], x, y)[1]
+            if not self.base.keep[own[2]] and self.lab_n[self.base.lab[own[2]]] >= UNREACH_PIECE:
+                kept_near = [c for c in cand if self.base.keep[c[2]] and
+                             abs(self.g.dist2d(c[2], x, y)[1] - h) < UNREACH_DZ]
+                if not kept_near:
+                    return "unreachable"
+        p = self.snap(x, y, None)
+        if p is None:
+            return "none"
+        return "far" if p[2] > SNAP[-1] else ""
     def on_poly(self, poly, x, y):
         _, pt = self.mesh.nearest(np.array([[x, y, self.g.dist2d(poly, x, y)[1]]]), ext=(12.0, 6.0, 12.0))
         return pt[0]
@@ -110,19 +177,7 @@ class Continent:
         pts, L, S = self.mesh.straight(cor, a, b)
         if pts is None:
             return None
-        polys = [pa] + list(self.mesh.nearest(pts[1:], ext=(0.3, 2.0, 0.3))[0])
-        cls = np.zeros(16)
-        if len(pts) > 1:
-            gi, _ = self.mesh.nearest(pts[:-1], ext=(0.3, 2.0, 0.3))
-            gi = np.where(gi >= 0, gi, pa)
-            rr = self.mesh.raycast(gi, pts[:-1], np.full(len(pts) - 1, -1), pts[1:])
-            for k in range(len(pts) - 1):
-                if rr[k, 0] > 0:
-                    cls += rr[k, 1:]
-                else:       # the ray stops short on a leg the funnel drew: count it by its start polygon
-                    c = int(self.base.cls()[gi[k]]) if not hasattr(self, "_cls") else int(self._cls[gi[k]])
-                    cls[c] += math.dist(pts[k], pts[k + 1])
-        return pts, cls
+        return pts, c_classify(self, pts, pa)
 
     def attach(self, poly, pt, reverse=False):
         """{vertex: (points from the end to the vertex (reverse: vertex to end), class yards)} for the end's region."""
@@ -138,9 +193,19 @@ class Continent:
 
 
 class Router:
-    def __init__(self, bounds=None, astar=True):
+    def __init__(self, bounds=None, astar=True, funnel="detour", ring=2):
         import nodes as nodes_mod
         self.astar = astar
+        self.funnel = funnel
+        self.hunpack = True         # unpack a zone hop through the cell overlay, then each cell hop on the base graph
+        self.prune = None           # tolerance of the pruned overlays to search (None: the full cliques)
+        self.refunnelled = 0        # drawn pieces whose funnel stopped short and were redrawn on Detour's corridor
+        self.repaired = 0           # drawn pieces with a leg redrawn by repair_line
+        self.draw_work = [0, 0, 0]  # drawing: polygons settled, portals relaxed, polygons loaded (summed)
+        self.shortcut = True        # after the funnel, raycast shortcuts (Detour's optimizePathVisibility, priced)
+        self.window = 200           # points ahead a shortcut may reach
+        self.hweight = 8.0          # A* heuristic weight of the drawing search (over 1: straighter corridors)
+        self.ring = ring
         self.bounds = bounds or graph.map_bounds()
         self.nodes = nodes_mod.load(self.bounds)
         self.levels = RG.zone_levels()
@@ -257,6 +322,11 @@ class Router:
                 heapq.heappush(pq, (d + h(v), d, v))
         cellL, zoneL = rg.levels["cell"], rg.levels["zone"]
         cm, zm = cellL["mats"], zoneL["mats"]
+        if self.prune is not None:
+            pm = c.pruned.get(self.prune)
+            if pm is None:
+                pm = c.pruned[self.prune] = RG.pruned(rg, self.prune)
+            cm, zm = pm["cell"], pm["zone"]
         vcell, vzone, zid = rg.vcell, rg.vzone, c.zid
         start, dst = rg.start, rg.dst
         settled = relaxed = 0
@@ -306,7 +376,7 @@ class Router:
                     heapq.heappush(pq, (nd + h(v), nd, v))
         search_ms = (time.time() - t0) * 1000
         self.last_search = dict(settled=settled, relaxed=relaxed, ms=search_ms)
-        self.last_unpack = (0.0, 0)
+        self.last_unpack = (0.0, 0, 0, 0)
         for i, gl in enumerate(goals):
             if gl is None:
                 results[i] = dict(status="goal off the mesh")
@@ -328,8 +398,13 @@ class Router:
                 chain = chain[::-1]
                 first = v
                 tu = time.time()
-                hops = self.unpack(c, chain, W)
-                self.last_unpack = ((time.time() - tu) * 1000, self._unpack_v)
+                if self.hunpack:
+                    hops = self.unpack_h(c, chain, W, cm, band_of, f)
+                else:
+                    hops = self.unpack(c, chain, W)
+                self.last_unpack = ((time.time() - tu) * 1000, self._unpack_v,
+                                    getattr(self, "_unpack_o", 0) if self.hunpack else 0,
+                                    getattr(self, "_unpack_r", 0) if self.hunpack else 0)
                 pts_parts = [satt[first][0]]
                 jumps = []
                 cls = satt[first][1].copy()
@@ -356,8 +431,16 @@ class Router:
                 pts_parts.append(gl[4][endv][0])
                 cls += gl[4][endv][1]
                 pts = np.vstack(pts_parts)
+                if self.funnel:
+                    got = self.draw(c, hops, sp, spt, gl[0], gl[1], rs, gl[3], bands, prices)
+                    if got is not None:
+                        pts, cls, jumps = got
                 results[i] = self._result(c, pts, cls, cost, hops, gl, s, settled, search_ms, drops, lifts, jumps)
                 continue
+            if self.funnel:
+                got = self.draw(c, [], sp, spt, gl[0], gl[1], rs, gl[3], bands, prices)
+                if got is not None:
+                    pts, cls, _ = got
             results[i] = self._result(c, pts, cls, cost, hops, gl, s, settled, search_ms, 0, 0, [])
         return results
 
@@ -376,17 +459,379 @@ class Router:
         """Yards of a result's drawn line off the kept mesh, leaving out its drop, lift, door and transition jumps."""
         c = self.continent(instance)
         pts = res["points"]
-        jumps = {(round(float(a[0]), 2), round(float(a[1]), 2), round(float(b[0]), 2), round(float(b[1]), 2))
-                 for a, b in res.get("jumps", ())}
+        skip = self.jump_legs(res)
         total, run = 0.0, [pts[0]]
         for k in range(1, len(pts)):
-            a, b = pts[k - 1], pts[k]
-            if (round(float(a[0]), 2), round(float(a[1]), 2), round(float(b[0]), 2), round(float(b[1]), 2)) in jumps:
+            if k - 1 in skip:
                 total += N.off_mesh(c.mesh, np.array(run))
-                run = [b]
+                run = [pts[k]]
             else:
-                run.append(b)
+                run.append(pts[k])
         return total + N.off_mesh(c.mesh, np.array(run))
+
+    def jump_legs(self, res):
+        """Indices of a result's line legs that are drop, lift, door or transition jumps (ends within 0.1 yd)."""
+        pts = np.asarray(res["points"], np.float64)[:, :2]
+        out = set()
+        for a, b in res.get("jumps", ()):
+            da = np.hypot(*(pts[:-1] - np.asarray(a, np.float64)[:2]).T)
+            db = np.hypot(*(pts[1:] - np.asarray(b, np.float64)[:2]).T)
+            out.update(np.nonzero((da < 0.1) & (db < 0.1))[0].tolist())
+        return out
+
+    def draw(self, c, hops, sp, spt, tp, tpt, rs, rt, bands, prices):
+        """The drawn line: each stretch between jumps re-searched over the fine polygons of the regions the route
+        crosses (and their neighbours, `ring` deep), priced by band, then funnelled (Detour's findStraightPath).
+        (points, class yards, jumps) or None."""
+        rg = c.rg
+        segs, jumps = [], []
+        cur_p, cur_pt, regs = int(sp), np.asarray(spt, float), {int(rs)}
+        for (u, v, j) in hops:
+            k = int(rg.ekind[j])
+            if k == 0:
+                regs.add(int(rg.ereg[j]))
+            elif k == 9:
+                regs.add(int(rg.vreg[u, 0]))
+                regs.add(int(rg.vreg[v, 0]))
+            else:
+                regs.add(int(rg.vreg[u, 0]))
+                segs.append((cur_p, cur_pt, int(rg.vpoly[u, 0]), np.asarray(rg.vpt[u], float), regs))
+                jumps.append((np.array(rg.vpt[u]), np.array(rg.vpt[v])))
+                cur_p, cur_pt, regs = int(rg.vpoly[v, 0]), np.asarray(rg.vpt[v], float), {int(rg.vreg[v, 0])}
+        regs.add(int(rt))
+        segs.append((cur_p, cur_pt, int(tp), np.asarray(tpt, float), regs))
+        zmax = int(c.pzone.max()) + 1
+        band = np.zeros(zmax, np.int64)
+        for z, b in bands.items():
+            if 0 <= int(z) < zmax:
+                band[int(z)] = b
+        parts, cls = [], np.zeros(16)
+        walker = {"portal": self.portal_walk, "detour": self.detour_walk}.get(self.funnel, self.fine_walk)
+        bz = band[min(int(c.pzone[segs[0][0]]), len(band) - 1)]
+        for (pa, a, pb, b, regs) in segs:
+            best = None
+            for ring in sorted({0, self.ring}):           # the regions crossed, and with `ring` neighbours: cheaper wins
+                allr = set(regs)
+                for _ in range(ring):
+                    allr |= {n for r in list(allr) for n in c.radj[r]}
+                got = walker(c, pa, a, pb, b, allr, band, prices)
+                if got is None:
+                    continue
+                if self.shortcut:
+                    got = self.shortcut_line(c, got[0], pa, band, prices)
+                got = self.repair_line(c, got, pa)
+                cost = float(got[1] @ prices[bz])
+                if best is None or cost < best[0]:
+                    best = (cost, got)
+            if best is None:
+                return None
+            got = best[1]
+            parts.append(got[0])
+            cls += got[1]
+        pts = []
+        for k, pp in enumerate(parts):
+            pts.append(pp)
+            if k < len(jumps):
+                pts.append(np.array([jumps[k][0], jumps[k][1]]))
+        return np.vstack(pts), cls, jumps
+
+    def fine_walk(self, c, pa, a, pb, b, regions, band, prices):
+        rg = c.rg
+        if pa == pb:
+            return np.array([a, b]), c_classify(c, np.array([a, b]), pa)
+        reg = np.fromiter(regions, np.int64)
+        o = c._rpo
+        polys = np.concatenate([o[c._rpb[r]:c._rpb[r + 1]] for r in reg])
+        polys = np.union1d(polys, [pa, pb])
+        loc = {int(p): i for i, p in enumerate(polys.tolist())}
+        st = c.start[polys]
+        cnt = c.start[polys + 1] - st
+        eidx = np.repeat(st - np.concatenate([[0], np.cumsum(cnt)[:-1]]), cnt) + np.arange(int(cnt.sum()))
+        srcl = np.repeat(np.arange(len(polys)), cnt)
+        dstg = c.to[eidx]
+        pos = np.searchsorted(polys, dstg)
+        pos = np.minimum(pos, len(polys) - 1)
+        ok = polys[pos] == dstg
+        pp = prices[band[c.pzone[polys]], c.pcls[polys]]
+        w = c.w[eidx] * (pp[srcl] + pp[pos]) / 2
+        srcl, dstl, w = srcl[ok], pos[ok], w[ok]
+        lstart = np.zeros(len(polys) + 1, np.int64)
+        np.add.at(lstart, srcl + 1, 1)
+        lstart = np.cumsum(lstart)
+        n = len(polys)
+        dist = np.zeros(n, np.float32)
+        pred = np.zeros(n, np.int32)
+        ia, ib = loc[int(pa)], loc[int(pb)]
+        xy = N.f32(c.g.centre[polys, :2])
+        c.mesh.lib.ng_search(n, N.LL(lstart), N.I(N.i32(dstl)), N.F(N.f32(w)), N.F(xy), 1, N.I(N.i32([ia])),
+                             N.F(N.f32([0.0])), None, 1, N.I(N.i32([ib])), float(b[0]), float(b[1]), self.hweight,
+                             N.F(dist), N.I(pred))
+        if ib != ia and pred[ib] < 0:
+            return None
+        seq = [ib]
+        while seq[-1] != ia:
+            seq.append(int(pred[seq[-1]]))
+        cor = polys[np.array(seq[::-1])]
+        pts, L, S = c.mesh.straight(cor, a, b)
+        if pts is None:
+            return None
+        return pts, c_classify(c, pts, pa)
+
+    def repair_line(self, c, got, pa):
+        """A drawn line's legs that stray over 1 yd off the main ground (on the ground plane: a funnel through a
+        portal Detour doesn't share edge for edge) are redrawn by Detour findPath + findStraightPath between
+        their ends. (points, class yards)."""
+        pts = got[0]
+        bad = [k for k in range(len(pts) - 1) if N.off_ground(c.mesh, pts[k:k + 2]) > 1.0]
+        if not bad:
+            return got
+        gi, near = c.mesh.nearest(pts, ext=(2.0, 4.0, 2.0))
+        out = [pts[:1]]
+        for k in range(len(pts) - 1):
+            leg = None
+            if k in bad and gi[k] >= 0 and gi[k + 1] >= 0:
+                cor = c.mesh.corridor(gi[k], pts[k], gi[k + 1], pts[k + 1])
+                if cor is not None and cor[-1] == gi[k + 1]:
+                    leg, _, _ = c.mesh.straight(cor, pts[k], pts[k + 1])
+            out.append(leg[1:] if leg is not None and len(leg) > 1 else pts[k + 1:k + 2])
+        self.repaired += 1
+        pts = np.vstack(out)
+        return pts, c_classify(c, pts, pa)
+
+    def shortcut_line(self, c, pts, pa, band, prices):
+        """From each corner, the farthest later corner a ray on the mesh reaches, if the straight leg costs no more
+        at the band's prices than the line it replaces. (points, class yards); every leg is a raycast that reached."""
+        n = len(pts)
+        if n < 3:
+            return pts, c_classify(c, pts, pa)
+        gi, _ = c.mesh.nearest(pts, ext=(0.3, 2.0, 0.3))
+        gi[0] = pa
+        gi = np.where(gi >= 0, gi, pa)
+
+        def leg_price(src_poly, cls):
+            return cls @ prices[band[min(int(c.pzone[src_poly]), len(band) - 1)]]
+        rr = c.mesh.raycast(gi[:-1], pts[:-1], np.full(n - 1, -1), pts[1:])
+        legc = np.array([leg_price(gi[k], rr[k, 1:]) if rr[k, 0] > 0 else
+                         math.dist(pts[k][:2], pts[k + 1][:2]) * prices[band[min(int(c.pzone[gi[k]]), len(band) - 1)],
+                                                                         int(c._cls[gi[k]])]
+                         for k in range(n - 1)])
+        cum = np.concatenate([[0.0], np.cumsum(legc)])
+        out, ocls, i = [pts[0]], np.zeros(16), 0
+        while i < n - 1:
+            js = np.arange(i + 2, min(n, i + 2 + self.window))
+            j, best = i + 1, rr[i, 1:] if rr[i, 0] > 0 else None
+            if len(js):
+                r = c.mesh.raycast(np.full(len(js), gi[i]), np.repeat(pts[i][None, :], len(js), 0), gi[js], pts[js])
+                ok = np.nonzero(r[:, 0] > 0)[0]
+                for q in ok[::-1]:
+                    if leg_price(gi[i], r[q, 1:]) <= cum[js[q]] - cum[i] + 1e-3:
+                        j, best = int(js[q]), r[q, 1:]
+                        break
+            if best is None:
+                best = np.zeros(16)
+                best[int(c._cls[gi[i]])] = math.dist(pts[i][:2], pts[j][:2])
+            ocls += best
+            out.append(pts[j])
+            i = j
+        return np.array(out), ocls
+
+    def detour_walk(self, c, pa, a, pb, b, regions, band, prices):
+        """As fine_walk, with Detour findPath's own search (each polygon reached at a portal midpoint, costs from
+        there), then the funnel."""
+        if pa == pb:
+            return np.array([a, b]), c_classify(c, np.array([a, b]), pa)
+        reg = np.fromiter(regions, np.int64)
+        o = c._rpo
+        polys = np.union1d(np.concatenate([o[c._rpb[r]:c._rpb[r + 1]] for r in reg]), [pa, pb])
+        st = c.start[polys]
+        cnt = c.start[polys + 1] - st
+        eidx = np.repeat(st - np.concatenate([[0], np.cumsum(cnt)[:-1]]), cnt) + np.arange(int(cnt.sum()))
+        srcl = np.repeat(np.arange(len(polys)), cnt)
+        dstg = c.to[eidx]
+        pos = np.minimum(np.searchsorted(polys, dstg), len(polys) - 1)
+        ok = polys[pos] == dstg
+        srcl, dstl, eidx = srcl[ok], pos[ok], eidx[ok]
+        lstart = np.zeros(len(polys) + 1, np.int64)
+        np.add.at(lstart, srcl + 1, 1)
+        lstart = np.cumsum(lstart)
+        pp = prices[band[c.pzone[polys]], c.pcls[polys]] * np.where(c.base.swim[polys], 1.5, 1.0)
+        ia, ib = int(np.searchsorted(polys, pa)), int(np.searchsorted(polys, pb))
+        path = np.zeros(len(polys), np.int32)
+        work = np.zeros(2, np.int32)
+        m = c.mesh.lib.ng_dsearch(len(polys), N.LL(lstart), N.I(N.i32(dstl)), N.F(np.ascontiguousarray(c.fmid[eidx])),
+                                  N.F(N.f32(pp)), ia, N.F(N.f32(a[:3])), ib, N.F(N.f32(b[:3])), self.hweight,
+                                  N.I(path), len(polys), N.I(work))
+        self.draw_work[0] += int(work[0])
+        self.draw_work[1] += int(work[1])
+        self.draw_work[2] += len(polys)
+        if not m:
+            return None
+        cor = polys[path[:m]]
+        self.last_cor = cor
+        pts = self.funnel_to(c, cor, pa, a, pb, b)
+        if pts is None:
+            return None
+        return pts, c_classify(c, pts, pa)
+
+    def funnel_to(self, c, cor, pa, a, pb, b):
+        """findStraightPath along a corridor; when it stops short of b (a link in our graph that Detour's portals
+        don't share, so the funnel ends at the gap), the corridor is Detour findPath's own instead."""
+        pts, L, S = c.mesh.straight(cor, a, b)
+        if pts is not None and math.dist(pts[-1][:2], b[:2]) < 1.0:
+            return pts
+        self.refunnelled += 1
+        # Our corridor up to the gap, then Detour findPath on from where the funnel stopped (repeated: a long
+        # findPath can come back partial too).
+        out = [pts] if pts is not None else [np.array([a])]
+        for _ in range(6):
+            end = out[-1][-1]
+            gi, near = c.mesh.nearest(np.array([end]), ext=(2.0, 4.0, 2.0))
+            if gi[0] < 0:
+                break
+            dc = c.mesh.corridor(int(gi[0]), near[0], pb, b)
+            if dc is None:
+                break
+            seg, L, S = c.mesh.straight(dc, near[0], b)
+            if seg is None or len(seg) < 2:
+                break
+            out.append(seg[1:])
+            if dc[-1] == pb and math.dist(seg[-1][:2], b[:2]) < 1.0:
+                break
+        return np.vstack(out)
+
+    def portal_walk(self, c, pa, a, pb, b, regions, band, prices):
+        """As fine_walk, but searching portal to portal (Detour's cost model: midpoint to midpoint through each
+        polygon) rather than centre to centre."""
+        if pa == pb:
+            return np.array([a, b]), c_classify(c, np.array([a, b]), pa)
+        g = c.g
+        reg = np.fromiter(regions, np.int64)
+        o = c._rpo
+        polys = np.union1d(np.concatenate([o[c._rpb[r]:c._rpb[r + 1]] for r in reg]), [pa, pb])
+        inp = np.zeros(g.P, bool)
+        inp[polys] = True
+        st, en = c.inc_start[polys], c.inc_start[polys + 1]
+        cnt = en - st
+        idx = np.repeat(st - np.concatenate([[0], np.cumsum(cnt)[:-1]]), cnt) + np.arange(int(cnt.sum()))
+        owner = np.repeat(polys, cnt)
+        eid = c.inc_e[idx]
+        ok = inp[g.ea[eid]] & inp[g.eb[eid]]
+        owner, eid = owner[ok], eid[ok]
+        E = np.unique(eid)
+        node = np.searchsorted(E, eid)                 # node of each (polygon, portal) incidence
+        n = len(E) + 2
+        S_, T_ = len(E), len(E) + 1
+        mid3 = np.vstack([g.emid[E], [a[:3]], [b[:3]]])
+        mid = mid3[:, :2]
+        # pairs of portals of one polygon
+        o2 = np.argsort(owner, kind="stable")
+        owner, node = owner[o2], node[o2]
+        bounds = np.flatnonzero(np.r_[True, owner[1:] != owner[:-1], True])
+        src, dst, pol = [], [], []
+        sizes = np.diff(bounds)
+        for m in np.unique(sizes):
+            grp = bounds[:-1][sizes == m]
+            if m < 2:
+                continue
+            ii, jj = np.nonzero(~np.eye(m, dtype=bool))
+            src.append((grp[:, None] + ii[None, :]).ravel())
+            dst.append((grp[:, None] + jj[None, :]).ravel())
+        src = np.concatenate(src) if src else np.zeros(0, np.int64)
+        dst = np.concatenate(dst) if dst else np.zeros(0, np.int64)
+        pol = owner[src]
+        su, sv = node[src], node[dst]
+        # start and goal
+        sa = node[owner == pa]
+        tb = node[owner == pb]
+        su = np.concatenate([su, np.full(len(sa), S_), tb])
+        sv = np.concatenate([sv, sa, np.full(len(tb), T_)])
+        pol = np.concatenate([pol, np.full(len(sa), pa), np.full(len(tb), pb)])
+        pp = prices[band[c.pzone[pol]], c.pcls[pol]]
+        sw = np.where(c.base.swim[pol], N.SWIM if hasattr(N, "SWIM") else 1.5, 1.0)
+        w = np.linalg.norm(mid3[su] - mid3[sv], axis=1) * pp * sw
+        oo = np.argsort(su, kind="stable")
+        su, sv, w, pol = su[oo], sv[oo], w[oo], pol[oo]
+        start = np.zeros(n + 1, np.int64)
+        np.add.at(start, su + 1, 1)
+        start = np.cumsum(start)
+        dist = np.zeros(n, np.float32)
+        pred = np.zeros(n, np.int32)
+        c.mesh.lib.ng_search(n, N.LL(start), N.I(N.i32(sv)), N.F(N.f32(w)), N.F(N.f32(mid)), 1, N.I(N.i32([S_])),
+                             N.F(N.f32([0.0])), None, 1, N.I(N.i32([T_])), float(b[0]), float(b[1]), self.hweight,
+                             N.F(dist), N.I(pred))
+        if pred[T_] < 0:
+            return None
+        seq = [T_]
+        while seq[-1] != S_:
+            seq.append(int(pred[seq[-1]]))
+        portals = E[np.array(seq[::-1][1:-1], np.int64)]
+        cor = [int(pa)]
+        for e in portals.tolist():
+            x, y = int(g.ea[e]), int(g.eb[e])
+            cor.append(y if cor[-1] == x else x)
+        if cor[-1] != pb:
+            return None
+        pts, L, S = c.mesh.straight(cor, a, b)
+        if pts is None:
+            return None
+        return pts, c_classify(c, pts, pa)
+
+    def unpack_h(self, c, chain, W, cm, band_of, f):
+        """As unpack, hierarchically: a zone hop by a search over the zone's cell overlay (cell boundary vertices,
+        their cell clique rows and the base edges between the zone's cells), each cell hop then on the base graph
+        within its cell. Counts: self._unpack_v base vertices settled, self._unpack_o overlay vertices settled and
+        self._unpack_r overlay edges relaxed."""
+        rg = c.rg
+        cellL = rg.levels["cell"]
+        vcell, zid = rg.vcell, c.zid
+        start, dst = rg.start, rg.dst
+        self._unpack_o = self._unpack_r = 0
+        cells = []
+        for u, v, (kind, ref) in chain:
+            if kind != "z":
+                cells.append((u, v, (kind, ref)))
+                continue
+            dist, prev, pq = {u: 0.0}, {u: None}, [(0.0, u)]
+            tx, ty = rg.vpt[v, 0], rg.vpt[v, 1]
+            while pq:
+                d, x = heapq.heappop(pq)
+                if d > dist.get(x, 1e30):
+                    continue
+                self._unpack_o += 1
+                if x == v:
+                    break
+                cx = int(vcell[x])
+                bi = c.ix["cell"][x]
+                k = int(cellL["cnt"][cx])
+                edges = []
+                if bi >= 0:
+                    row = cm[(band_of(rg.vzone[x]), f)][cellL["boff"][cx] + bi * k: cellL["boff"][cx] + (bi + 1) * k]
+                    bv = cellL["bv"][cellL["bstart"][cx]:cellL["bstart"][cx + 1]]
+                    for jj in np.nonzero(row > 0)[0]:
+                        edges.append((int(bv[jj]), float(row[jj]), ("c", cx)))
+                for j in range(start[x], start[x + 1]):
+                    y = int(dst[j])
+                    if vcell[y] != cx and zid[y] == ref:
+                        edges.append((y, float(W[j]), ("e", j)))
+                self._unpack_r += len(edges)
+                for y, wv, how in edges:
+                    nd = d + wv
+                    if nd < dist.get(y, 1e30):
+                        dist[y] = nd
+                        prev[y] = (x, how)
+                        heapq.heappush(pq, (nd, y))
+            if v not in prev:
+                cells.append((u, v, (kind, ref)))           # fall back to the base search over the zone
+                continue
+            seq = []
+            y = v
+            while prev[y] is not None:
+                x, how = prev[y]
+                seq.append((x, y, how))
+                y = x
+            cells.extend(seq[::-1])
+        out = self.unpack(c, cells, W)
+        return out
 
     def unpack(self, c, chain, W):
         """Overlay hops -> base edges [(u, v, edge index)], by searches restricted to the cell or zone crossed."""

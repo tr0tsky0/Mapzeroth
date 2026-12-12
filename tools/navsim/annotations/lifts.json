@@ -87,8 +87,8 @@
                 "y": 178.0,
                 "z": 60.0
             },
-            "seconds": 20,
-            "source": "Placed from the mesh: where CityPaths.lua's walk up from the west and south entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time an estimate (75 yd of rise); not checked in game"
+            "seconds": 17.5,
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the west and south entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; the wait assumes the side's two cars run out of step (a departure every 15 s), not yet checked: in step it would be 15 s, 25 s in all"
         },
         {
             "name": "Thunder Bluff west lift, north car",
@@ -103,8 +103,8 @@
                 "y": 178.0,
                 "z": 60.0
             },
-            "seconds": 20,
-            "source": "Placed from the mesh: where CityPaths.lua's walk up from the west and south entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time an estimate (75 yd of rise); not checked in game"
+            "seconds": 17.5,
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the west and south entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; the wait assumes the side's two cars run out of step (a departure every 15 s), not yet checked: in step it would be 15 s, 25 s in all"
         },
         {
             "name": "Thunder Bluff north lift, west car",
@@ -119,8 +119,8 @@
                 "y": -22.0,
                 "z": 62.0
             },
-            "seconds": 20,
-            "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time an estimate (75 yd of rise); not checked in game"
+            "seconds": 17.5,
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; the wait assumes the side's two cars run out of step (a departure every 15 s), not yet checked: in step it would be 15 s, 25 s in all"
         },
         {
             "name": "Thunder Bluff north lift, east car",
@@ -135,8 +135,8 @@
                 "y": -48.0,
                 "z": 61.0
             },
-            "seconds": 20,
-            "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time an estimate (75 yd of rise); not checked in game"
+            "seconds": 17.5,
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; the wait assumes the side's two cars run out of step (a departure every 15 s), not yet checked: in step it would be 15 s, 25 s in all"
         },
         {
             "name": "Great Lift, north car",

@@ -24,6 +24,13 @@ Measured per query (results/*.tsv):
   drawn     yards of the line the map draws (RoadNet:Expand of each walk)
   blocked   yards of that line over blocked cells (sampled every yard, Data/Forever/Blocked.lua)
   worstWall the longest unbroken blocked stretch on it, yards
+  offGround yards of that line more than 1 yd (on the ground plane) from the navmesh's main ground at any height,
+            sampled every yard; walk legs only (flights, boats and portals between walks, and the navgraph's drop,
+            lift, door and transition jumps, count none)
+  endMark   where the query's ends sit on the navmesh (tools/navsim/router.py end_mark; the same for both engines):
+            empty on main ground; "far" when the nearest main ground is 10-40 yd off; "unreachable" when an end stands
+            on a piece of ground the navmesh can't reach from the main ground (a mountain top: the summary scores
+            these apart); "none" with no main ground within 40 yd. Two ends: start/goal, e.g. "/unreachable".
   wet       yards of it in RoadWater
   reversals turns sharper than 135 degrees between legs of 20 yd or more (doubling back)
   via       nodes a walk passes on its way (path nodes that aren't its ends)
@@ -58,8 +65,8 @@ CORPUS = os.path.join(HERE, "Corpus.tsv")
 RESULTS = os.path.join(HERE, "results")
 SEED = 20261212
 FIELDS = ["id", "kind", "faction", "level", "fromMap", "fx", "fy", "toMap", "tx", "ty", "toNode", "note"]
-MEASURES = ["status", "priced", "shown", "straight", "drawn", "blocked", "worstWall", "wet", "reversals", "via",
-            "borders", "pace", "hostile", "steps", "points", "ms", "error"]
+MEASURES = ["status", "priced", "shown", "straight", "drawn", "blocked", "worstWall", "offGround", "endMark", "wet",
+            "reversals", "via", "borders", "pace", "hostile", "steps", "points", "ms", "error"]
 NAVGRAPH_EXTRA = ["offmesh", "swum", "drops", "lifts", "settled", "searchMs"]
 
 PER_ZONE = {"zone": 16, "cross": 4, "dest": 6}
@@ -261,10 +268,16 @@ def summarise(mode, rows, results):
     total = len(rows)
     by = {}
     for q, r in zip(rows, results):
+        if "unreachable" in (r.get("endMark") or ""):
+            by.setdefault("unreachable end", []).append((q, r))
+            continue
         by.setdefault(q["kind"], []).append((q, r))
     out.append("== %s: %d queries" % (mode, total))
+    reach = [(q, r) for q, r in zip(rows, results) if "unreachable" not in (r.get("endMark") or "")]
+    out.append("   (\"all\" and the kinds leave out the %d queries with an end on ground the navmesh can't reach from "
+               "the main ground: those are scored apart as \"unreachable end\")" % (total - len(reach)))
     for kind in ["all"] + sorted(by):
-        pairs = list(zip(rows, results)) if kind == "all" else by[kind]
+        pairs = reach if kind == "all" else by[kind]
         ok = [(q, r) for q, r in pairs if r["status"] == "ok"]
         err = sum(1 for _, r in pairs if r["status"] == "error")
         noroute = sum(1 for _, r in pairs if r["status"] == "noroute")
@@ -277,10 +290,15 @@ def summarise(mode, rows, results):
         bord = [r for _, r in ok if r["borders"] > 0 and r.get("sameZone")]
         hostile = [r for _, r in ok if r["hostile"] >= 0]
         ms = [r["ms"] for _, r in pairs]
-        out.append("  %-6s n=%-4d ok=%-4d noroute=%-3d error=%-3d" % (kind, len(pairs), len(ok), noroute, err))
+        far = sum(1 for _, r in pairs if "far" in (r.get("endMark") or ""))
+        out.append("  %-6s n=%-4d ok=%-4d noroute=%-3d error=%-3d snapped far: %d" % (kind, len(pairs), len(ok), noroute,
+                                                                                    err, far))
         if ok:
-            out.append("         over 20 yd of blocked ground on the line: %d (%.0f%%); an unbroken wall over 20 yd: %d"
-                       % (len(walled), 100 * len(walled) / len(ok), len(long_walls)))
+            offg = [r["offGround"] for _, r in ok if r.get("offGround") is not None]
+            out.append("         over 20 yd of blocked ground on the line: %d (%.0f%%); an unbroken wall over 20 yd: %d; "
+                       "over 1 yd off the navmesh: %d (%.0f yd in all)"
+                       % (len(walled), 100 * len(walled) / len(ok), len(long_walls), sum(1 for x in offg if x > 1),
+                          sum(offg)))
             out.append("         drawn / straight: median %.2f, p90 %.2f, max %.1f; over 2x: %d"
                        % (pct(ratio, .5), pct(ratio, .9), max(ratio) if ratio else float("nan"),
                           sum(1 for x in ratio if x > 2)))
@@ -309,6 +327,8 @@ class NavgraphScorer:
     def __init__(self, lua):
         sys.path.insert(0, os.path.join(REPO, "tools", "navsim"))
         import router
+        import navgraph
+        self.N = navgraph
         self.router = router.Router()
         for instance in (0, 1, 2991):          # load up front, so no query's time includes a continent's load
             self.router.continent(instance)
@@ -321,14 +341,39 @@ class NavgraphScorer:
         p = self.probe(mapID, lua_list(self.lua, [(x, y)]))[1]
         return (float(p[1]), float(p[2]), int(p[3])) if p else None
 
-    def __call__(self, q, mode):
-        r = dict(status="ok", via=0, borders=0, steps=1)
+    def ends(self, q):
         a = self.world(q["fromMap"], q["fx"], q["fy"])
         if q["toNode"]:
             n = self.node(q["toNode"])
             b = (float(n[1]), float(n[2]), int(n[3])) if n else None
         else:
             b = self.world(q["toMap"], q["tx"], q["ty"])
+        return a, b
+
+    def end_mark(self, q):
+        a, b = self.ends(q)
+        ma = self.router.continent(a[2]).end_mark(a[0], a[1]) if a and a[2] in (0, 1, 2991) else "none"
+        mb = self.router.continent(b[2]).end_mark(b[0], b[1], bool(q["toNode"])) if b and b[2] in (0, 1, 2991) else "none"
+        return "" if not ma and not mb else "%s/%s" % (ma, mb)
+
+    def off_ground_line(self, line):
+        """offGround of a baseline line [(x, y, continent, step)]: legs within one walk on one continent."""
+        total, run = 0.0, []
+
+        def flush():
+            if len(run) > 1 and run[0][2] in (0, 1, 2991):
+                return self.N.off_ground(self.router.continent(run[0][2]).mesh, [(p[0], p[1]) for p in run])
+            return 0.0
+        for p in line:
+            if run and (p[2] != run[-1][2] or p[3] != run[-1][3]):
+                total += flush()
+                run = []
+            run.append(p)
+        return total + flush()
+
+    def __call__(self, q, mode):
+        r = dict(status="ok", via=0, borders=0, steps=1, endMark=self.end_mark(q))
+        a, b = self.ends(q)
         if not a or not b:
             return dict(status="error", error="no world position")
         r["straight"] = math.hypot(b[0] - a[0], b[1] - a[1]) if a[2] == b[2] else -1
@@ -349,6 +394,7 @@ class NavgraphScorer:
         r.update(m)
         r.update(priced=res["seconds"], shown=res["seconds"], drawn=res["yards"], points=len(pts),
                  offmesh=self.router.off_mesh(a[2], res), swum=res["swum"], drops=res["drops"], lifts=res["lifts"],
+                 offGround=self.N.off_ground(self.router.continent(a[2]).mesh, pts, skip=self.router.jump_legs(res)),
                  settled=res["settled"], searchMs=res["ms"], path=pts)
         return r
 
@@ -365,6 +411,7 @@ def score(args):
     else:
         scorer = lua.eval("Corpus.Score")
         measures = MEASURES
+        nav = NavgraphScorer(lua)              # for the navmesh measures (offGround, endMark) only
     paths = {}
     os.makedirs(RESULTS, exist_ok=True)
     summary = ["Route corpus results '%s', %s, %d queries" % (args.tag, time.strftime("%Y-%m-%d %H:%M"), len(rows)), ""]
@@ -381,6 +428,10 @@ def score(args):
                     paths[(mode, q["id"])] = r.pop("path")
             else:
                 r = dict(scorer(lua.table_from(qd), mode).items())
+                r["endMark"] = nav.end_mark(qd)
+                if r["status"] == "ok":
+                    line = [(float(p[1]), float(p[2]), int(p[3]), int(p[4])) for p in lua.eval("Corpus.lastLine").values()]
+                    r["offGround"] = nav.off_ground_line(line)
             for k in measures:
                 r.setdefault(k, None)
             r["sameZone"] = q["fromMap"] == q["toMap"]

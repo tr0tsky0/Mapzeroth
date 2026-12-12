@@ -79,3 +79,17 @@ python tools/corpus/corpus.py score --engine navgraph            # the corpus on
 python tools/navsim/stage2.py                     # stage2_report.txt, cache/stage2_pics/
 python tools/navsim/lift_scan.py                  # placed models named like lifts -> cache/lift_candidates.json
 ```
+
+Stage 2b: the router draws each route through the fine polygons of the regions it crosses (Detour's cost model,
+funnel, priced raycast shortcuts), snaps ends up to 40 yd and marks ends on unreachable ground; the overlays can be
+pruned of dominated entries, and zone hops unpack through the cell overlay. The corpus gains `offGround` (yards off
+the navmesh's main ground) and `endMark` for both engines.
+
+```
+python tools/navsim/quality.py 0 500 2            # drawn lines against Detour findPath
+python tools/navsim/stage2b.py sizes              # fine polygons packed per region / zone -> cache/stage2b.json
+python tools/navsim/stage2b.py quality            # quality on both continents -> cache/stage2b.json
+python tools/navsim/stage2b.py speed              # search and unpacking variants, WoW Lua estimate
+python tools/corpus/corpus.py score; python tools/corpus/corpus.py score --engine navgraph
+python tools/navsim/stage2b.py report             # the STAGE 2B section of stage2_report.txt
+```

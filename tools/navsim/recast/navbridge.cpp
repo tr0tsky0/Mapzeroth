@@ -691,6 +691,71 @@ API void nb_path_batch(void* hp, int n, const int* sp, const float* s, const int
 
 // String-pulls a given corridor (global indices, in order) from s to e: corners to out (xyz), stats[0] ground-plane
 // length, stats[1] swum yards. Returns the corner count (0: failed).
+// Detour's own A* over a polygon graph (CSR, per-edge portal midpoints in world xyz, a price per node): a node's
+// position is the midpoint it was first reached by, an edge costs the 3D distance from there to the next portal's midpoint,
+// priced by its two polygons' mean price; the heuristic is hscale x the distance to the goal point. Returns the node
+// count of the path written to `path` (start first), 0 if unreached; work = (settled, relaxed).
+API int ng_dsearch(int n, const long long* astart, const int* ato, const float* emid, const float* price, int src,
+                   const float* sp, int tgt, const float* tp, float hscale, int* path, int maxN, int* work)
+{
+    int settled = 0, relaxed = 0;
+    std::vector<float> g(n, 1e30f), pos((size_t)n * 3);
+    std::vector<int> pred(n, -1);
+    std::vector<unsigned char> done(n, 0);
+    typedef std::pair<float, int> QE;
+    std::priority_queue<QE, std::vector<QE>, std::greater<QE>> pq;
+    auto d3 = [](const float* a, const float* b) {
+        float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+        return sqrtf(dx * dx + dy * dy + dz * dz);
+    };
+    g[src] = 0;
+    memcpy(&pos[(size_t)src * 3], sp, sizeof(float) * 3);
+    pq.push(QE(hscale * d3(sp, tp), src));
+    while (!pq.empty()) {
+        int u = pq.top().second; pq.pop();
+        if (done[u]) continue;
+        done[u] = 1;
+        settled++;
+        if (u == tgt) break;
+        for (long long j = astart[u]; j < astart[u + 1]; j++) {
+            int v = ato[j];
+            relaxed++;
+            if (done[v]) continue;
+            // As Detour: a polygon's position is the midpoint of the portal it was first reached by, and stays.
+            if (g[v] >= 1e29f) memcpy(&pos[(size_t)v * 3], emid + j * 3, sizeof(float) * 3);
+            const float* m = &pos[(size_t)v * 3];
+            float c = g[u] + d3(&pos[(size_t)u * 3], m) * 0.5f * (price[u] + price[v]);
+            if (v == tgt) c += d3(m, tp) * price[v];
+            if (c < g[v]) {
+                g[v] = c; pred[v] = u;
+                pq.push(QE(c + (v == tgt ? 0.0f : hscale * d3(m, tp)), v));
+            }
+        }
+    }
+    work[0] = settled;
+    work[1] = relaxed;
+    if (pred[tgt] < 0 && tgt != src) return 0;
+    std::vector<int> rev;
+    for (int v = tgt; v >= 0; v = pred[v]) { rev.push_back(v); if (v == src) break; }
+    int k = 0;
+    for (int i = (int)rev.size() - 1; i >= 0 && k < maxN; i--) path[k++] = rev[i];
+    return k;
+}
+
+// Detour findPath's polygon corridor (global indices) from s (polygon sp) to e (ep): its length, or 0 if failed.
+API int nb_corridor(void* hp, int sp, const float* s, int ep, const float* e, int* out, int maxN)
+{
+    Handle* h = (Handle*)hp;
+    dtNavMeshQuery* q = newQuery(h, 65535);
+    std::vector<dtPolyRef> cor(maxN);
+    int nc = 0;
+    dtStatus st = q->findPath(refOf(h, sp), refOf(h, ep), s, e, &h->filter, cor.data(), &nc, maxN);
+    dtFreeNavMeshQuery(q);
+    if (dtStatusFailed(st)) return 0;
+    for (int i = 0; i < nc; i++) out[i] = giOf(h, cor[i]);
+    return nc;
+}
+
 API int nb_straight(void* hp, const int* corridor, int n, const float* s, const float* e, float* out, int maxPts,
                     float* stats)
 {
@@ -818,7 +883,18 @@ API void nb_region_cliques(void* hp, int P, const long long* astart, const int* 
                 const float* pa = gpt + (size_t)(g0 + a) * 3;
                 const float* pb = gpt + (size_t)(g0 + b) * 3;
                 if (dtStatusFailed(qs[k]->findStraightPath(pa, pb, cor.data(), (int)cor.size(), sp.data(), fl.data(),
-                                                           refs.data(), &m, 2048)) || m < 2) continue;
+                                                           refs.data(), &m, 2048))) continue;
+                if (m < 2) {
+                    // Two gates at one point (a cut beside a gate): findStraightPath merges the coincident end into
+                    // the start and returns one point. The link is real: price it a token 0.01 yd, so that no
+                    // overlay drops it as "no entry".
+                    if (m == 1 && dtVdist(pa, pb) < 0.05f) {
+                        int c = h->cls.empty() ? 0 : h->cls[giOf(h, cor[0])];
+                        co[c & 15] = 0.01f;
+                        len[o] = 0.01f;
+                    }
+                    continue;
+                }
                 float L = 0;
                 for (int j = 0; j + 1 < m; j++) {
                     float dx = sp[(j + 1) * 3] - sp[j * 3], dz = sp[(j + 1) * 3 + 2] - sp[j * 3 + 2];
