@@ -52,6 +52,7 @@ Data\Forever\NodeNames_enUS.lua
 Data\Forever\TownNames_enUS.lua
 Data\Forever\InstanceNames_enUS.lua
 Data\Forever\Geometry.lua
+Data\Forever\ZoneLevels.lua
 
 # Engine
 World.lua
@@ -67,6 +68,7 @@ MovementSpeed.lua
 EdgeRequirements.lua
 TravelGraph.lua
 RoadNet.lua
+NavGround.lua
 Pathfinder.lua
 Search.lua
 Destinations.lua

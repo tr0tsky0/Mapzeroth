@@ -19,13 +19,17 @@ local function readToc(name)
 end
 
 local TOCS = { Forever = "Mapzeroth-Dev_Forever.toc", Modern = "Mapzeroth-Dev_Mainline.toc" }
+-- Engine files only one game has, on purpose: the ground router reads Forever's navmesh data addons.
+local ONLY = { ["NavGround.lua"] = "Forever" }
 local headers, engine, data = {}, {}, {}
 for game, name in pairs(TOCS) do
     local header, files = readToc(name)
     headers[game], engine[game], data[game] = header, {}, {}
     for _, line in ipairs(files) do
         local folder = line:match("^Data[\\/](%a+)[\\/]")
-        if folder then
+        if ONLY[line] then
+            check(ONLY[line] == game, name .. " lists " .. line .. ", which is " .. ONLY[line] .. "'s only")
+        elseif folder then
             check(folder == game, name .. " lists only " .. game .. "'s data, not " .. line)
             data[game][#data[game] + 1] = line
         else

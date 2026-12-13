@@ -1,0 +1,2107 @@
+local addonName, addon = ...
+
+-- The ground router (Forever only; Stage 3 of the navmesh routing spec): walks searched on ground derived from the
+-- client's navmesh, from any point to any point, ported from tools/navsim/router.py. Its data is a LoadOnDemand addon
+-- per continent (<this addon's folder>_Nav<Continent>, written by tools/navsim/pack.py, whose docstring gives the
+-- layout): packed strings read in place, never a Lua table per vertex or polygon. Only the player's faction's prices
+-- are kept once loaded.
+--
+-- A query: locate both ends on a polygon; attach each to its region's vertices (string-pulled walks through the
+-- region's polygons, priced by class); search the region graph with the cell and zone overlays (customizable route
+-- planning) and the end tables; unpack the overlay hops into region edges; then draw: each stretch between jumps
+-- (drops, lifts, doors) searched again over the fine polygons of the regions crossed, funnelled (Detour's
+-- findStraightPath), with priced raycast shortcuts. Costs are yards priced by the road preference each zone's band
+-- gives (the level-aware ground costs), so the cost is the search's, and the line drawn is what was priced.
+--
+-- Everything can run inside a coroutine: NavGround.Tick() yields once the frame's budget (BUDGET_MS) is spent.
+-- NavGround:RouteAsync runs a query over frames; the plain calls run it at once (tests, small queries).
+
+local NavGround = {}
+addon.NavGround = NavGround
+
+local sbyte, floor, sqrt, abs, huge = string.byte, math.floor, math.sqrt, math.abs, math.huge
+local min, max, ceil = math.min, math.max, math.ceil
+
+NavGround.BUDGET_MS = 5           -- ms of work a frame, sliced
+NavGround.SNAP = { 5, 10 }        -- yd: an end's polygon within this, nearest first
+NavGround.FAR_SNAP = 40           -- yd: else this far, flagged "far"
+NavGround.RUN = 7                 -- yd a second on foot (router.RUN): the time of a line
+NavGround.SHORTCUT = 20           -- yd: fixed edges saving more ground than this are waypoints of the A* bound
+NavGround.RING = 2                -- regions' neighbours added around a stretch when drawing
+NavGround.HWEIGHT = 8             -- A* weight of the drawing search
+NavGround.WINDOW = 200            -- corners ahead a raycast shortcut may reach
+NavGround.REGION_CACHE = 3000     -- decoded regions kept (then the cache starts over)
+
+local CONTINENTS = { [0] = "EasternKingdoms", [1] = "Kalimdor", [2991] = "ZephrasIsle" }
+NavGround.CONTINENTS = CONTINENTS
+local C_SWIM, C_ROAD, C_HOST_A, C_HOST_H = 1, 2, 4, 8
+local KIND_CUT = 9
+local NONE24, NONE32 = 16777215, 4294967295
+
+-- ------------------------------------------------------------------------------------------------ frame slicing
+
+local clock = debugprofilestop or function() return os.clock() * 1000 end
+local sliceStart, slicing = 0, false
+local work = 0
+NavGround.work = 0
+
+-- Called often from the hot loops: inside a sliced run, yields when the frame's budget is spent.
+local function Tick()
+    work = work + 1
+    if slicing and work % 64 == 0 and clock() - sliceStart > NavGround.BUDGET_MS then
+        coroutine.yield()
+        sliceStart = clock()
+    end
+end
+NavGround.Tick = Tick
+
+-- ------------------------------------------------------------------------------------------------ bytes
+
+local function U16(s, o) local a, b = sbyte(s, o + 1, o + 2); return a + b * 256 end
+local function U24(s, o) local a, b, c = sbyte(s, o + 1, o + 3); return a + b * 256 + c * 65536 end
+local function U32(s, o) local a, b, c, d = sbyte(s, o + 1, o + 4); return a + b * 256 + c * 65536 + d * 16777216 end
+local function I24(s, o)
+    local v = U24(s, o)
+    if v >= 8388608 then v = v - 16777216 end
+    return v
+end
+local function I16(s, o)
+    local v = U16(s, o)
+    if v >= 32768 then v = v - 65536 end
+    return v
+end
+
+-- ------------------------------------------------------------------------------------------------ the heap
+
+-- A binary min-heap of (k1, k2, v), ordered by k1, then k2, then v (router.py's heapq tuples and navbridge's
+-- priority queues break ties the same way).
+local Heap = {}
+Heap.__index = Heap
+local function newHeap() return setmetatable({ n = 0, a = {}, b = {}, v = {} }, Heap) end
+
+function Heap:push(k1, k2, v)
+    local A, B, Vv = self.a, self.b, self.v
+    local n = self.n + 1
+    self.n = n
+    while n > 1 do
+        local p = (n - n % 2) / 2
+        local pa, pb, pv = A[p], B[p], Vv[p]
+        if pa < k1 or (pa == k1 and (pb < k2 or (pb == k2 and pv <= v))) then break end
+        A[n], B[n], Vv[n] = pa, pb, pv
+        n = p
+    end
+    A[n], B[n], Vv[n] = k1, k2, v
+end
+
+function Heap:pop()
+    local n = self.n
+    if n == 0 then return nil end
+    local A, B, Vv = self.a, self.b, self.v
+    local r1, r2, rv = A[1], B[1], Vv[1]
+    local k1, k2, v = A[n], B[n], Vv[n]
+    A[n], B[n], Vv[n] = nil, nil, nil
+    n = n - 1
+    self.n = n
+    if n > 0 then
+        local i = 1
+        while true do
+            local l = i * 2
+            if l > n then break end
+            local c = l
+            local r = l + 1
+            if r <= n then
+                local la, lb, ra, rb = A[l], B[l], A[r], B[r]
+                if ra < la or (ra == la and (rb < lb or (rb == lb and Vv[r] < Vv[l]))) then c = r end
+            end
+            local ca, cb, cv = A[c], B[c], Vv[c]
+            if k1 < ca or (k1 == ca and (k2 < cb or (k2 == cb and v <= cv))) then break end
+            A[i], B[i], Vv[i] = ca, cb, cv
+            i = c
+        end
+        A[i], B[i], Vv[i] = k1, k2, v
+    end
+    return r1, r2, rv
+end
+
+-- ------------------------------------------------------------------------------------------------ data
+
+local continents = {}
+NavGround.loaded = continents
+
+local function factionLetter(faction)
+    if faction == "Horde" or faction == "H" then return "H" end
+    return "A"
+end
+
+-- The faction whose prices are kept: the player's (tests set NavGround.faction, and keepFactions to keep both).
+local function ownFaction()
+    if NavGround.faction then return factionLetter(NavGround.faction) end
+    return factionLetter(UnitFactionGroup and UnitFactionGroup("player"))
+end
+
+local FACTION_KEYS = { "ep", "cix", "cpool", "zix", "zpool", "et", "etpool", "rt", "rtpool", "hp" }
+
+-- The data addon's name for a continent: the release folder's or the dev junction's, after this addon's own.
+function NavGround:DataAddon(instance)
+    local name = CONTINENTS[instance]
+    return name and (addonName .. "_Nav" .. name)
+end
+
+-- The continent's data, loading its addon on first use. nil when it isn't there (not installed, another client).
+function NavGround:Continent(instance)
+    local c = continents[instance]
+    if c then return c end
+    local N = MapzerothNav and MapzerothNav[instance]
+    if not (N and N.loaded) and not self.noLoad then
+        local name = self:DataAddon(instance)
+        local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+        if name and load then pcall(load, name) end
+        N = MapzerothNav and MapzerothNav[instance]
+    end
+    if not (N and N.loaded and N.version == 1) then return nil end
+    MapzerothNav[instance] = nil
+    c = { N = N, instance = instance, scale = N.scale, rcache = {}, rcount = 0, prices = {} }
+    -- Each faction's strings, and only the player's kept (the other's are left for the collector).
+    local keep = ownFaction()
+    c.fac = {}
+    for _, f in ipairs({ "A", "H" }) do
+        if f == keep or self.keepFactions then
+            local t = {}
+            for _, k in ipairs(FACTION_KEYS) do t[k] = N[k .. "_" .. f] end
+            c.fac[f] = t
+        end
+        for _, k in ipairs(FACTION_KEYS) do N[k .. "_" .. f] = nil end
+    end
+    c.faction = keep
+    c.zones = N.zones
+    c.zoneIndex = {}
+    for i, m in ipairs(N.zones) do c.zoneIndex[m] = i - 1 end
+    c.hubIndex = {}
+    for i, id in ipairs(N.hubs or {}) do c.hubIndex[id] = i - 1 end
+    c.V, c.E, c.R, c.C = N.V, N.E, N.R, N.C
+    c.cn, c.zn = N.cn, N.zn
+    c.off = N.offroad
+    -- A* waypoints: fixed edges (drops, lifts, doors, transitions) that cover more ground than they cost.
+    c.viaA, c.viaB, c.viaC = {}, {}, {}
+    local ed, es = N.ed, N.es
+    local epA = (c.fac.A or c.fac.H).ep
+    for u = 0, c.V - 1 do
+        local j0, j1 = U32(es, u * 4), U32(es, u * 4 + 4)
+        for j = j0, j1 - 1 do
+            local kind = sbyte(ed, j * 4 + 4)
+            if kind >= 1 and kind <= 4 then
+                local v = U24(ed, j * 4)
+                local ux, uy = NavGround.VertexXY(c, u)
+                local vx, vy = NavGround.VertexXY(c, v)
+                local span = sqrt((ux - vx) ^ 2 + (uy - vy) ^ 2)
+                local fix = U16(epA, j * 4) / c.scale
+                if span - fix > NavGround.SHORTCUT then
+                    local n = #c.viaA + 1
+                    c.viaA[n], c.viaB[n], c.viaC[n] = { ux, uy }, { vx, vy }, fix
+                end
+            end
+        end
+    end
+    continents[instance] = c
+    return c
+end
+
+-- For tests: forget loaded continents (their data must be handed in again).
+function NavGround:Reset()
+    for k in pairs(continents) do continents[k] = nil end
+end
+
+-- ------------------------------------------------------------------------------------------------ vertices and edges
+
+local VI = 21    -- vi record size
+
+function NavGround.VertexXY(c, v)
+    local s, o, sc = c.N.vx, v * 8, c.scale
+    return I24(s, o) / sc, I24(s, o + 3) / sc, I16(s, o + 6) / sc
+end
+local VertexXY = NavGround.VertexXY
+
+local function vCell(c, v) return U16(c.N.vi, v * VI) end
+local function vZone(c, v) return sbyte(c.N.vi, v * VI + 3) end
+local function vReg(c, v) return U24(c.N.vi, v * VI + 3), U24(c.N.vi, v * VI + 6) end
+local function vPoly(c, v) return U24(c.N.vi, v * VI + 9), U24(c.N.vi, v * VI + 12) end
+local function vLocal(c, v) return U16(c.N.vi, v * VI + 15) end
+local function vIx(c, v, level)
+    local i = U16(c.N.vi, v * VI + (level == "c" and 17 or 19))
+    if i == 65535 then return -1 end
+    return i
+end
+local function vGroup(c, v, level)
+    if level == "c" then return vCell(c, v) end
+    return vZone(c, v)
+end
+
+local function edgeRange(c, u) return U32(c.N.es, u * 4), U32(c.N.es, u * 4 + 4) end
+local function edgeDst(c, j) return U24(c.N.ed, j * 4) end
+local function edgeKind(c, j) return sbyte(c.N.ed, j * 4 + 4) end
+
+-- The query's price of edge j: a + OFFROAD[band] * b, in the band of the edge's zone (ez).
+local function edgePrice(q, j, u)
+    local s = q.ep
+    local a1, a2, b1, b2 = sbyte(s, j * 4 + 1, j * 4 + 4)
+    return ((a1 + a2 * 256) + q.offOf[sbyte(q.ez, j + 1)] * (b1 + b2 * 256)) / q.c.scale
+end
+
+-- ------------------------------------------------------------------------------------------------ regions and polygons
+
+local function regionZone(c, r) return sbyte(c.N.rz, r + 1) end
+local function regionCell(c, r) return U16(c.N.rc, r * 2) end
+local function regionFirst(c, r) return U24(c.N.rp, r * 3) end
+
+-- The region of a polygon (binary search over rp).
+local function polyRegion(c, p)
+    local rp = c.N.rp
+    local lo, hi = 0, c.R - 1
+    while lo < hi do
+        local mid = (lo + hi + 1 - (lo + hi + 1) % 2) / 2
+        if U24(rp, mid * 3) <= p then lo = mid else hi = mid - 1 end
+    end
+    return lo
+end
+
+-- A region's polygons, decoded: { p0, np, x, y, z (corner coordinates), pv[i] = { corner, ... },
+-- pc[i] = class, pl[i] = { edge, neighbour, flags, bmin, bmax, ... } (5 per link) }, polygon p = p0 + i - 1.
+local function region(c, r)
+    local R = c.rcache[r]
+    if R then return R end
+    local fine = c.N.fine
+    local o = U32(c.N.ro, r * 4)
+    local o1 = U32(c.N.ro, r * 4 + 4)
+    R = { r = r, p0 = regionFirst(c, r), np = 0, x = {}, y = {}, z = {}, pv = {}, pc = {}, pl = {}, cen = {} }
+    if o1 > o then
+        local sc = c.scale
+        local nc, np = U16(fine, o), U16(fine, o + 2)
+        local x0, y0, z0 = I24(fine, o + 4), I24(fine, o + 7), I16(fine, o + 10)
+        o = o + 12
+        local X, Y, Z = R.x, R.y, R.z
+        for i = 1, nc do
+            local a1, a2, b1, b2, c1, c2 = sbyte(fine, o + 1, o + 6)
+            X[i] = (x0 + a1 + a2 * 256) / sc
+            Y[i] = (y0 + b1 + b2 * 256) / sc
+            Z[i] = (z0 + c1 + c2 * 256) / sc
+            o = o + 6
+        end
+        local wide = nc >= 256
+        R.np = np
+        for i = 1, np do
+            local h = sbyte(fine, o + 1)
+            o = o + 1
+            local nv = h % 8
+            R.pc[i] = (h - nv) / 8
+            local vs = {}
+            for k = 1, nv do
+                if wide then
+                    vs[k] = U16(fine, o) + 1
+                    o = o + 2
+                else
+                    vs[k] = sbyte(fine, o + 1) + 1
+                    o = o + 1
+                end
+            end
+            R.pv[i] = vs
+            local nl = sbyte(fine, o + 1)
+            o = o + 1
+            local ls = {}
+            for k = 0, nl - 1 do
+                local fl = sbyte(fine, o + 1)
+                local nb = U24(fine, o + 1)
+                o = o + 4
+                local edge = fl % 8
+                local bmin, bmax = 0, 0
+                if fl >= 32 then
+                    bmin, bmax = sbyte(fine, o + 1, o + 2)
+                    o = o + 2
+                end
+                ls[k * 5 + 1], ls[k * 5 + 2], ls[k * 5 + 3], ls[k * 5 + 4], ls[k * 5 + 5] = edge, nb, fl, bmin, bmax
+            end
+            R.pl[i] = ls
+        end
+    end
+    c.rcount = c.rcount + 1
+    if c.rcount > NavGround.REGION_CACHE then
+        c.rcache = {}
+        c.rcount = 1
+    end
+    c.rcache[r] = R
+    Tick()
+    return R
+end
+NavGround.Region = region
+
+-- Polygon p's region record and local index.
+local function poly(c, p)
+    local r = c.lastR
+    if not (r and p >= r.p0 and p < r.p0 + r.np) then
+        r = region(c, polyRegion(c, p))
+        c.lastR = r
+    end
+    return r, p - r.p0 + 1
+end
+
+-- Polygon p's corner coordinates: xs, ys, zs arrays (fresh tables).
+local function polyVerts(c, p)
+    local R, i = poly(c, p)
+    local vs = R.pv[i]
+    local xs, ys, zs = {}, {}, {}
+    for k = 1, #vs do
+        local v = vs[k]
+        xs[k], ys[k], zs[k] = R.x[v], R.y[v], R.z[v]
+    end
+    return xs, ys, zs
+end
+
+local function polyClass(c, p)
+    local R, i = poly(c, p)
+    return R.pc[i]
+end
+
+local function polyCentre(c, p)
+    local R, i = poly(c, p)
+    local cen = R.cen[i]
+    if not cen then
+        local vs = R.pv[i]
+        local sx, sy, sz = 0, 0, 0
+        for k = 1, #vs do
+            local v = vs[k]
+            sx, sy, sz = sx + R.x[v], sy + R.y[v], sz + R.z[v]
+        end
+        cen = { sx / #vs, sy / #vs, sz / #vs }
+        R.cen[i] = cen
+    end
+    return cen
+end
+
+-- Polygon p's links: the flat list { edge, neighbour, flags, bmin, bmax, ... }.
+local function polyLinks(c, p)
+    local R, i = poly(c, p)
+    return R.pl[i]
+end
+
+-- The portal of link k (0-based) of polygon p, as Detour's getPortalPoints gives it: left, right (x, y, z each).
+local function linkPortal(c, p, ls, k)
+    local R, i = poly(c, p)
+    local vs = R.pv[i]
+    local e = ls[k * 5 + 1]
+    local va, vb = vs[e + 1], vs[(e + 1) % #vs + 1]
+    local ax, ay, az, bx, by, bz = R.x[va], R.y[va], R.z[va], R.x[vb], R.y[vb], R.z[vb]
+    local fl = ls[k * 5 + 3]
+    if fl >= 32 then
+        local t0, t1 = ls[k * 5 + 4] / 255, ls[k * 5 + 5] / 255
+        return ax + (bx - ax) * t0, ay + (by - ay) * t0, az + (bz - az) * t0,
+            ax + (bx - ax) * t1, ay + (by - ay) * t1, az + (bz - az) * t1
+    end
+    return ax, ay, az, bx, by, bz
+end
+
+-- Detour's getPortalPoints(from, to): the first link of `from` to `to`.
+local function portal(c, from, to)
+    local ls = polyLinks(c, from)
+    for k = 0, #ls / 5 - 1 do
+        if ls[k * 5 + 2] == to then return linkPortal(c, from, ls, k) end
+    end
+    return nil
+end
+
+-- The point graph.py prices a polygon pair's portal at (the owner link's): an internal link's first corner (its
+-- export has bmin = bmax = 0), a whole tile-border link's middle, a partial one's middle of its part.
+local function portalMid(c, p, q)
+    for pass = 1, 2 do
+        local a, b = p, q
+        if pass == 2 then a, b = q, p end
+        local ls = polyLinks(c, a)
+        for k = 0, #ls / 5 - 1 do
+            local fl = ls[k * 5 + 3]
+            if ls[k * 5 + 2] == b and fl % 16 >= 8 then
+                local R, i = poly(c, a)
+                local vs = R.pv[i]
+                local e = ls[k * 5 + 1]
+                local va, vb = vs[e + 1], vs[(e + 1) % #vs + 1]
+                local t
+                if fl % 32 < 16 then
+                    t = 0
+                elseif fl >= 32 then
+                    t = (ls[k * 5 + 4] + ls[k * 5 + 5]) / 510
+                else
+                    t = 0.5
+                end
+                return R.x[va] + (R.x[vb] - R.x[va]) * t, R.y[va] + (R.y[vb] - R.y[va]) * t,
+                    R.z[va] + (R.z[vb] - R.z[va]) * t
+            end
+        end
+    end
+    return nil
+end
+
+-- ------------------------------------------------------------------------------------------------ prices
+
+local OFF_DEFAULT = { 1.0, 1.67, 2.33, 3.0 }
+
+-- A yard's price of polygon class cls in band b (0-3) for faction f ("A" / "H"): routegraph.class_price.
+local function classPrice(c, b, f, cls)
+    local off = c.off or OFF_DEFAULT
+    local p = (cls % 4 >= 2) and 1.0 or off[b + 1]
+    if cls % 2 == 1 then p = p * 1.5 end
+    if (f == "A" and cls % 8 >= 4) or (f == "H" and cls >= 8) then p = p * 10.0 end
+    return p
+end
+NavGround.ClassPrice = classPrice
+
+-- The price of class yards (cls[0..15]) in a zone's band.
+local function priceOf(q, cls, zone)
+    local b = q.bandOf[zone] or 0
+    local t = 0
+    for k = 0, 15 do
+        local y = cls[k]
+        if y and y ~= 0 then t = t + y * classPrice(q.c, b, q.f, k) end
+    end
+    return t
+end
+
+-- ------------------------------------------------------------------------------------------------ geometry
+
+-- 2D distance from (x, y) to polygon p (0 inside) and the polygon's height there (graph.Graph.dist2d).
+local function dist2d(c, p, x, y)
+    local xs, ys, zs = polyVerts(c, p)
+    local n = #xs
+    local pos, neg = true, true
+    for k = 1, n do
+        local k2 = k % n + 1
+        local cr = (xs[k2] - xs[k]) * (y - ys[k]) - (ys[k2] - ys[k]) * (x - xs[k])
+        if cr < 0 then pos = false end
+        if cr > 0 then neg = false end
+    end
+    if pos or neg then
+        for k = 2, n - 1 do
+            local v0x, v0y = xs[k] - xs[1], ys[k] - ys[1]
+            local v1x, v1y = xs[k + 1] - xs[1], ys[k + 1] - ys[1]
+            local v2x, v2y = x - xs[1], y - ys[1]
+            local den = v0x * v1y - v1x * v0y
+            if abs(den) >= 1e-12 then
+                local u = (v2x * v1y - v1x * v2y) / den
+                local w = (v0x * v2y - v2x * v0y) / den
+                if u >= -1e-6 and w >= -1e-6 and u + w <= 1 + 1e-6 then
+                    return 0, zs[1] + u * (zs[k] - zs[1]) + w * (zs[k + 1] - zs[1])
+                end
+            end
+        end
+        local s = 0
+        for k = 1, n do s = s + zs[k] end
+        return 0, s / n
+    end
+    local best, bz, bx, by = huge, 0, x, y
+    for k = 1, n do
+        local k2 = k % n + 1
+        local ax, ay, bx2, by2 = xs[k], ys[k], xs[k2], ys[k2]
+        local dx, dy = bx2 - ax, by2 - ay
+        local t = ((x - ax) * dx + (y - ay) * dy) / max(dx * dx + dy * dy, 1e-12)
+        if t < 0 then t = 0 elseif t > 1 then t = 1 end
+        local qx, qy = ax + dx * t, ay + dy * t
+        local d = sqrt((qx - x) ^ 2 + (qy - y) ^ 2)
+        if d < best then best, bz, bx, by = d, zs[k] + (zs[k2] - zs[k]) * t, qx, qy end
+    end
+    return best, bz, bx, by
+end
+NavGround.Dist2D = dist2d
+
+-- Detour's dtDistancePtSegSqr2D on world (x, y): squared distance and t.
+local function ptSegSqr(px, py, ax, ay, bx, by)
+    local dx, dy = bx - ax, by - ay
+    local ex, ey = px - ax, py - ay
+    local d = dx * dx + dy * dy
+    local t = dx * ex + dy * ey
+    if d > 0 then t = t / d end
+    if t < 0 then t = 0 elseif t > 1 then t = 1 end
+    ex, ey = ax + t * dx - px, ay + t * dy - py
+    return ex * ex + ey * ey, t
+end
+
+-- Detour's closestPointOnPolyBoundary: the point itself when inside the polygon (2D), else the nearest point on its edges.
+local function closestOnPoly(c, p, x, y, z)
+    local xs, ys, zs = polyVerts(c, p)
+    local n = #xs
+    local inside = false
+    local dmin, imin, tmin = huge, 1, 0
+    local j = n
+    for i = 1, n do
+        -- even-odd crossing test in Detour's axes (x across world y, z across world x)
+        local vix, viz, vjx, vjz = ys[i], xs[i], ys[j], xs[j]
+        if ((viz > x) ~= (vjz > x)) and (y < (vjx - vix) * (x - viz) / (vjz - viz) + vix) then inside = not inside end
+        local d, t = ptSegSqr(x, y, xs[j], ys[j], xs[i], ys[i])
+        if d < dmin then dmin, imin, tmin = d, j, t end
+        j = i
+    end
+    if inside then return x, y, z end
+    local a, b = imin, imin % n + 1
+    return xs[a] + (xs[b] - xs[a]) * tmin, ys[a] + (ys[b] - ys[a]) * tmin, zs[a] + (zs[b] - zs[a]) * tmin
+end
+
+-- Detour's dtTriArea2D in its axes (x = world y, z = world x).
+local function triArea(ax, ay, bx, by, cx, cy)
+    return (cy - ay) * (bx - ax) - (by - ay) * (cx - ax)
+end
+
+local EQ = (1 / 16384) ^ 2
+local function vequal(ax, ay, az, bx, by, bz)
+    return (ax - bx) ^ 2 + (ay - by) ^ 2 + (az - bz) ^ 2 < EQ
+end
+
+-- Detour's findStraightPath (no crossings) along a polygon corridor (an array of polygons) from point a to point b:
+-- points { {x, y, z, poly}, ... } (poly: the polygon the corner leads into, nil at the end), and true when the
+-- corridor was followed to its end.
+local function straight(c, cor, ax, ay, az, bx, by, bz)
+    local n = #cor
+    local sx, sy, sz = closestOnPoly(c, cor[1], ax, ay, az)
+    local ex, ey, ez = closestOnPoly(c, cor[n], bx, by, bz)
+    local out = {}
+    local function append(x, y, z, ref)
+        local last = out[#out]
+        if last and vequal(last[1], last[2], last[3], x, y, z) then
+            last[4] = ref
+            return
+        end
+        out[#out + 1] = { x, y, z, ref }
+    end
+    append(sx, sy, sz, cor[1])
+    local full = true
+    if n > 1 then
+        local apx, apy, apz = sx, sy, sz
+        local lx, ly, lz, rx, ry, rz = sx, sy, sz, sx, sy, sz
+        local apexIndex, leftIndex, rightIndex = 1, 1, 1
+        local leftRef, rightRef = cor[1], cor[1]
+        local i = 1
+        while i <= n do
+            local plx, ply, plz, prx, pry, prz
+            local skip = false
+            if i < n then
+                plx, ply, plz, prx, pry, prz = portal(c, cor[i], cor[i + 1])
+                if not plx then
+                    ex, ey, ez = closestOnPoly(c, cor[i], bx, by, bz)
+                    full = false
+                    break
+                end
+                if i == 1 and ptSegSqr(apx, apy, plx, ply, prx, pry) < 0.001 ^ 2 then skip = true end
+            else
+                plx, ply, plz, prx, pry, prz = ex, ey, ez, ex, ey, ez
+            end
+            local restart = false
+            if not skip then
+                -- right vertex
+                if triArea(apx, apy, rx, ry, prx, pry) <= 0 then
+                    if vequal(apx, apy, apz, rx, ry, rz) or triArea(apx, apy, lx, ly, prx, pry) > 0 then
+                        rx, ry, rz = prx, pry, prz
+                        rightRef = (i < n) and cor[i + 1] or nil
+                        rightIndex = i
+                    else
+                        apx, apy, apz = lx, ly, lz
+                        apexIndex = leftIndex
+                        append(apx, apy, apz, leftRef)
+                        lx, ly, lz, rx, ry, rz = apx, apy, apz, apx, apy, apz
+                        leftIndex, rightIndex = apexIndex, apexIndex
+                        i = apexIndex
+                        restart = true
+                    end
+                end
+                -- left vertex
+                if not restart and triArea(apx, apy, lx, ly, plx, ply) >= 0 then
+                    if vequal(apx, apy, apz, lx, ly, lz) or triArea(apx, apy, rx, ry, plx, ply) < 0 then
+                        lx, ly, lz = plx, ply, plz
+                        leftRef = (i < n) and cor[i + 1] or nil
+                        leftIndex = i
+                    else
+                        apx, apy, apz = rx, ry, rz
+                        apexIndex = rightIndex
+                        append(apx, apy, apz, rightRef)
+                        lx, ly, lz, rx, ry, rz = apx, apy, apz, apx, apy, apz
+                        leftIndex, rightIndex = apexIndex, apexIndex
+                        i = apexIndex
+                    end
+                end
+            end
+            i = i + 1
+            Tick()
+        end
+    end
+    append(ex, ey, ez, nil)
+    return out, full
+end
+NavGround.Straight = straight
+
+-- Detour's dtIntersectSegmentPoly2D in its axes: tmin, tmax, segMin, segMax (edge indexes 0-based, -1 none), or nil.
+local function segPoly(ax, ay, bx, by, xs, ys)
+    local EPS = 0.000001
+    local tmin, tmax, smin, smax = 0, 1, -1, -1
+    local dx, dz = by - ay, bx - ax           -- Detour x = world y, z = world x
+    local n = #xs
+    local j = n
+    for i = 1, n do
+        local ex, ez = ys[i] - ys[j], xs[i] - xs[j]
+        local fx, fz = ay - ys[j], ax - xs[j]
+        local num = ez * fx - ex * fz           -- dtVperp2D(edge, diff) = edge.z * diff.x - edge.x * diff.z
+        local den = dz * ex - dx * ez           -- dtVperp2D(dir, edge)
+        if abs(den) < EPS then
+            if num < 0 then return nil end
+        else
+            local t = num / den
+            if den < 0 then
+                if t > tmin then
+                    tmin, smin = t, j - 1
+                    if tmin > tmax then return nil end
+                end
+            else
+                if t < tmax then
+                    tmax, smax = t, j - 1
+                    if tmax < tmin then return nil end
+                end
+            end
+        end
+        j = i
+    end
+    return tmin, tmax, smin, smax
+end
+
+-- navbridge's clipSeg: the part [t0, t1] of a-b inside the convex polygon (2D), or nil.
+local function clipSeg(ax, ay, bx, by, xs, ys)
+    local t0, t1 = 0, 1
+    local dx, dz = by - ay, bx - ax
+    local n = #xs
+    local area = 0
+    local j = n
+    for i = 1, n do
+        area = area + ys[j] * xs[i] - ys[i] * xs[j]
+        j = i
+    end
+    local s = area > 0 and 1 or -1
+    j = n
+    for i = 1, n do
+        local px, pz, qx, qz = ys[j], xs[j], ys[i], xs[i]
+        local ex, ez = qx - px, qz - pz
+        local num = s * (ex * (ax - pz) - ez * (ay - px))
+        local den = s * (ex * dz - ez * dx)
+        if abs(den) < 1e-9 then
+            if num < -1e-4 then return nil end
+        else
+            local t = -num / den
+            if den > 0 then t0 = max(t0, t) else t1 = min(t1, t) end
+            if t0 > t1 + 1e-6 then return nil end
+        end
+        j = i
+    end
+    return t0, t1
+end
+
+-- Detour's raycast from point a on polygon sp towards b: reached (the ray got to b without leaving the mesh), the
+-- polygons visited, and the last polygon.
+local function raycast(c, sp, ax, ay, bx, by, maxPath)
+    maxPath = maxPath or 1024
+    local path = {}
+    local cur = sp
+    local t = 0
+    while cur do
+        local xs, ys = polyVerts(c, cur)
+        local tmin, tmax, smin, smax = segPoly(ax, ay, bx, by, xs, ys)
+        if not tmin then return false, path end
+        if tmax > t then t = tmax end
+        if #path >= maxPath then return false, path end
+        path[#path + 1] = cur
+        if smax == -1 then return true, path end
+        local ls = polyLinks(c, cur)
+        local nxt
+        for k = 0, #ls / 5 - 1 do
+            if ls[k * 5 + 1] == smax then
+                local fl = ls[k * 5 + 3]
+                if fl % 32 < 16 or fl < 32 then
+                    nxt = ls[k * 5 + 2]
+                    break
+                end
+                -- a partial tile-border link: the hit must fall inside its part of the edge
+                local R, i = poly(c, cur)
+                local vs = R.pv[i]
+                local va, vb = vs[smax + 1], vs[(smax + 1) % #vs + 1]
+                local s0, s1 = ls[k * 5 + 4] / 255, ls[k * 5 + 5] / 255
+                local lx, ly, rx, ry = R.x[va], R.y[va], R.x[vb], R.y[vb]
+                local hx, hy = ax + (bx - ax) * tmax, ay + (by - ay) * tmax
+                -- Detour compares along the edge's axis (tile borders are axis-aligned)
+                local lo, hi, h
+                if abs(rx - lx) > abs(ry - ly) then
+                    lo, hi, h = lx + (rx - lx) * s0, lx + (rx - lx) * s1, hx
+                else
+                    lo, hi, h = ly + (ry - ly) * s0, ly + (ry - ly) * s1, hy
+                end
+                if lo > hi then lo, hi = hi, lo end
+                if h >= lo and h <= hi then
+                    nxt = ls[k * 5 + 2]
+                    break
+                end
+            end
+        end
+        if not nxt then return false, path end
+        cur = nxt
+        Tick()
+    end
+    return false, path
+end
+NavGround.Raycast = raycast
+
+-- The class yards along leg a-b (3D), as navbridge's nb_raycast splits them: each visited polygon's share.
+local function legClasses(c, sp, a, b, into)
+    local ok, path = raycast(c, sp, a[1], a[2], b[1], b[2])
+    if not ok then return false end
+    local L = sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2 + (a[3] - b[3]) ^ 2)
+    for k = 1, #path do
+        local xs, ys = polyVerts(c, path[k])
+        local t0, t1 = clipSeg(a[1], a[2], b[1], b[2], xs, ys)
+        if t0 then
+            local cl = polyClass(c, path[k])
+            into[cl] = (into[cl] or 0) + (t1 - t0) * L
+        end
+    end
+    return true, path[#path]
+end
+
+-- The polygons a corner lies in (2D, within 0.05 yd): polygon p and those of its neighbours under the point.
+local function ends(c, p, x, y)
+    local set = { [p] = true }
+    local ls = polyLinks(c, p)
+    for k = 0, #ls / 5 - 1 do
+        local nb = ls[k * 5 + 2]
+        if dist2d(c, nb, x, y) < 0.05 then set[nb] = true end
+    end
+    return set
+end
+
+local function addCls(into, cls)
+    for k, y in pairs(cls) do into[k] = (into[k] or 0) + y end
+end
+
+-- router.leg_rays: a leg's class yards, raycast from its corner's polygon sp, or (when that ray fails) from another
+-- polygon under the corner. Returns true and the polygon that worked, or false.
+local function legRay(c, sp, a, b, into)
+    local cls = {}
+    if legClasses(c, sp, a, b, cls) then
+        addCls(into, cls)
+        return true, sp
+    end
+    for p in pairs(ends(c, sp, a[1], a[2])) do
+        if p ~= sp then
+            cls = {}
+            if legClasses(c, p, a, b, cls) then
+                addCls(into, cls)
+                return true, p
+            end
+        end
+    end
+    return false, sp
+end
+
+-- router.c_classify: class yards of a drawn line (each leg raycast from its corner's polygon; a leg the ray can't
+-- finish counts whole, in 2D, for its start polygon's class).
+local function classify(c, pts, pa)
+    local cls = {}
+    for k = 1, #pts - 1 do
+        local sp = pts[k][4] or pa
+        if not legRay(c, sp, pts[k], pts[k + 1], cls) then
+            local cl = polyClass(c, sp)
+            cls[cl] = (cls[cl] or 0) + sqrt((pts[k][1] - pts[k + 1][1]) ^ 2 + (pts[k][2] - pts[k + 1][2]) ^ 2)
+        end
+    end
+    return cls
+end
+NavGround.Classify = classify
+
+-- ------------------------------------------------------------------------------------------------ locating
+
+-- Polygons near (x, y) within r: the regions under the locate index's tiles, then each polygon tested.
+local function regionsNear(c, x, y, r)
+    local T = c.N.tile
+    local out, seen = {}, {}
+    local a0, a1 = floor((x - r - T.x0) / T.size), floor((x + r - T.x0) / T.size)
+    local b0, b1 = floor((y - r - T.y0) / T.size), floor((y + r - T.y0) / T.size)
+    a0, b0 = max(a0, 0), max(b0, 0)
+    a1, b1 = min(a1, T.nx - 1), min(b1, T.ny - 1)
+    local ts, tl = c.N.ts, c.N.tl
+    for a = a0, a1 do
+        for b = b0, b1 do
+            local k = a * T.ny + b
+            for i = U24(ts, k * 3), U24(ts, k * 3 + 3) - 1 do
+                local reg = U24(tl, i * 3)
+                if not seen[reg] then
+                    seen[reg] = true
+                    out[#out + 1] = reg
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- The terrain's height where floors stack (pack.py's floor hints), or nil.
+local function groundHint(c, x, y)
+    local H = c.N.hint
+    if not H then return nil end
+    local key = floor((x - H.x0) / H.size) * H.ny + floor((y - H.y0) / H.size)
+    local hk = c.N.hk
+    local lo, hi = 0, #hk / 4 - 1
+    while lo <= hi do
+        local mid = (lo + hi - (lo + hi) % 2) / 2
+        local k = U32(hk, mid * 4)
+        if k == key then return I16(c.N.hz, mid * 2) / 4 end
+        if k < key then lo = mid + 1 else hi = mid - 1 end
+    end
+    return nil
+end
+
+-- Candidates within r: { {d, dz, p, h}, ... } sorted as annotations.Resolver.poly sorts ends without a height (the
+-- nearest, then the floor nearest the terrain), or with one (distance plus height difference).
+local function candidates(c, x, y, z, r)
+    local out = {}
+    local gz = z or groundHint(c, x, y)
+    for _, reg in ipairs(regionsNear(c, x, y, r)) do
+        local R = region(c, reg)
+        for i = 1, R.np do
+            local p = R.p0 + i - 1
+            local d, h = dist2d(c, p, x, y)
+            if d <= r and (z == nil or abs(h - z) <= 4) then
+                out[#out + 1] = { d, gz and abs(h - gz) or 0, p, h }
+            end
+        end
+    end
+    if z then
+        table.sort(out, function(a, b)
+            if a[1] + a[2] ~= b[1] + b[2] then return a[1] + a[2] < b[1] + b[2] end
+            return a[3] < b[3]
+        end)
+    else
+        table.sort(out, function(a, b)
+            local ra, rb = floor(a[1] * 10 + 0.5), floor(b[1] * 10 + 0.5)
+            if ra ~= rb then return ra < rb end
+            if a[2] ~= b[2] then return a[2] < b[2] end
+            return a[3] < b[3]
+        end)
+    end
+    return out
+end
+
+-- An end on the ground: polygon, point { x, y, z }, 2D distance; nil off the mesh. `prefer`: a polygon the player was
+-- on, kept when it's still under them, else one of its neighbours (continuity on stacked floors).
+function NavGround:Snap(c, x, y, z, prefer, far)
+    if prefer then
+        local d, h = dist2d(c, prefer, x, y)
+        if d < 0.05 then return prefer, { x, y, h }, 0 end
+        local ls = polyLinks(c, prefer)
+        for k = 0, #ls / 5 - 1 do
+            local nb = ls[k * 5 + 2]
+            local d2, h2 = dist2d(c, nb, x, y)
+            if d2 < 0.05 then return nb, { x, y, h2 }, 0 end
+        end
+    end
+    local radii = { self.SNAP[1], self.SNAP[2] }
+    if far ~= false then radii[3] = self.FAR_SNAP end
+    for _, r in ipairs(radii) do
+        local cand = candidates(c, x, y, z, r)
+        if cand[1] then
+            local d, _, p = cand[1][1], cand[1][2], cand[1][3]
+            local d2, h, qx, qy = dist2d(c, p, x, y)
+            if d < 0.05 then return p, { x, y, h }, d end
+            return p, { qx, qy, h }, d
+        end
+    end
+    return nil
+end
+
+-- ------------------------------------------------------------------------------------------------ walks in a region
+
+-- graph.py's centre-to-portal-to-centre weight of the pair p-q (swum halves at 1.5).
+local function fineWeight(c, p, q)
+    local mx, my, mz = portalMid(c, p, q)
+    if not mx then return nil end
+    local a, b = polyCentre(c, p), polyCentre(c, q)
+    local da = sqrt((a[1] - mx) ^ 2 + (a[2] - my) ^ 2 + (a[3] - mz) ^ 2)
+    local db = sqrt((b[1] - mx) ^ 2 + (b[2] - my) ^ 2 + (b[3] - mz) ^ 2)
+    local fa = polyClass(c, p) % 2 == 1 and 1.5 or 1
+    local fb = polyClass(c, q) % 2 == 1 and 1.5 or 1
+    return da * fa + db * fb
+end
+
+-- navgraph.restricted_path: the polygon corridor from s to t inside region r (Dijkstra on fineWeight), or nil.
+local function regionCorridor(c, r, s, t)
+    local R = region(c, r)
+    local lo, hi = R.p0, R.p0 + R.np - 1
+    local dist, prev = { [s] = 0 }, { [s] = -1 }
+    local H = newHeap()
+    H:push(0, s, s)
+    while H.n > 0 do
+        local d, _, u = H:pop()
+        if u == t then break end
+        if d <= dist[u] then
+            local ls = polyLinks(c, u)
+            for k = 0, #ls / 5 - 1 do
+                local v = ls[k * 5 + 2]
+                if v >= lo and v <= hi then
+                    local w = c.fw and c.fw[u * 4194304 + v]
+                    if not w then
+                        w = fineWeight(c, u, v)
+                        if c.fw then c.fw[u * 4194304 + v] = w end
+                    end
+                    if w then
+                        local nd = d + w
+                        if nd < (dist[v] or huge) then
+                            dist[v], prev[v] = nd, u
+                            H:push(nd, v, v)
+                        end
+                    end
+                end
+            end
+            Tick()
+        end
+    end
+    if not prev[t] then return nil end
+    local out = { t }
+    while prev[out[#out]] ~= -1 do out[#out + 1] = prev[out[#out]] end
+    local n = #out
+    for i = 1, n / 2 - (n / 2) % 1 do out[i], out[n - i + 1] = out[n - i + 1], out[i] end
+    return out
+end
+
+-- Router.Continent.walk: the string-pulled walk inside region r from a (polygon pa) to b (pb): points, class yards.
+local function walk(c, r, pa, a, pb, b)
+    local cor = regionCorridor(c, r, pa, pb)
+    if not cor then return nil end
+    local pts = straight(c, cor, a[1], a[2], a[3], b[1], b[2], b[3])
+    if not pts then return nil end
+    return pts, classify(c, pts, pa)
+end
+NavGround.Walk = walk
+
+-- Router.Continent.attach: the end's region and { [vertex] = { points, class yards } } for each of its vertices.
+local function attach(c, p, pt, reverse)
+    local r = polyRegion(c, p)
+    local out = {}
+    local N = c.N
+    for k = U24(N.rvs, r * 3), U24(N.rvs, r * 3 + 3) - 1 do
+        local v, vp = U24(N.rv, k * 6), U24(N.rv, k * 6 + 3)
+        local vx, vy, vz = VertexXY(c, v)
+        local pts, cls
+        if reverse then
+            pts, cls = walk(c, r, vp, { vx, vy, vz }, p, pt)
+        else
+            pts, cls = walk(c, r, p, pt, vp, { vx, vy, vz })
+        end
+        if pts then out[v] = { pts, cls } end
+    end
+    return r, out
+end
+
+NavGround.Attach = attach        -- for tests
+
+-- ------------------------------------------------------------------------------------------------ bands
+
+-- routegraph.band_for: a character of `level` in a zone of levels { lo, hi } (nil: free).
+function NavGround.BandFor(level, range)
+    if not range or not level then return 0 end
+    local lo, hi = range[1], range[2]
+    local mid = (lo + hi) / 2
+    if level >= hi - 2 then return 0 end
+    if level < mid then return 3 end
+    local t = (level - mid) / max(hi - 2 - mid, 1e-9)
+    return t < 0.5 and 2 or 1
+end
+
+-- Each zone index's band for a query: mode "auto" (by level), "fastest" (all free) or "safest" (all roads).
+function NavGround:Bands(c, level, mode)
+    local out, key = {}, {}
+    local levels = addon.ZoneLevels or {}
+    for i, m in ipairs(c.zones) do
+        local b
+        if mode == "fastest" then b = 0
+        elseif mode == "safest" then b = 3
+        else b = NavGround.BandFor(level, levels[m]) end
+        out[i - 1] = b
+        key[i] = b
+    end
+    return out, table.concat(key)
+end
+
+-- ------------------------------------------------------------------------------------------------ the search
+
+-- A query's prices: c, the faction's strings, each zone's band and its off-road price.
+local function newQuery(c, opts)
+    local f = opts.faction and factionLetter(opts.faction) or c.faction
+    local F = c.fac[f]
+    if not F then error("NavGround: no " .. f .. " prices loaded") end
+    local bands, key = NavGround:Bands(c, opts.level, opts.mode)
+    local off = c.off or OFF_DEFAULT
+    local offOf = {}
+    for z, b in pairs(bands) do offOf[z] = off[b + 1] end
+    return { c = c, f = f, F = F, ep = F.ep, ez = c.N.ez, bandOf = bands, offOf = offOf, cfg = key, stats = {} }
+end
+
+NavGround.NewQuery, NavGround.PriceOf = newQuery, priceOf     -- for tests
+
+-- An overlay row: (entries offset, count) of boundary vertex index bi in group g's block at level l ("c" / "z").
+local function overlayRow(q, l, g, band, bi)
+    local F, N = q.F, q.c.N
+    local po = U32(F[l .. "ix"], (g * 4 + band) * 4)
+    if po == NONE32 then return nil end
+    local bs = N[l .. "bs"]
+    local k = U16(bs, g * 2 + 2) - U16(bs, g * 2)
+    local pool = F[l .. "pool"]
+    local r0, r1 = U24(pool, po + bi * 3), U24(pool, po + bi * 3 + 3)
+    return pool, po + (k + 1) * 3 + r0 * 5, r1 - r0, k
+end
+
+local function boundary(c, l, g, i) return U24(c.N[l .. "bv"], (U16(c.N[l .. "bs"], g * 2) + i) * 3) end
+local function boundaryCount(c, l, g) return U16(c.N[l .. "bs"], g * 2 + 2) - U16(c.N[l .. "bs"], g * 2) end
+
+-- End table entry: cell cc, band, the vertex's local index row, boundary column col. kind "et" forward, "rt" reversed.
+-- Returns the step count (255 none) and the cell's step.
+local function tableBlock(q, kind, cc, band)
+    local F = q.F
+    local s = F[kind]
+    local o = (cc * 4 + band) * 8
+    local off = U32(s, o)
+    if off == NONE32 then return nil end
+    return off, U32(s, o + 4) / 65536
+end
+
+-- A plain Dijkstra on the region graph from seeds { [v] = cost } over vertices `allowed(v)`, stopping at target
+-- (navbridge's ng_search without a heuristic): dist, pred.
+local function searchMasked(q, seeds, allowed, target, reverse)
+    local c = q.c
+    local dist, pred = {}, {}
+    local H = newHeap()
+    for v, d in pairs(seeds) do
+        if d < (dist[v] or huge) then
+            dist[v] = d
+            pred[v] = -1
+            H:push(d, v, v)
+        end
+    end
+    local done = {}
+    while H.n > 0 do
+        local d, _, u = H:pop()
+        if not done[u] then
+            done[u] = true
+            if u == target then break end
+            if reverse then
+                local ins = reverse(u)
+                for k = 1, #ins, 2 do
+                    local v, j = ins[k], ins[k + 1]
+                    if allowed(v) then
+                        local nd = d + edgePrice(q, j, v)
+                        if nd < (dist[v] or huge) then
+                            dist[v], pred[v] = nd, u
+                            H:push(nd, v, v)
+                        end
+                    end
+                end
+            else
+                local j0, j1 = edgeRange(c, u)
+                for j = j0, j1 - 1 do
+                    local v = edgeDst(c, j)
+                    if allowed(v) then
+                        local nd = d + edgePrice(q, j, u)
+                        if nd < (dist[v] or huge) then
+                            dist[v], pred[v] = nd, u
+                            H:push(nd, v, v)
+                        end
+                    end
+                end
+            end
+            Tick()
+        end
+    end
+    return dist, pred
+end
+
+-- The cheapest edge u -> v (router: the parallel edge with the least price).
+local function cheapestEdge(q, u, v)
+    local c = q.c
+    local best, bj = huge, nil
+    local j0, j1 = edgeRange(c, u)
+    for j = j0, j1 - 1 do
+        if edgeDst(c, j) == v then
+            local w = edgePrice(q, j, u)
+            if w < best then best, bj = w, j end
+        end
+    end
+    return bj
+end
+
+-- Edges into each vertex from cell cc's vertices and the extra ones (for the goal side's reversed searches):
+-- a function v -> { src, edge, ... }.
+local function inEdges(q, cc, extra)
+    local c = q.c
+    local ins = {}
+    local N = c.N
+    local from = {}
+    for k = U24(N.cvs, cc * 3), U24(N.cvs, cc * 3 + 3) - 1 do from[#from + 1] = U24(N.cv, k * 3) end
+    for v in pairs(extra or {}) do
+        if vCell(c, v) ~= cc then from[#from + 1] = v end
+    end
+    for _, u in ipairs(from) do
+        local j0, j1 = edgeRange(c, u)
+        for j = j0, j1 - 1 do
+            local v = edgeDst(c, j)
+            local l = ins[v]
+            if not l then l = {}; ins[v] = l end
+            l[#l + 1] = u
+            l[#l + 1] = j
+        end
+    end
+    return function(v) return ins[v] or {} end
+end
+
+-- router.Router.unpack: an overlay hop (u to v across group ref at level l) as region edges, by a search held to
+-- the group; appended to out as { u, v, edge }.
+local function unpackBase(q, u, v, l, ref, out)
+    local c = q.c
+    local allowed = function(x) return vGroup(c, x, l) == ref end
+    local _, pred = searchMasked(q, { [u] = 0 }, allowed, v)
+    local seq = { v }
+    while seq[#seq] ~= u and pred[seq[#seq]] and pred[seq[#seq]] >= 0 do seq[#seq + 1] = pred[seq[#seq]] end
+    for i = #seq, 2, -1 do
+        local a, b = seq[i], seq[i - 1]
+        out[#out + 1] = { a, b, cheapestEdge(q, a, b) }
+    end
+    q.stats.unpackSearches = (q.stats.unpackSearches or 0) + 1
+end
+
+-- router.Router.unpack_h2: a zone hop by a search over the zone's cell overlay, then every cell hop on the base graph.
+local function unpack(q, chain)
+    local c = q.c
+    local cells = {}
+    for _, hop in ipairs(chain) do
+        local u, v, kind, ref = hop[1], hop[2], hop[3], hop[4]
+        if kind ~= "z" then
+            cells[#cells + 1] = hop
+        else
+            local dist, prev = { [u] = 0 }, { [u] = false }
+            local H = newHeap()
+            H:push(0, u, u)
+            while H.n > 0 do
+                local d, _, x = H:pop()
+                if d <= dist[x] then
+                    if x == v then break end
+                    local cx = vCell(c, x)
+                    local bi = vIx(c, x, "c")
+                    if bi >= 0 then
+                        local pool, o, cnt = overlayRow(q, "c", cx, q.bandOf[vZone(c, x)] or 0, bi)
+                        if pool then
+                            for e = 0, cnt - 1 do
+                                local col = U16(pool, o + e * 5)
+                                local w = U24(pool, o + e * 5 + 2) / c.scale
+                                local y = boundary(c, "c", cx, col)
+                                local nd = d + w
+                                if nd < (dist[y] or huge) then
+                                    dist[y], prev[y] = nd, { x, "c", cx }
+                                    H:push(nd, y, y)
+                                end
+                            end
+                        end
+                    end
+                    local j0, j1 = edgeRange(c, x)
+                    for j = j0, j1 - 1 do
+                        local y = edgeDst(c, j)
+                        if vCell(c, y) ~= cx and vZone(c, y) == ref then
+                            local nd = d + edgePrice(q, j, x)
+                            if nd < (dist[y] or huge) then
+                                dist[y], prev[y] = nd, { x, "e", j }
+                                H:push(nd, y, y)
+                            end
+                        end
+                    end
+                    Tick()
+                end
+            end
+            if prev[v] == nil then
+                cells[#cells + 1] = hop
+            else
+                local seq = {}
+                local y = v
+                while prev[y] do
+                    local p = prev[y]
+                    seq[#seq + 1] = { p[1], y, p[2], p[3] }
+                    y = p[1]
+                end
+                for i = #seq, 1, -1 do cells[#cells + 1] = seq[i] end
+            end
+        end
+    end
+    local out = {}
+    for _, hop in ipairs(cells) do
+        if hop[3] == "e" then
+            out[#out + 1] = { hop[1], hop[2], hop[4] }
+        else
+            unpackBase(q, hop[1], hop[2], hop[3], hop[4], out)
+        end
+    end
+    return out
+end
+
+-- ------------------------------------------------------------------------------------------------ drawing
+
+-- Detour findPath's own search over the given polygons (navbridge ng_dsearch): a polygon's position is the portal
+-- point it was first reached by; an edge costs the 3D distance from there to the next portal point at the two
+-- polygons' mean price. Returns the corridor or nil.
+local function dsearch(q, polys, pa, a, pb, b, band)
+    local c = q.c
+    local price = {}
+    local function pp(p)
+        local v = price[p]
+        if not v then
+            local z = regionZone(c, polyRegion(c, p))
+            local cl = polyClass(c, p)
+            -- as router.detour_walk: a swum polygon's price counts its swimming twice (class price and base.swim)
+            v = classPrice(c, band[z] or 0, q.f, cl) * (cl % 2 == 1 and 1.5 or 1)
+            price[p] = v
+        end
+        return v
+    end
+    local g, pred, pos, done = { [pa] = 0 }, {}, { [pa] = { a[1], a[2], a[3] } }, {}
+    local H = newHeap()
+    local function d3(p1, x, y, z) return sqrt((p1[1] - x) ^ 2 + (p1[2] - y) ^ 2 + (p1[3] - z) ^ 2) end
+    H:push(NavGround.HWEIGHT * d3(a, b[1], b[2], b[3]), pa, pa)
+    local settled, relaxed = 0, 0
+    while H.n > 0 do
+        local _, _, u = H:pop()
+        if not done[u] then
+            done[u] = true
+            settled = settled + 1
+            if u == pb then break end
+            local ls = polyLinks(c, u)
+            local pu = pos[u]
+            for k = 0, #ls / 5 - 1 do
+                local v = ls[k * 5 + 2]
+                if polys[v] and not done[v] then
+                    relaxed = relaxed + 1
+                    if not g[v] then
+                        local mx, my, mz = portalMid(c, u, v)
+                        pos[v] = { mx, my, mz }
+                    end
+                    local m = pos[v]
+                    local cost = g[u] + d3(pu, m[1], m[2], m[3]) * 0.5 * (pp(u) + pp(v))
+                    if v == pb then cost = cost + d3(m, b[1], b[2], b[3]) * pp(v) end
+                    if cost < (g[v] or huge) then
+                        g[v], pred[v] = cost, u
+                        H:push(cost + (v == pb and 0 or NavGround.HWEIGHT * d3(m, b[1], b[2], b[3])), v, v)
+                    end
+                end
+            end
+            Tick()
+        end
+    end
+    q.stats.drawSettled = (q.stats.drawSettled or 0) + settled
+    q.stats.drawRelaxed = (q.stats.drawRelaxed or 0) + relaxed
+    if pb ~= pa and not pred[pb] then return nil end
+    local rev = { pb }
+    while rev[#rev] ~= pa do rev[#rev + 1] = pred[rev[#rev]] end
+    local cor = {}
+    for i = #rev, 1, -1 do cor[#cor + 1] = rev[i] end
+    return cor
+end
+
+-- router.shortcut_line: from each corner the farthest later corner a ray reaches, if the straight leg costs no more
+-- at the band's prices than the line it replaces. Returns points and class yards.
+local function shortcuts(q, pts, pa, band)
+    local c = q.c
+    local n = #pts
+    if n < 3 then return pts, classify(c, pts, pa) end
+    pts[1][4] = pts[1][4] or pa
+    local function legPrice(sp, cls)
+        local z = regionZone(c, polyRegion(c, sp))
+        local b = band[z] or 0
+        local t = 0
+        for k, y in pairs(cls) do t = t + y * classPrice(c, b, q.f, k) end
+        return t
+    end
+    local cum = { [1] = 0 }
+    local legs, gi = {}, {}
+    for k = 1, n - 1 do
+        local cls = {}
+        local ok, sp = legRay(c, pts[k][4] or pa, pts[k], pts[k + 1], cls)
+        gi[k] = sp
+        if ok then
+            legs[k] = cls
+            cum[k + 1] = cum[k] + legPrice(sp, cls)
+        else
+            local d = sqrt((pts[k][1] - pts[k + 1][1]) ^ 2 + (pts[k][2] - pts[k + 1][2]) ^ 2)
+            cum[k + 1] = cum[k] + d * classPrice(c, band[regionZone(c, polyRegion(c, sp))] or 0, q.f, polyClass(c, sp))
+        end
+    end
+    local out, ocls = { pts[1] }, {}
+    local i = 1
+    while i < n do
+        local sp = gi[i]
+        local j, best = i + 1, legs[i]
+        for jj = min(n, i + 1 + NavGround.WINDOW), i + 2, -1 do
+            local cls = {}
+            local ok, last = legClasses(c, sp, pts[i], pts[jj], cls)
+            if ok then
+                local want = ends(c, pts[jj][4] or last, pts[jj][1], pts[jj][2])
+                if want[last] and legPrice(sp, cls) <= cum[jj] - cum[i] + 1e-3 then
+                    j, best = jj, cls
+                    break
+                end
+            end
+        end
+        if not best then
+            best = {}
+            best[polyClass(c, sp)] = sqrt((pts[i][1] - pts[j][1]) ^ 2 + (pts[i][2] - pts[j][2]) ^ 2)
+        end
+        addCls(ocls, best)
+        out[#out + 1] = pts[j]
+        i = j
+    end
+    return out, ocls
+end
+
+-- router.detour_walk + shortcut_line for one stretch, over the polygons of `regs` (a set of regions).
+local function drawStretch(q, regs, pa, a, pb, b, band)
+    local c = q.c
+    if pa == pb then
+        local pts = { { a[1], a[2], a[3], pa }, { b[1], b[2], b[3] } }
+        return pts, classify(c, pts, pa)
+    end
+    local polys = { [pa] = true, [pb] = true }
+    for r in pairs(regs) do
+        local R = region(c, r)
+        for i = 0, R.np - 1 do polys[R.p0 + i] = true end
+    end
+    local cor = dsearch(q, polys, pa, a, pb, b, band)
+    if not cor then return nil end
+    local pts = straight(c, cor, a[1], a[2], a[3], b[1], b[2], b[3])
+    return shortcuts(q, pts, pa, band)
+end
+
+-- router.draw: the line of a route, each stretch between jumps drawn over the regions it crosses (and, if cheaper,
+-- with RING rings of their neighbours). hops: { u, v, edge }. Returns points, class yards, jumps; nil if a stretch
+-- has no way. onStretch(points so far): called as each stretch is drawn.
+local function draw(q, hops, sp, spt, tp, tpt, rs, rt, onStretch)
+    local c = q.c
+    local segs, jumps = {}, {}
+    local curP, curPt, regs = sp, spt, { [rs] = true }
+    for _, h in ipairs(hops) do
+        local u, v, j = h[1], h[2], h[3]
+        local k = edgeKind(c, j)
+        if k == 0 then
+            local u0, u1 = vReg(c, u)
+            local v0, v1 = vReg(c, v)
+            local r
+            if u0 == v0 or u0 == v1 then r = u0 else r = u1 end
+            regs[r] = true
+        elseif k == KIND_CUT then
+            regs[(vReg(c, u))] = true
+            regs[(vReg(c, v))] = true
+        else
+            regs[(vReg(c, u))] = true
+            local ux, uy, uz = VertexXY(c, u)
+            local vx, vy, vz = VertexXY(c, v)
+            segs[#segs + 1] = { curP, curPt, (vPoly(c, u)), { ux, uy, uz }, regs }
+            jumps[#jumps + 1] = { { ux, uy, uz }, { vx, vy, vz }, k, j }
+            curP, curPt, regs = (vPoly(c, v)), { vx, vy, vz }, { [(vReg(c, v))] = true }
+        end
+    end
+    regs[rt] = true
+    segs[#segs + 1] = { curP, curPt, tp, tpt, regs }
+    local band = q.bandOf
+    local bz = band[regionZone(c, polyRegion(c, segs[1][1]))] or 0
+    local parts, cls = {}, {}
+    for si, s in ipairs(segs) do
+        local pa, a, pb, b, rr = s[1], s[2], s[3], s[4], s[5]
+        local best
+        local rings = { 0 }
+        if NavGround.RING > 0 then rings[2] = NavGround.RING end
+        for _, ring in ipairs(rings) do
+            local all = {}
+            for r in pairs(rr) do all[r] = true end
+            for _ = 1, ring do
+                local add = {}
+                for r in pairs(all) do
+                    local N = c.N
+                    for k = U24(N.ras, r * 3), U24(N.ras, r * 3 + 3) - 1 do add[U24(N.ra, k * 3)] = true end
+                end
+                for r in pairs(add) do all[r] = true end
+            end
+            local pts, pcls = drawStretch(q, all, pa, a, pb, b, band)
+            if pts then
+                local cost = 0
+                for k, y in pairs(pcls) do cost = cost + y * classPrice(c, bz, q.f, k) end
+                if not best or cost < best[1] then best = { cost, pts, pcls } end
+            end
+        end
+        if not best then return nil end
+        parts[#parts + 1] = best[2]
+        addCls(cls, best[3])
+        if onStretch then onStretch(si, best[2], jumps[si]) end
+    end
+    local pts = {}
+    for k, part in ipairs(parts) do
+        for _, p in ipairs(part) do pts[#pts + 1] = p end
+        local jmp = jumps[k]
+        if jmp then
+            pts[#pts + 1] = { jmp[1][1], jmp[1][2], jmp[1][3] }
+            pts[#pts + 1] = { jmp[2][1], jmp[2][2], jmp[2][3] }
+        end
+    end
+    return pts, cls, jumps
+end
+
+-- ------------------------------------------------------------------------------------------------ one to many
+
+-- The search from point a to each target point (router.Router.one_to_many). opts: { level, mode, faction, draw (true:
+-- draw the lines, default), z, zs (ends' heights), prefer (the start's polygon hint), onStretch }. Returns one result
+-- per target: { status = "ok", cost, points = { {x, y, z}, ... }, yards, swum, seconds, drops, lifts, jumps,
+-- snapFrom, snapTo } or { status = "start off the mesh" / "goal off the mesh" / "noroute" }.
+function NavGround:OneToMany(instance, a, targets, opts)
+    opts = opts or {}
+    local t0 = clock()
+    local c = type(instance) == "table" and instance or self:Continent(instance)
+    if not c then
+        local out = {}
+        for i = 1, #targets do out[i] = { status = "no data" } end
+        return out
+    end
+    local q = newQuery(c, opts)
+    local stats = q.stats
+    local results = {}
+    local sp, spt, sd = self:Snap(c, a[1], a[2], opts.z, opts.prefer)
+    if not sp then
+        for i = 1, #targets do results[i] = { status = "start off the mesh" } end
+        return results
+    end
+    local band = q.bandOf
+    local function price(cls, zone) return priceOf(q, cls, zone) end
+    local rs, satt = attach(c, sp, spt)
+    local goals = {}
+    for i, t in ipairs(targets) do
+        local tp, tpt, td = self:Snap(c, t[1], t[2], opts.zs and opts.zs[i])
+        if tp then
+            local rt, tatt = attach(c, tp, tpt, true)
+            goals[i] = { tp, tpt, td, rt, tatt }
+        else
+            goals[i] = false
+        end
+    end
+    local cs, zs = { [regionCell(c, rs)] = true }, { [regionZone(c, rs)] = true }
+    for i = 1, #targets do
+        local gl = goals[i]
+        if gl then
+            cs[regionCell(c, gl[4])] = true
+            zs[regionZone(c, gl[4])] = true
+        end
+    end
+    local rsZone = regionZone(c, rs)
+    -- a direct walk inside one region
+    local direct = {}
+    for i = 1, #targets do
+        local gl = goals[i]
+        if gl and gl[4] == rs then
+            local pts, cls = walk(c, rs, sp, spt, gl[1], gl[2])
+            if pts then direct[i] = { price(cls, rsZone), pts, cls } end
+        end
+    end
+    -- goal attachments: vertex -> { goal, cost, ... }
+    local tcost = {}
+    local function addT(v, i, cost)
+        local l = tcost[v]
+        if not l then l = {}; tcost[v] = l end
+        l[#l + 1] = i
+        l[#l + 1] = cost
+    end
+    for i = 1, #targets do
+        local gl = goals[i]
+        if gl then
+            local gz = regionZone(c, gl[4])
+            for v, w in pairs(gl[5]) do addT(v, i, price(w[2], gz)) end
+        end
+    end
+    local best = {}
+    for i, d in pairs(direct) do best[i] = { d[1], nil } end
+    -- the A* bound: straight line to the nearest goal, or via a waypoint (a long fixed edge)
+    local gx, gy = {}, {}
+    for i = 1, #targets do
+        local gl = goals[i]
+        if gl then gx[#gx + 1], gy[#gy + 1] = gl[2][1], gl[2][2] end
+    end
+    local via = {}
+    local A, B, CC = c.viaA, c.viaB, c.viaC
+    if #gx > 0 and #A > 0 then
+        local lb = {}
+        for w = 1, #B do
+            local m = huge
+            for k = 1, #gx do m = min(m, sqrt((B[w][1] - gx[k]) ^ 2 + (B[w][2] - gy[k]) ^ 2)) end
+            lb[w] = m
+        end
+        for _ = 1, #A do
+            local changed = false
+            local nl = {}
+            for w = 1, #B do
+                local m = lb[w]
+                for x = 1, #A do
+                    local d = sqrt((B[w][1] - A[x][1]) ^ 2 + (B[w][2] - A[x][2]) ^ 2) + CC[x] + lb[x]
+                    if d < m then m = d end
+                end
+                nl[w] = m
+                if abs(m - lb[w]) > 1e-8 * max(1, abs(m)) then changed = true end
+            end
+            lb = nl
+            if not changed then break end
+        end
+        for w = 1, #A do via[w] = CC[w] + lb[w] end
+    end
+    local function h(v)
+        if #gx == 0 then return 0 end
+        local x, y = VertexXY(c, v)
+        local d = huge
+        for k = 1, #gx do d = min(d, sqrt((gx[k] - x) ^ 2 + (gy[k] - y) ^ 2)) end
+        for w = 1, #A do d = min(d, sqrt((A[w][1] - x) ^ 2 + (A[w][2] - y) ^ 2) + via[w]) end
+        return d
+    end
+    local dist, prev = {}, {}
+    local H = newHeap()
+    for v, w in pairs(satt) do
+        local d = price(w[2], rsZone)
+        if d < (dist[v] or huge) then
+            dist[v] = d
+            prev[v] = false
+            H:push(d + h(v), d, v)
+        end
+    end
+    local ends = { c = cs, z = zs }
+    local baseCells = cs
+    local cS = regionCell(c, rs)
+    local startTable, goalTables = nil, {}
+    local useTables = true
+    for i = 1, #targets do
+        local gl = goals[i]
+        if gl and regionCell(c, gl[4]) == cS then useTables = false end
+    end
+    stats.tableLookups = 0
+    if useTables and next(satt) then
+        -- End tables (router.one_to_many's endtab): the start cell's boundary priced from the start's vertices, each
+        -- goal cell's boundary priced to its goal's vertices, read from the 1-byte tables; the search then runs
+        -- between the two boundaries. An end vertex on another cell's side (a gate shared with it) has no row in
+        -- this cell's table: it is seeded as it is, and its cell searched on the base graph.
+        baseCells = {}
+        local seeds = {}
+        for v in pairs(satt) do seeds[v] = dist[v] end
+        local off, step = tableBlock(q, "et", cS, band[regionZone(c, rs)] or 0)
+        local k = boundaryCount(c, "c", cS)
+        H = newHeap()
+        local seeded = {}
+        if off then
+            local pool = q.F.etpool
+            for v, sdv in pairs(seeds) do
+                if vCell(c, v) == cS then
+                    local row = off + vLocal(c, v) * k
+                    for col = 0, k - 1 do
+                        local e = sbyte(pool, row + col + 1)
+                        if e ~= 255 then
+                            local b = boundary(c, "c", cS, col)
+                            local val = sdv + e * step
+                            if val < (seeded[b] or huge) then seeded[b] = val end
+                        end
+                    end
+                    stats.tableLookups = stats.tableLookups + k
+                end
+            end
+        end
+        for v, d in pairs(seeds) do
+            if vCell(c, v) ~= cS then
+                baseCells[vCell(c, v)] = true
+                if not seeded[v] then seeded[v] = d end
+            end
+        end
+        for b, d in pairs(seeded) do
+            dist[b] = d
+            if seeds[b] and vCell(c, b) ~= cS then prev[b] = false else prev[b] = "table" end
+            H:push(d + h(b), d, b)
+        end
+        startTable = { seeds = seeds, cell = cS }
+        for i = 1, #targets do
+            local gl = goals[i]
+            if gl then
+                local cG = regionCell(c, gl[4])
+                local gz = regionZone(c, gl[4])
+                local gseeds = {}
+                for v, w in pairs(gl[5]) do
+                    gseeds[v] = price(w[2], gz)
+                    if vCell(c, v) ~= cG then baseCells[vCell(c, v)] = true end
+                end
+                local goff, gstep = tableBlock(q, "rt", cG, band[gz] or 0)
+                local kg = boundaryCount(c, "c", cG)
+                if goff then
+                    local pool = q.F.rtpool
+                    local vals = {}
+                    for v, sdv in pairs(gseeds) do
+                        if vCell(c, v) == cG then
+                            local row = goff + vLocal(c, v) * kg
+                            for col = 0, kg - 1 do
+                                local e = sbyte(pool, row + col + 1)
+                                if e ~= 255 then
+                                    local b = boundary(c, "c", cG, col)
+                                    -- a seed's own entry: it is already priced by its attachment
+                                    if b ~= v then
+                                        local val = sdv + e * gstep
+                                        if val < (vals[b] or huge) then vals[b] = val end
+                                    end
+                                end
+                            end
+                            stats.tableLookups = stats.tableLookups + kg
+                        end
+                    end
+                    for b, val in pairs(vals) do
+                        if not gseeds[b] or val < gseeds[b] then addT(b, i, val) end
+                    end
+                end
+                goalTables[i] = { seeds = gseeds, cell = cG }
+            end
+        end
+    end
+    -- the search
+    local settled, relaxed = 0, 0
+    local open = 0
+    for i = 1, #targets do if goals[i] then open = open + 1 end end
+    local nbest = 0
+    for _ in pairs(best) do nbest = nbest + 1 end
+    while H.n > 0 do
+        local key, d, u = H:pop()
+        if d <= (dist[u] or huge) then
+            if nbest > 0 and nbest >= open then
+                local mx = 0
+                for _, bb in pairs(best) do if bb[1] > mx then mx = bb[1] end end
+                if key >= mx then break end
+            end
+            settled = settled + 1
+            local tl = tcost[u]
+            if tl then
+                for k = 1, #tl, 2 do
+                    local i, tc = tl[k], tl[k + 1]
+                    if not best[i] then nbest = nbest + 1 end
+                    if d + tc < (best[i] and best[i][1] or huge) then best[i] = { d + tc, u } end
+                end
+            end
+            local zu = vZone(c, u)
+            local cu = vCell(c, u)
+            local lvl
+            if baseCells[cu] then
+                lvl = nil
+            elseif zs[zu] then
+                lvl = "c"
+            else
+                lvl = "z"
+            end
+            local function relax(v, w, kind, ref)
+                relaxed = relaxed + 1
+                local nd = d + w
+                if nd < (dist[v] or huge) then
+                    dist[v] = nd
+                    prev[v] = { u, kind, ref }
+                    H:push(nd + h(v), nd, v)
+                end
+            end
+            local j0, j1 = edgeRange(c, u)
+            if not lvl then
+                for j = j0, j1 - 1 do relax(edgeDst(c, j), edgePrice(q, j, u), "e", j) end
+            else
+                local gu = (lvl == "c") and cu or zu
+                local bi = vIx(c, u, lvl)
+                if bi >= 0 then
+                    local pool, o, cnt = overlayRow(q, lvl, gu, band[zu] or 0, bi)
+                    if pool then
+                        for e = 0, cnt - 1 do
+                            local col = U16(pool, o + e * 5)
+                            relax(boundary(c, lvl, gu, col), U24(pool, o + e * 5 + 2) / c.scale, lvl, gu)
+                        end
+                    end
+                end
+                for j = j0, j1 - 1 do
+                    local v = edgeDst(c, j)
+                    if vGroup(c, v, lvl) ~= gu then relax(v, edgePrice(q, j, u), "e", j) end
+                end
+            end
+            Tick()
+        end
+    end
+    stats.settled, stats.relaxed = settled, relaxed + stats.tableLookups
+    stats.searchMs = clock() - t0
+    self.lastStats = stats
+    if opts.searchOnly then
+        for i = 1, #targets do
+            local gl = goals[i]
+            if not gl then results[i] = { status = "goal off the mesh" }
+            elseif not best[i] then results[i] = { status = "noroute" }
+            else results[i] = { status = "ok", cost = best[i][1] } end
+        end
+        return results
+    end
+    for i = 1, #targets do
+        local gl = goals[i]
+        if not gl then
+            results[i] = { status = "goal off the mesh" }
+        elseif not best[i] then
+            results[i] = { status = "noroute", settled = settled }
+        else
+            local cost, endv = best[i][1], best[i][2]
+            local tu = clock()
+            local hops = {}
+            local pts, cls, jumps
+            if endv then
+                -- the chain back to the start
+                local chain = {}
+                local v = endv
+                local first
+                while true do
+                    local p = prev[v]
+                    if p == false or p == nil then first = v; break end
+                    if p == "table" then
+                        -- the start cell's part, by a search held to the cell from the start's vertices
+                        local seeds = startTable.seeds
+                        local cell = startTable.cell
+                        local _, pred = searchMasked(q, seeds, function(x) return vCell(c, x) == cell or seeds[x] ~= nil end, v)
+                        local seq = { v }
+                        while pred[seq[#seq]] and pred[seq[#seq]] >= 0 do seq[#seq + 1] = pred[seq[#seq]] end
+                        for k = 1, #seq - 1 do chain[#chain + 1] = { seq[k + 1], seq[k], "e", cheapestEdge(q, seq[k + 1], seq[k]) } end
+                        first = seq[#seq]
+                        break
+                    end
+                    chain[#chain + 1] = { p[1], v, p[2], p[3] }
+                    v = p[1]
+                end
+                local ordered = {}
+                for k = #chain, 1, -1 do ordered[#ordered + 1] = chain[k] end
+                -- the goal cell's part: from the boundary vertex the search ended at to the goal's vertices
+                local gt = goalTables[i]
+                if gt and not gl[5][endv] then
+                    local cell, gseeds = gt.cell, gt.seeds
+                    local revIn = inEdges(q, cell, gseeds)
+                    local _, gpred = searchMasked(q, gseeds, function(x) return vCell(c, x) == cell or gseeds[x] ~= nil end, endv, revIn)
+                    local x = endv
+                    while gpred[x] and gpred[x] >= 0 do
+                        local y = gpred[x]
+                        ordered[#ordered + 1] = { x, y, "e", cheapestEdge(q, x, y) }
+                        x = y
+                    end
+                    endv = x
+                elseif gt and gl[5][endv] then
+                    -- ended on a goal vertex itself
+                end
+                hops = unpack(q, ordered)
+                stats.unpackMs = clock() - tu
+                local td = clock()
+                pts, cls, jumps = draw(q, hops, sp, spt, gl[1], gl[2], rs, gl[4], opts.onStretch)
+                stats.drawMs = clock() - td
+                if not pts then
+                    -- the attach walks and region walks, as the search priced them
+                    pts, cls, jumps = {}, {}, {}
+                    for _, p in ipairs(satt[first][1]) do pts[#pts + 1] = p end
+                    addCls(cls, satt[first][2])
+                    for _, p in ipairs(gl[5][endv][1]) do pts[#pts + 1] = p end
+                    addCls(cls, gl[5][endv][2])
+                end
+            else
+                local td = clock()
+                pts, cls, jumps = draw(q, {}, sp, spt, gl[1], gl[2], rs, gl[4], opts.onStretch)
+                stats.drawMs = clock() - td
+                if not pts then pts, cls, jumps = direct[i][2], direct[i][3], {} end
+            end
+            results[i] = NavGround.Result(q, pts, cls, cost, hops, gl, sd, settled, jumps)
+        end
+    end
+    return results
+end
+
+-- router._result: points with repeats dropped, yards (2D), swum yards, seconds at RUN (a swum yard 1.5), drops, lifts.
+function NavGround.Result(q, pts, cls, cost, hops, gl, sd, settled, jumps)
+    local c = q.c
+    local out = {}
+    for _, p in ipairs(pts) do
+        local last = out[#out]
+        if not last or sqrt((p[1] - last[1]) ^ 2 + (p[2] - last[2]) ^ 2) > 0.01 then
+            out[#out + 1] = { p[1], p[2], p[3] }
+        end
+    end
+    local yards = 0
+    for k = 2, #out do yards = yards + sqrt((out[k][1] - out[k - 1][1]) ^ 2 + (out[k][2] - out[k - 1][2]) ^ 2) end
+    local swum = 0
+    for k, y in pairs(cls) do if k % 2 == 1 then swum = swum + y end end
+    local lift, drops, lifts = 0, 0, 0
+    for _, h in ipairs(hops) do
+        local k = edgeKind(c, h[3])
+        if k == 2 then
+            lift = lift + (U16(q.ep, h[3] * 4) / c.scale) / NavGround.RUN
+            lifts = lifts + 1
+        elseif k == 1 then
+            drops = drops + 1
+        end
+    end
+    return {
+        status = "ok", cost = cost, points = out, yards = yards, swum = swum,
+        seconds = (yards + 0.5 * swum) / NavGround.RUN + lift, drops = drops, lifts = lifts, jumps = jumps or {},
+        snapFrom = sd, snapTo = gl[3], settled = settled, poly = gl[1], hops = hops,
+    }
+end
+
+-- One route from a to b: OneToMany's single result.
+function NavGround:Route(instance, a, b, opts)
+    local o = {}
+    for k, v in pairs(opts or {}) do o[k] = v end
+    if o.zb then o.zs = { o.zb } end
+    return self:OneToMany(instance, a, { b }, o)[1]
+end
+
+-- ------------------------------------------------------------------------------------------------ hubs
+
+-- The hub-to-hub walk prices for a band configuration: hub index -> { [target index] = cost }, decoded once per key.
+function NavGround:HubPrices(c, level, mode, faction)
+    local f = faction and factionLetter(faction) or c.faction
+    local _, key = self:Bands(c, level, mode)
+    c.hubCache = c.hubCache or {}
+    local ck = f .. key
+    if c.hubCache.key == ck then return c.hubCache.prices end
+    local F = c.fac[f]
+    local s = F and F.hp and F.hp[key]
+    if not s then return nil end
+    local N = c.N
+    local out = {}
+    local H = #(N.hubs or {})
+    for h = 0, H - 1 do
+        local row = {}
+        for k = U16(N.hps, h * 2), U16(N.hps, h * 2 + 2) - 1 do
+            local t = U16(N.hpt, k * 2)
+            local v = U24(s, k * 3)
+            if v ~= NONE24 then row[t] = v / c.scale end
+        end
+        out[h] = row
+    end
+    c.hubCache = { key = ck, prices = out }
+    return out
+end
+
+-- The hub ids and their positions: { { id, x, y }, ... } (index + 1).
+function NavGround:Hubs(c)
+    local out = {}
+    local N = c.N
+    for i, id in ipairs(N.hubs or {}) do
+        out[i] = { id, I24(N.hx, (i - 1) * 6) / c.scale, I24(N.hx, (i - 1) * 6 + 3) / c.scale }
+    end
+    return out
+end
+
+-- ------------------------------------------------------------------------------------------------ sliced runs
+
+local runs = {}
+local driver
+
+local function step()
+    if #runs == 0 then
+        if driver then driver:SetScript("OnUpdate", nil) end
+        return
+    end
+    local run = runs[1]
+    slicing = true
+    sliceStart = clock()
+    local ok, err = coroutine.resume(run.co)
+    slicing = false
+    if not ok then
+        table.remove(runs, 1)
+        if run.onError then run.onError(err) end
+    elseif coroutine.status(run.co) == "dead" then
+        table.remove(runs, 1)
+    end
+end
+
+-- Runs fn() over frames (BUDGET_MS of work each), then calls done(results...). Without a frame to drive it (tests),
+-- runs at once.
+function NavGround:Sliced(fn, done, onError)
+    local co = coroutine.create(function() done(fn()) end)
+    if self.sync or not (CreateFrame and debugprofilestop) then
+        local ok, err = coroutine.resume(co)
+        if not ok and onError then onError(err) end
+        return
+    end
+    runs[#runs + 1] = { co = co, onError = onError }
+    if not driver then driver = CreateFrame("Frame") end
+    if driver.SetScript then driver:SetScript("OnUpdate", step) end
+end
+
+-- A route over frames: done(result) when finished; opts.onStretch(i, points) as each stretch is drawn, so the first
+-- leg can show before the rest.
+function NavGround:RouteAsync(instance, a, b, opts, done)
+    self:Sliced(function() return self:Route(instance, a, b, opts) end, done)
+end
+
+-- ------------------------------------------------------------------------------------------------ in the addon
+
+-- Behind the development option groundRouter (Options.lua): TravelGraph prices walks with these, MapRoute and
+-- Navigation draw and follow a walk step's line from StepLine. Every answer is nil where the ground router can't
+-- give one (the option off, another client, a continent without data, an end off the mesh): the caller then does
+-- what it did before.
+
+NavGround.REACH = 2000            -- yd: walks priced by a search only this far (pack.py's HUB_REACH)
+NavGround.OFF_LINE = 40           -- yd off a step's line before Navigation plans again
+
+function NavGround:Active()
+    return addon.RULESET == "forever" and addon.Options ~= nil and addon.Options:Get("groundRouter") == true
+end
+
+-- The query options for a character: its level and faction, and the road preference (the route picker's Fastest,
+-- else the groundMode option).
+function NavGround:QueryOpts(ctx)
+    local mode = addon.Options:Get("groundMode") or "auto"
+    if addon.RoadNet and addon.RoadNet:Mode() == "fastest" then mode = "fastest" end
+    return { level = ctx and ctx.level, mode = mode, faction = ctx and ctx.faction }
+end
+
+local function worldOf(place)
+    local TG = addon.TravelGraph
+    if place.world then return place.world.x, place.world.y, place.world.continent end
+    if TG and TG.WorldPosition then return TG.WorldPosition(place) end
+end
+
+-- The continent's data for a place's world position, loaded if need be, with the player's faction's prices: c, x, y.
+local function continentAt(place, ctx)
+    local x, y, inst = worldOf(place)
+    if not (x and inst and CONTINENTS[inst]) then return nil end
+    local c = NavGround:Continent(inst)
+    if not (c and c.fac[factionLetter(ctx and ctx.faction)]) then return nil end
+    return c, x, y
+end
+
+-- Walk prices (priced yards: the search's cost, the road preference in it) from place `from` to each of `places`
+-- within REACH on its continent: { [index] = yards }, or nil when the ground router can't answer here.
+function NavGround:WalkPrices(ctx, from, places)
+    if not self:Active() then return nil end
+    local c, fx, fy = continentAt(from, ctx)
+    if not c then return nil end
+    local targets, idx = {}, {}
+    local r2 = self.REACH * self.REACH
+    for i, p in ipairs(places) do
+        local x, y, inst = worldOf(p)
+        if x and inst == c.instance and (x - fx) ^ 2 + (y - fy) ^ 2 <= r2 then
+            targets[#targets + 1] = { x, y }
+            idx[#idx + 1] = i
+        end
+    end
+    if #targets == 0 then return nil end
+    local opts = self:QueryOpts(ctx)
+    opts.searchOnly = true
+    local ok, res = pcall(self.OneToMany, self, c, { fx, fy }, targets, opts)
+    if not ok then return nil end
+    local out, any = {}, false
+    for k, r in ipairs(res) do
+        if r.status == "ok" then
+            out[idx[k]] = r.cost
+            any = true
+        end
+    end
+    return any and out or nil
+end
+
+-- The player's continent, loaded (so the hub walks are there for the first route).
+function NavGround:LoadPlayerContinent()
+    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition and C_Map.GetWorldPosFromMapPos) then return end
+    local mapID = C_Map.GetBestMapForUnit("player")
+    local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+    if not pos then return end
+    local ok, inst = pcall(C_Map.GetWorldPosFromMapPos, mapID, pos)
+    if ok and CONTINENTS[inst] then self:Continent(inst) end
+end
+
+-- Hub-to-hub walk prices on every continent loaded, for a character: { [fromID] = { [toID] = yards } } and a key that
+-- changes when they do (TravelGraph's edge cache), or nil.
+local hubWalks = {}
+function NavGround:HubWalks(ctx)
+    if not self:Active() then return nil end
+    self:LoadPlayerContinent()
+    local opts = self:QueryOpts(ctx)
+    local keys = {}
+    for inst, c in pairs(continents) do
+        local _, k = self:Bands(c, opts.level, opts.mode)
+        keys[#keys + 1] = inst .. ":" .. factionLetter(opts.faction) .. k
+    end
+    if #keys == 0 then return nil end
+    table.sort(keys)
+    local key = table.concat(keys, ",")
+    if hubWalks.key == key then return hubWalks.walks, key end
+    local out = {}
+    for _, c in pairs(continents) do
+        local prices = c.fac[factionLetter(opts.faction)] and self:HubPrices(c, opts.level, opts.mode, opts.faction)
+        if prices then
+            local hubs = c.N.hubs
+            for h, row in pairs(prices) do
+                local m = out[hubs[h + 1]] or {}
+                for t, v in pairs(row) do m[hubs[t + 1]] = v end
+                out[hubs[h + 1]] = m
+            end
+        end
+    end
+    hubWalks = { key = key, walks = out }
+    return out, key
+end
+
+-- A walk step's line on the ground: its points { world = { continent, x, y }, drop = true at a drop's edge }, its
+-- seconds at RUN and its priced cost; nil until drawn. The first call starts the drawing over frames (each part of
+-- the step's path in turn); onDrawn() is called when it's done. A step drawn again after the options change is
+-- drawn afresh (the key).
+function NavGround:StepLine(step, ctx, onDrawn)
+    if not (self:Active() and step.method == "walk" and step.path and #step.path >= 2) then return nil end
+    ctx = ctx or { level = UnitLevel and UnitLevel("player"), faction = UnitFactionGroup and UnitFactionGroup("player") }
+    local opts = self:QueryOpts(ctx)
+    local key = ("%s|%s|%s|%d"):format(tostring(opts.level), opts.mode, tostring(opts.faction), #step.path)
+    local g = step.ground
+    if g and g.key == key then return g.done and g or nil end
+    g = { key = key }
+    step.ground = g
+    local parts = {}
+    for i = 1, #step.path do
+        local c, x, y = continentAt(step.path[i], ctx)
+        if not c then
+            g.failed = true
+            return nil
+        end
+        parts[i] = { c, x, y }
+    end
+    self:Sliced(function()
+        local pts, seconds, cost = {}, 0, 0
+        for i = 2, #parts do
+            local a, b = parts[i - 1], parts[i]
+            if a[1] ~= b[1] then return nil end
+            local r = self:Route(a[1], { a[2], a[3] }, { b[2], b[3] }, opts)
+            if r.status ~= "ok" then return nil end
+            local drops = {}
+            for _, j in ipairs(r.jumps) do
+                if j[3] == 1 then drops[floor(j[1][1] * 10 + 0.5) .. ":" .. floor(j[1][2] * 10 + 0.5)] = true end
+            end
+            for _, p in ipairs(r.points) do
+                local last = pts[#pts]
+                if not (last and abs(last.world.x - p[1]) < 0.01 and abs(last.world.y - p[2]) < 0.01) then
+                    pts[#pts + 1] = {
+                        world = { continent = a[1].instance, x = p[1], y = p[2] },
+                        drop = drops[floor(p[1] * 10 + 0.5) .. ":" .. floor(p[2] * 10 + 0.5)] or nil,
+                    }
+                end
+            end
+            seconds = seconds + r.seconds
+            cost = cost + r.cost
+        end
+        return pts, seconds, cost
+    end, function(pts, seconds, cost)
+        if step.ground ~= g then return end
+        if not pts then
+            g.failed = true
+            return
+        end
+        g.points, g.seconds, g.cost, g.done = pts, seconds, cost, true
+        if onDrawn then onDrawn(step) end
+    end, function()
+        g.failed = true
+    end)
+    return g.done and g or nil
+end
+

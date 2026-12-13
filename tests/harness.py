@@ -9,6 +9,9 @@ runtime (lupa) with just enough WoW API stubbed, then runs Lua test files.
                                                   # python tests/harness.py --modern modern_smoke modern_picker).
                                                   # `--toc <any>_Mainline.toc` means --modern with that TOC.
     python tests/harness.py --toc <name>.toc t1 t2   # run named files against a different TOC
+    python tests/harness.py --navground [--n 100]    # NavGround.lua against tools/navsim/router.py: parity, memory,
+                                                     # time per query (tests/navground.py; needs the navsim cache
+                                                     # and the data addons from tools/navsim/pack.py)
 """
 import pathlib
 import sys
@@ -223,6 +226,10 @@ def run_test(name, toc=None, modern=False):
 
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--navground"]:
+        sys.path.insert(0, str(ROOT / "tests"))
+        import navground
+        raise SystemExit(navground.main(args[1:]))
     toc, modern = None, False
     if args[:1] == ["--modern"]:
         modern, args = True, args[1:]
