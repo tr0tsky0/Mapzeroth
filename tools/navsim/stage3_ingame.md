@@ -47,7 +47,10 @@ For each: plan it, look at the line on the map and minimap, walk the start of it
    banks.
 8. **Hostile town avoidance**: as Alliance, walk from Ashenvale's Splintertree Post area east to Raynewood Retreat
    (or as Horde through Astranaar's surroundings). Look for: the line going round the other faction's town, not
-   through it. Also **Camp Mojache** as Alliance: fly to Thalanaar and walk south-west into Feralas (around map
+   through it. Enemy ground is a whole capital (Stormwind, Orgrimmar, Thunder Bluff, Darnassus by their area;
+   Ironforge and Undercity below ground, Undercity's ruins free to both), a town out to its farthest building, and
+   120 yd round other flight masters; neutral towns (Booty Bay, Gadgetzan, Everlook, Cenarion Hold) are nobody's.
+   Try a walk past Orgrimmar's gates as Alliance, and one past Stormwind's as Horde. Also **Camp Mojache** as Alliance: fly to Thalanaar and walk south-west into Feralas (around map
    72, 54): the line keeps well clear of the town the whole way, including after walking a bit and the route
    re-planning.
 9. **Low-level stick-to-roads**: a level 5-8 character in Elwynn (or Durotar) walking to a spot off the road in the
