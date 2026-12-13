@@ -30,7 +30,7 @@ NavGround.SHORTCUT = 20           -- yd: fixed edges saving more ground than thi
 NavGround.RING = 0                -- regions' neighbours added around a stretch when drawing (Stage 3b: 2 cost twice the time for 1% better lines)
 NavGround.HWEIGHT = 8             -- A* weight of the drawing search
 NavGround.WINDOW = 200            -- corners ahead a raycast shortcut may reach
-NavGround.STRIDE = 16             -- corners between the far shortcuts tried after galloping (0: none)
+NavGround.STRIDE = 0              -- corners between far shortcuts tried after galloping (0: none; Stage 3b: 16 cost 65% more time for 0.4%)
 NavGround.REGION_CACHE = 3000     -- decoded regions kept (then the cache starts over)
 
 local CONTINENTS = { [0] = "EasternKingdoms", [1] = "Kalimdor", [2991] = "ZephrasIsle" }
