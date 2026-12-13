@@ -38,7 +38,13 @@ import annotations as ann   # noqa: E402
 import detour               # noqa: E402
 import graph                # noqa: E402
 
-HOSTILE_YD = 120.0
+HOSTILE_YD = 120.0          # yd round a flight master of the other faction, and the least round a town
+TOWN_MAX_YD = 250.0         # yd: a town's ground reaches its farthest node within this, plus TOWN_EDGE_YD
+TOWN_EDGE_YD = 20.0
+# Capitals by their own terrain area (the MCNK header's, walked up the AreaTable): city map key -> area id
+CITY_AREA = {"stormwind": 1519, "orgrimmar": 1637, "thunder_bluff": 1638, "darnassus": 1657}
+NEUTRAL_EDGE_YD = 40.0      # yd beyond a neutral town's reach its flight masters still count as in it
+UNDERGROUND_YD = 15.0       # Ironforge and Undercity stand under another zone's terrain: their polygons this far below it
 THREADS = 20
 # class codes per polygon (nb_set_class): bits
 C_SWIM, C_ROAD, C_HOST_A, C_HOST_H = 1, 2, 4, 8
@@ -194,20 +200,61 @@ def base_path(instance):
     return os.path.join(graph.mesh_dir(instance), "base.npz")
 
 
-def hostile_spots(all_nodes, instance):
-    """(x, y) of the other side's towns, cities and flight masters, per faction: {"Alliance": [...], "Horde": [...]}."""
-    out = {"Alliance": [], "Horde": []}
-    for n in all_nodes:
-        if n["instance"] != instance or n["owner"] not in ("Alliance", "Horde"):
+def town_radius(t):
+    """A town's ground: its farthest node within TOWN_MAX_YD of its spot (stray far ones left out), plus an edge;
+    never under HOSTILE_YD."""
+    d = [np.hypot(x - t["x"], y - t["y"]) for x, y in t["pois"]]
+    d = [v for v in d if v <= TOWN_MAX_YD]
+    return max(HOSTILE_YD, (max(d) + TOWN_EDGE_YD) if d else 0.0)
+
+
+def hostile_masks(g, all_nodes, towns, instance, area, ground_z):
+    """(hostile to Alliance, hostile to Horde) per polygon, and a report. The other faction's ground:
+    - capitals: Stormwind, Orgrimmar, Thunder Bluff and Darnassus by their terrain area; Ironforge and Undercity, under
+      another zone's terrain, by their polygons UNDERGROUND_YD below it within the city's reach (Undercity's ruins above
+      are walkable for both); other cities (Dalaran) as towns;
+    - towns: within the town's reach (town_radius);
+    - flight masters elsewhere: within HOSTILE_YD.
+    Nothing in a neutral town (both factions', or none's) is anyone's enemy ground: their flight masters there aren't."""
+    import audit_detours as ad
+    top = ad.zone_of_area()
+    tarea = np.array([top.get(int(a), int(a)) for a in area], np.int64)
+    cx, cy, cz = g.centre[:, 0], g.centre[:, 1], g.centre[:, 2]
+    masks = {"Alliance": np.zeros(g.P, bool), "Horde": np.zeros(g.P, bool)}
+    report = []
+    here = [t for t in towns.values() if t["instance"] == instance]
+    # (a neutral town's flight masters can stand a little outside its nodes: Gadgetzan's and Everlook's 120-130 yd)
+    neutral = [(t["x"], t["y"], town_radius(t) + NEUTRAL_EDGE_YD) for t in here if t["faction"] not in ("Alliance", "Horde")]
+    for t in here:
+        if t["faction"] not in ("Alliance", "Horde"):
             continue
-        if not n["id"].startswith(("TOWN_", "TAXI_", "CITY_")):
+        other = "Horde" if t["faction"] == "Alliance" else "Alliance"
+        if t["kind"] == "city" and t["key"] in CITY_AREA:
+            m = tarea == CITY_AREA[t["key"]]
+            how = "area %d" % CITY_AREA[t["key"]]
+        elif t["kind"] == "city" and t["key"] in ("ironforge", "undercity"):
+            r = max(np.hypot(x - t["x"], y - t["y"]) for x, y in t["pois"]) + TOWN_EDGE_YD
+            m = (np.hypot(cx - t["x"], cy - t["y"]) <= r) & (cz < ground_z - UNDERGROUND_YD)
+            how = "underground within %.0f yd" % r
+        else:
+            r = town_radius(t)
+            m = np.hypot(cx - t["x"], cy - t["y"]) <= r
+            how = "%.0f yd" % r
+        masks[other] |= m
+        report.append("%s %s (%s): %s, %d polygons" % (t["kind"], t["key"], t["faction"], how, int(m.sum())))
+    for n in all_nodes:
+        if n["instance"] != instance or n["owner"] not in ("Alliance", "Horde") or not n["id"].startswith("TAXI_"):
+            continue
+        hood = [r for x, y, r in neutral if np.hypot(n["x"] - x, n["y"] - y) <= r]
+        if hood:
+            report.append("%s (%s) in a neutral town: not hostile" % (n["id"], n["owner"]))
             continue
         other = "Horde" if n["owner"] == "Alliance" else "Alliance"
-        out[other].append((n["x"], n["y"], n["id"]))
-    return out
+        masks[other] |= np.hypot(cx - n["x"], cy - n["y"]) <= HOSTILE_YD
+    return masks["Alliance"], masks["Horde"], report
 
 
-def build_base(instance, zones, roads, all_nodes, log=print):
+def build_base(instance, zones, roads, all_nodes, towns, log=print):
     import stage1
     t0 = time.time()
     g = graph.Graph(instance)
@@ -234,12 +281,15 @@ def build_base(instance, zones, roads, all_nodes, log=print):
     both = fwd & stage1.reach_from(main_lab, back)
     keep = np.isin(lab, np.array(sorted(both), np.int64)) & ~cut
     ex = [e for e in extra if keep[e[0]] and keep[e[1]]]
-    host = hostile_spots(all_nodes, instance)
-    hA = np.zeros(g.P, bool)
-    hH = np.zeros(g.P, bool)
-    for arr, key in ((hA, "Alliance"), (hH, "Horde")):
-        for x, y, _ in host[key]:
-            arr |= np.hypot(g.centre[:, 0] - x, g.centre[:, 1] - y) <= HOSTILE_YD
+    import quads
+    gr = ((quads.ORIGIN - g.centre[:, 0]) // quads.SP).astype(int) - q["q0r"]
+    gk = ((quads.ORIGIN - g.centre[:, 1]) // quads.SP).astype(int) - q["q0c"]
+    inside = (gr >= 0) & (gr < q["ground"].shape[0]) & (gk >= 0) & (gk < q["ground"].shape[1])
+    gz = np.full(g.P, np.nan)
+    gz[inside] = q["ground"][gr[inside], gk[inside]]
+    hA, hH, host_report = hostile_masks(g, all_nodes, towns, instance, area, np.nan_to_num(gz, nan=-1e9))
+    with open(os.path.join(graph.CACHE, "hostile_%d.txt" % instance), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(host_report) + "\n")
     np.savez_compressed(
         base_path(instance), keep=keep, zone=g.zone, road=g.on_road, swim=g.swim, hostA=hA, hostH=hH, lab=lab,
         cut=cut, xa=np.array([e[0] for e in ex], np.int64), xb=np.array([e[1] for e in ex], np.int64),
@@ -300,12 +350,13 @@ def main_base():
     zones = graph.Zones(bounds)
     roads = graph.read_roads()
     all_nodes = nodes_mod.load(bounds)
+    towns = nodes_mod.towns(bounds)
     out = {}
     for inst, cname in graph.CONTINENTS.items():
         if len(sys.argv) > 2 and int(sys.argv[2]) != inst:
             continue
         print(cname, flush=True)
-        out[inst] = build_base(inst, zones, roads, all_nodes)
+        out[inst] = build_base(inst, zones, roads, all_nodes, towns)
     with open(os.path.join(graph.CACHE, "base_summary.json"), "w") as f:
         json.dump({str(k): v for k, v in out.items()}, f, indent=1)
 

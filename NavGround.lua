@@ -948,13 +948,37 @@ local function candidates(c, x, y, z, r)
     local gz = z or groundHint(c, x, y)
     for _, reg in ipairs(regionsNear(c, x, y, r)) do
         local R = region(c, reg)
-        for i = 1, R.np do
-            local p = R.p0 + i - 1
-            local d, h = dist2d(c, p, x, y)
-            if d <= r and (z == nil or abs(h - z) <= 4) then
-                out[#out + 1] = { d, gz and abs(h - gz) or 0, p, h }
+        -- each polygon's box, worked out once a region: most polygons of the regions near are nowhere near
+        local B = R.box
+        if not B then
+            B = {}
+            local X, Y = R.x, R.y
+            for i = 1, R.np do
+                local vs = R.pv[i]
+                local x0, x1, y0, y1 = huge, -huge, huge, -huge
+                for k = 1, #vs do
+                    local vx, vy = X[vs[k]], Y[vs[k]]
+                    if vx < x0 then x0 = vx end
+                    if vx > x1 then x1 = vx end
+                    if vy < y0 then y0 = vy end
+                    if vy > y1 then y1 = vy end
+                end
+                local o = i * 4
+                B[o + 1], B[o + 2], B[o + 3], B[o + 4] = x0, x1, y0, y1
+                if i % 32 == 0 then Tick() end
             end
-            Tick()
+            R.box = B
+        end
+        for i = 1, R.np do
+            local o = i * 4
+            if x >= B[o + 1] - r and x <= B[o + 2] + r and y >= B[o + 3] - r and y <= B[o + 4] + r then
+                local p = R.p0 + i - 1
+                local d, h = dist2d(c, p, x, y)
+                if d <= r and (z == nil or abs(h - z) <= 4) then
+                    out[#out + 1] = { d, gz and abs(h - gz) or 0, p, h }
+                end
+                Tick()
+            end
         end
     end
     if z then
@@ -1781,6 +1805,18 @@ function NavGround:OneToMany(instance, a, targets, opts)
     -- zone overlay) and which.
     local HP, DP = {}, {}
     local ngoal, nA = #gx, #A
+    -- the waypoints by their bound, lowest first: once a waypoint's own bound is no lower than the best so far, none
+    -- after it can be lower either (the same bound, found sooner)
+    local VX, VY, VW = {}, {}, {}
+    if nA > 0 and ngoal > 0 then
+        local order = {}
+        for w = 1, nA do order[w] = w end
+        table.sort(order, function(p1, p2) return via[p1] < via[p2] end)
+        for k = 1, nA do
+            local w = order[k]
+            VX[k], VY[k], VW[k] = A[w][1], A[w][2], via[w]
+        end
+    end
     local function h(v)
         local li = v % 256
         local T = HP[(v - li) / 256]
@@ -1793,9 +1829,10 @@ function NavGround:OneToMany(instance, a, targets, opts)
             local e = sqrt((gx[k] - x) ^ 2 + (gy[k] - y) ^ 2)
             if e < d then d = e end
         end
-        for w = 1, nA do
-            local aw = A[w]
-            local e = sqrt((aw[1] - x) ^ 2 + (aw[2] - y) ^ 2) + via[w]
+        for k = 1, nA do
+            local vw = VW[k]
+            if vw >= d then break end
+            local e = sqrt((VX[k] - x) ^ 2 + (VY[k] - y) ^ 2) + vw
             if e < d then d = e end
         end
         if not T then
@@ -2146,6 +2183,7 @@ function NavGround.Result(q, pts, cls, cost, hops, gl, sd, settled, jumps)
         status = "ok", cost = cost, points = out, yards = yards, swum = swum,
         seconds = (yards + 0.5 * swum) / NavGround.RUN + lift, drops = drops, lifts = lifts, jumps = jumps or {},
         snapFrom = sd, snapTo = gl[3], settled = settled, poly = gl[1], hops = hops,
+        classes = cls,                -- yards per polygon class (bits: 1 swim, 2 road, 4 hostile to Alliance, 8 to Horde)
     }
 end
 

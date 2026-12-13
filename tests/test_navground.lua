@@ -144,3 +144,56 @@ else
     NG:Reset()
     NG.faction, NG.noLoad = nil, nil
 end
+
+-- Capitals are the other faction's ground as a whole (their terrain area, not 120 yd round a node): an Alliance walk
+-- from the Barrens border to Orgrimmar's back gate goes round the city, and a Horde walk from Westfall to Stormwind's
+-- gate keeps out of it, while a walk into either city is on hostile ground most of the way in.
+local function hostileYards(r, bit)
+    local y = 0
+    for k, v in pairs(r.classes or {}) do
+        if math.floor(k / bit) % 2 == 1 then y = y + v end
+    end
+    return y
+end
+local function loadData(name, inst, faction)
+    local folder = ADDON_ROOT .. "/navdata/Mapzeroth-Dev_Nav" .. name .. "/"
+    local t = io.open(folder .. "Mapzeroth-Dev_Nav" .. name .. ".toc", "r")
+    if not t then return nil end
+    for line in t:lines() do
+        line = line:gsub("\r$", "")
+        if line ~= "" and not line:match("^#") then assert(loadfile(folder .. line))("Mapzeroth-Dev_Nav" .. name, {}) end
+    end
+    t:close()
+    NG:Reset()
+    NG.noLoad, NG.faction, NG.sync = true, faction, true
+    addon.Options:Set("groundRouter", true)
+    return NG:Continent(inst)
+end
+local function done()
+    NG.sync = nil
+    addon.Options:Set("groundRouter", false)
+    NG:Reset()
+    NG.faction, NG.noLoad = nil, nil
+end
+local k2 = loadData("Kalimdor", 1, "Alliance")
+if k2 then
+    local o = { level = 40, mode = "auto", faction = "Alliance" }
+    local past = NG:Route(k2, { 278, -3808 }, { 1647, -3840 }, o)        -- Barrens border to the back gate, outside
+    check(past.status == "ok" and hostileYards(past, 4) < 40, ("Alliance round Orgrimmar: %s, %.0f yd hostile")
+        :format(past.status, hostileYards(past, 4)))
+    local into = NG:Route(k2, { 1389, -4368 }, { 1678, -4316 }, o)       -- the front gate to the flight master
+    check(into.status == "ok" and hostileYards(into, 4) > 150, ("Orgrimmar is hostile to the Alliance: %.0f yd")
+        :format(hostileYards(into, 4)))
+    done()
+end
+local ek = loadData("EasternKingdoms", 0, "Horde")
+if ek then
+    local o = { level = 40, mode = "auto", faction = "Horde" }
+    local near = NG:Route(ek, { -9801, 831 }, { -9068, 432 }, o)         -- Westfall border to Stormwind's gate, outside
+    check(near.status == "ok" and hostileYards(near, 8) < 40, ("Horde to Stormwind's gate: %s, %.0f yd hostile")
+        :format(near.status, hostileYards(near, 8)))
+    local into = NG:Route(ek, { -9068, 432 }, { -8841, 490 }, o)         -- the gate to the flight master
+    check(into.status == "ok" and hostileYards(into, 8) > 150, ("Stormwind is hostile to the Horde: %.0f yd")
+        :format(hostileYards(into, 8)))
+    done()
+end
