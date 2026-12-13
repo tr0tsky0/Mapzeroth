@@ -94,6 +94,11 @@ def main(argv):
     ap.add_argument("--no-hook", action="store_true")
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--only", default="", help="comma-separated query ids")
+    ap.add_argument("--set", action="append", default=[], help="Lua run before a pass (addon is the addon table);"
+                    " several: one pass each, after a warm-up pass")
+    ap.add_argument("--quiet", action="store_true", help="no line per query")
+    ap.add_argument("--pre", action="append", default=[], help="Lua run before the (hooked) pass")
+    ap.add_argument("--warm", action="store_true", help="a pass first to warm the region cache")
     args = ap.parse_args(argv)
     instances = [int(x) for x in args.instances.split(",")]
     import corpus
@@ -112,7 +117,30 @@ def main(argv):
     lua.execute(HOOK)
     P = lua.globals().PROFILE
     NG = addon.NavGround
+    NG.sync = True
     clock = lua.eval("os.clock")
+    if args.set:
+        args.no_hook = True
+        for setting in ["-- warm-up"] + args.set:
+            lua.execute(setting)
+            rows = run_pass(args, lua, NG, chosen, ends, instances, P, clock)
+            if setting != "-- warm-up":
+                print("== %s" % setting)
+                table(rows)
+        return 0
+    for code in args.pre:
+        lua.execute(code)
+    if args.warm:
+        hook, args.no_hook = args.no_hook, True
+        run_pass(args, lua, NG, chosen, ends, instances, P, clock)
+        args.no_hook = hook
+    rows = run_pass(args, lua, NG, chosen, ends, instances, P, clock)
+    table(rows)
+    hook_report(args, P)
+    return 0
+
+
+def run_pass(args, lua, NG, chosen, ends, instances, P, clock):
     rows = []
     for q in chosen:
         a, b = ends[q["id"]]
@@ -121,9 +149,9 @@ def main(argv):
         opts = lua.table_from({"level": q["level"], "mode": args.mode, "faction": q["faction"]})
         if not args.no_hook:
             P.start(1000)
-        t0 = clock()
+        t0 = time.perf_counter()
         got = NG.Route(NG, a[2], lua.table_from([a[0], a[1]]), lua.table_from([b[0], b[1]]), opts)
-        dt = (clock() - t0) * 1000
+        dt = (time.perf_counter() - t0) * 1000
         if not args.no_hook:
             P.stop()
         st = dict(NG.lastStats.items()) if NG.lastStats else {}
@@ -132,8 +160,13 @@ def main(argv):
         st["id"] = q["id"]
         st["status"] = got["status"]
         rows.append(st)
-        print("%-34s %-8s %7.0f ms  %s" % (q["id"], got["status"][:8], dt, " ".join(
-            "%s=%.0f" % (k, v) for k, v in sorted(st.items()) if k.endswith("Ms"))), flush=True)
+        if not args.quiet:
+            print("%-34s %-8s %7.0f ms  %s" % (q["id"], got["status"][:8], dt, " ".join(
+                "%s=%.0f" % (k, v) for k, v in sorted(st.items()) if k.endswith("Ms"))), flush=True)
+    return rows
+
+
+def table(rows):
     keys = sorted({k for r in rows for k in r if isinstance(r.get(k), float)})
     print()
     print("%-18s %9s %9s %9s" % ("phase/stat", "median", "p95", "sum"))
@@ -141,6 +174,9 @@ def main(argv):
         v = sorted(r.get(k, 0.0) for r in rows if r["status"] == "ok")
         if v:
             print("%-18s %9.1f %9.1f %9.0f" % (k, statistics.median(v), v[int(0.95 * (len(v) - 1))], sum(v)))
+
+
+def hook_report(args, P):
     if not args.no_hook:
         names = function_names((ROOT / "NavGround.lua").read_text(encoding="utf-8"))
         counts = dict(P.counts.items())

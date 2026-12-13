@@ -29,11 +29,13 @@ STUBS = r"""
 function UnitFactionGroup() return NAV_FACTION or "Alliance" end
 -- A query run as the game runs it: queued, then a slice at a time; the slices' longest and count.
 function NAV_SLICED(NG, inst, a, b, opts)
-    local got
+    local got, first
     NG.sliceStats.n, NG.sliceStats.max = 0, 0
+    local t0 = debugprofilestop()
+    opts.onStretch = function() if not first then first = debugprofilestop() - t0 end end
     NG:Sliced(function() return NG:Route(inst, a, b, opts) end, function(r) got = r end, function(e) error(e) end, "query")
     NG:Drain()
-    return got, NG.sliceStats.max, NG.sliceStats.n
+    return got, NG.sliceStats.max, NG.sliceStats.n, first or 0
 end
 """
 SLICE_MS = 5.0          # no slice over this much WoW-estimated work (harness ms x WOW_FACTOR)
@@ -212,13 +214,14 @@ def main(argv):
         ref = R.route(a[:2], b[:2], inst, q["faction"], q["level"], free=(mode == "fastest"))
         opts = lua.table_from({"level": q["level"], "mode": mode, "faction": q["faction"]})
         t0 = time.perf_counter()
-        got, smax, sn = sliced(NG, inst, lua.table_from([a[0], a[1]]), lua.table_from([b[0], b[1]]), opts)
+        got, smax, sn, first = sliced(NG, inst, lua.table_from([a[0], a[1]]), lua.table_from([b[0], b[1]]), opts)
         dt = (time.perf_counter() - t0) * 1000
         slices.append((smax * WOW_FACTOR, q["id"], mode, int(sn)))
         st = dict(NG.lastStats.items()) if NG.lastStats else {}
         row = dict(id=q["id"], kind=q["kind"], mode=mode, inst=inst, ref=ref["status"], lua=got["status"], ms=dt,
                    search=float(st.get("searchMs", 0) or 0), draw=float(st.get("drawMs", 0) or 0),
-                   unpack=float(st.get("unpackMs", 0) or 0), slice=smax * WOW_FACTOR, frames=int(sn))
+                   unpack=float(st.get("unpackMs", 0) or 0), slice=smax * WOW_FACTOR, frames=int(sn),
+                   first=float(first), locate=float(st.get("locateMs", 0) or 0))
         if ref["status"] == "ok" and got["status"] == "ok":
             rc, lc = float(ref["cost"]), float(got["cost"])
             row["cost_ref"], row["cost_lua"] = rc, lc
@@ -279,9 +282,20 @@ def main(argv):
         out.append("  as WoW estimate (x%d): median %.0f ms, p95 %.0f ms; frame-sliced at %d ms a frame: median %.0f"
                    " frames, p95 %.0f" % (WOW_FACTOR, med * WOW_FACTOR, p95 * WOW_FACTOR, 5,
                                           med * WOW_FACTOR / 5, p95 * WOW_FACTOR / 5))
-        for part in ("search", "unpack", "draw"):
+        for part in ("locate", "search", "unpack", "draw"):
             v = sorted(r[part] for r in both)
-            out.append("  %-6s median %.0f ms, p95 %.0f ms" % (part, statistics.median(v), v[int(0.95 * (len(v) - 1))]))
+            out.append("  %-6s median %.1f ms, p95 %.1f ms (search includes locating)" % (
+                part, statistics.median(v), v[int(0.95 * (len(v) - 1))]))
+        v = sorted(r["search"] * WOW_FACTOR for r in both)
+        f = sorted(r["first"] * WOW_FACTOR for r in both)
+        w = sorted(r["ms"] * WOW_FACTOR for r in both)
+        out.append("  WoW estimate: route priced median %.0f ms, p95 %.0f ms; first leg drawn median %.0f ms, p95 %.0f ms;"
+                   " line finished median %.0f ms, p95 %.0f ms of work" % (
+                       statistics.median(v), v[int(0.95 * (len(v) - 1))], statistics.median(f), f[int(0.95 * (len(f) - 1))],
+                       statistics.median(w), w[int(0.95 * (len(w) - 1))]))
+        fr = sorted(r["frames"] for r in both)
+        out.append("  over frames at the game's budget: line finished median %d frames (%.2f s at 60 fps), p95 %d (%.2f s)" % (
+            statistics.median(fr), statistics.median(fr) / 60, fr[int(0.95 * (len(fr) - 1))], fr[int(0.95 * (len(fr) - 1))] / 60))
     over = [s for s in slices if s[0] > SLICE_MS]
     if slices:
         sl = sorted(s[0] for s in slices)

@@ -82,6 +82,7 @@ SCALE = 8                     # coordinate and price units a yard
 TILE = 64.0                   # yd: the locate index's tiles
 HINT = 8.0                    # yd: the floor hints' tiles
 HUB_REACH = 2000.0            # yd: hub pairs priced offline
+VIA_SAVES = 20.0              # yd: fixed edges saving more ground than this are waypoints of the A* bound (NavGround.SHORTCUT)
 PRUNE = 0.02
 NONE24 = 0xFFFFFF
 NONE32 = 0xFFFFFFFF
@@ -311,6 +312,17 @@ class Pack:
             A = rg.ecls @ (sw * road) + rg.efix
             B = rg.ecls @ (sw * ~road)
             self.put("ep_" + FACS[f], rec(u16(q(A)), u16(q(B))), "edge prices, one faction" if f == 0 else "other")
+            if f == 0:
+                qa = q(A)
+        # the A* bound's waypoints: drops, lifts, doors and transitions that save more ground than they cost, worked
+        # out here from the packed (rounded) values just as NavGround did on loading before
+        qv = q(rg.vpt[:, :2])
+        src = np.repeat(np.arange(V), np.diff(rg.start))
+        kind = rg.ekind.astype(np.int64)
+        span = np.hypot(*(qv[src] - qv[rg.dst]).T) / SCALE
+        via = np.nonzero((kind >= 1) & (kind <= 4) & (span - qa / SCALE > VIA_SAVES))[0]
+        self.put("va", rec(i24(qv[src[via], 0]), i24(qv[src[via], 1]), i24(qv[rg.dst[via], 0]), i24(qv[rg.dst[via], 1]),
+                           u24(qa[via])) if len(via) else b"", "region graph")
         self.put("cvs", u24(cvs).tobytes(), "end tables")
         self.put("cv", u24(o).tobytes(), "end tables")
         # regions
@@ -554,8 +566,9 @@ class Pack:
 
     def build(self):
         t = time.time()
+        # (no end tables since Stage 3b: NavGround searches the end cells itself, as fast, and they were 30 MB)
         steps = (("polygons", self.polygons), ("region graph", self.region_graph), ("overlays", self.overlays),
-                 ("end tables", self.end_tables), ("hubs", self.hubs), ("locating", self.locate))
+                 ("hubs", self.hubs), ("locating", self.locate))
         for name, fn in steps:
             t0 = time.time()
             fn()
