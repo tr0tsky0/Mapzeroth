@@ -1,104 +1,104 @@
-Route corpus results 'navgraph', 2026-12-12 16:59, 1120 queries
+Route corpus results 'navgraph', 2026-12-13 01:02, 1122 queries
 
-== safest: 1120 queries
+== safest: 1122 queries
    ("all" and the kinds leave out the 37 queries with an end on ground the navmesh can't reach from the main ground: those are scored apart as "unreachable end")
-  all    n=1083 ok=1072 noroute=11  error=0   snapped far: 1
-         over 20 yd of blocked ground on the line: 469 (44%); an unbroken wall over 20 yd: 364; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.20, p90 2.13, max 16.0; over 2x: 127
+  all    n=1085 ok=1074 noroute=11  error=0   snapped far: 1
+         over 20 yd of blocked ground on the line: 485 (45%); an unbroken wall over 20 yd: 382; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.15, p90 2.06, max 15.9; over 2x: 116
          shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 107; same-zone walks via a border node: 0; near a hostile flight master: 135
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 4 yd; drops used: 120 routes; lifts: 13 routes
-         overlay search alone: median 55 ms, p95 109 ms; settled median 198, p95 1016
-         time: median 319 ms, p95 926 ms, max 3262 ms
+         doubling back: 87; same-zone walks via a border node: 0; near a hostile flight master: 132
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 19 yd; drops used: 145 routes; lifts: 10 routes
+         overlay search alone: median 59 ms, p95 125 ms; settled median 108, p95 713
+         time: median 691 ms, p95 2084 ms, max 8952 ms
   cross  n=157  ok=157  noroute=0   error=0   snapped far: 1
-         over 20 yd of blocked ground on the line: 88 (56%); an unbroken wall over 20 yd: 70; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.52, p90 3.80, max 16.0; over 2x: 42
+         over 20 yd of blocked ground on the line: 92 (59%); an unbroken wall over 20 yd: 79; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.47, p90 3.47, max 15.9; over 2x: 39
          shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 32; same-zone walks via a border node: 0; near a hostile flight master: 18
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 27 yd; drops used: 32 routes; lifts: 4 routes
-         overlay search alone: median 70 ms, p95 144 ms; settled median 490, p95 1958
-         time: median 698 ms, p95 1918 ms, max 3262 ms
+         doubling back: 22; same-zone walks via a border node: 0; near a hostile flight master: 20
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 39 yd; drops used: 39 routes; lifts: 1 routes
+         overlay search alone: median 73 ms, p95 151 ms; settled median 364, p95 1465
+         time: median 1581 ms, p95 4630 ms, max 6599 ms
   dest   n=249  ok=248  noroute=1   error=0   snapped far: 0
-         over 20 yd of blocked ground on the line: 113 (46%); an unbroken wall over 20 yd: 79; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.24, p90 1.83, max 4.7; over 2x: 18
+         over 20 yd of blocked ground on the line: 114 (46%); an unbroken wall over 20 yd: 78; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.18, p90 1.71, max 4.7; over 2x: 16
          shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 30; same-zone walks via a border node: 0; near a hostile flight master: 81
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 0 yd; drops used: 14 routes; lifts: 7 routes
-         overlay search alone: median 57 ms, p95 103 ms; settled median 259, p95 769
-         time: median 319 ms, p95 713 ms, max 961 ms
-  repro  n=16   ok=14   noroute=2   error=0   snapped far: 0
-         over 20 yd of blocked ground on the line: 9 (64%); an unbroken wall over 20 yd: 9; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.71, p90 5.29, max 6.3; over 2x: 5
+         doubling back: 20; same-zone walks via a border node: 0; near a hostile flight master: 80
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 4 yd; drops used: 27 routes; lifts: 7 routes
+         overlay search alone: median 64 ms, p95 133 ms; settled median 156, p95 682
+         time: median 707 ms, p95 1662 ms, max 2163 ms
+  repro  n=18   ok=16   noroute=2   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 12 (75%); an unbroken wall over 20 yd: 10; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.68, p90 5.87, max 7.6; over 2x: 6
+         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 3; same-zone walks via a border node: 0; near a hostile flight master: 1
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 37 yd; drops used: 1 routes; lifts: 1 routes
+         overlay search alone: median 153 ms, p95 949 ms; settled median 307, p95 1411
+         time: median 2482 ms, p95 8454 ms, max 8952 ms
+  unreachable end n=37   ok=26   noroute=11  error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 20 (77%); an unbroken wall over 20 yd: 17; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.39, p90 2.68, max 4.2; over 2x: 6
+         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 7; same-zone walks via a border node: 0; near a hostile flight master: 4
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 0 yd; drops used: 2 routes; lifts: 0 routes
+         overlay search alone: median 59 ms, p95 92 ms; settled median 146, p95 699
+         time: median 827 ms, p95 1852 ms, max 3123 ms
+  zone   n=661  ok=653  noroute=8   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 267 (41%); an unbroken wall over 20 yd: 215; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.11, p90 1.89, max 10.8; over 2x: 55
+         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 42; same-zone walks via a border node: 0; near a hostile flight master: 31
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 17 yd; drops used: 78 routes; lifts: 1 routes
+         overlay search alone: median 52 ms, p95 106 ms; settled median 71, p95 368
+         time: median 529 ms, p95 1462 ms, max 4747 ms
+
+== fastest: 1122 queries
+   ("all" and the kinds leave out the 37 queries with an end on ground the navmesh can't reach from the main ground: those are scored apart as "unreachable end")
+  all    n=1085 ok=1074 noroute=11  error=0   snapped far: 1
+         over 20 yd of blocked ground on the line: 483 (45%); an unbroken wall over 20 yd: 379; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.13, p90 2.05, max 15.8; over 2x: 114
+         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 90; same-zone walks via a border node: 0; near a hostile flight master: 135
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 18 yd; drops used: 147 routes; lifts: 9 routes
+         overlay search alone: median 54 ms, p95 111 ms; settled median 96, p95 692
+         time: median 307 ms, p95 914 ms, max 3044 ms
+  cross  n=157  ok=157  noroute=0   error=0   snapped far: 1
+         over 20 yd of blocked ground on the line: 92 (59%); an unbroken wall over 20 yd: 73; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.45, p90 3.47, max 15.8; over 2x: 39
+         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 22; same-zone walks via a border node: 0; near a hostile flight master: 18
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 39 yd; drops used: 41 routes; lifts: 1 routes
+         overlay search alone: median 70 ms, p95 133 ms; settled median 351, p95 1300
+         time: median 657 ms, p95 2196 ms, max 3044 ms
+  dest   n=249  ok=248  noroute=1   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 119 (48%); an unbroken wall over 20 yd: 84; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.17, p90 1.70, max 4.7; over 2x: 16
+         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
+         doubling back: 20; same-zone walks via a border node: 0; near a hostile flight master: 80
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 2 yd; drops used: 23 routes; lifts: 7 routes
+         overlay search alone: median 59 ms, p95 122 ms; settled median 138, p95 552
+         time: median 319 ms, p95 739 ms, max 1032 ms
+  repro  n=18   ok=16   noroute=2   error=0   snapped far: 0
+         over 20 yd of blocked ground on the line: 12 (75%); an unbroken wall over 20 yd: 10; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.67, p90 5.76, max 7.6; over 2x: 6
          shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
          doubling back: 5; same-zone walks via a border node: 0; near a hostile flight master: 1
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 52 yd; drops used: 2 routes; lifts: 1 routes
-         overlay search alone: median 97 ms, p95 311 ms; settled median 486, p95 1770
-         time: median 800 ms, p95 1929 ms, max 2899 ms
-  unreachable end n=37   ok=26   noroute=11  error=0   snapped far: 0
-         over 20 yd of blocked ground on the line: 21 (81%); an unbroken wall over 20 yd: 19; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.40, p90 3.44, max 4.3; over 2x: 7
-         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 8; same-zone walks via a border node: 0; near a hostile flight master: 4
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 0 yd; drops used: 3 routes; lifts: 0 routes
-         overlay search alone: median 56 ms, p95 91 ms; settled median 163, p95 890
-         time: median 351 ms, p95 790 ms, max 1301 ms
-  zone   n=661  ok=653  noroute=8   error=0   snapped far: 0
-         over 20 yd of blocked ground on the line: 259 (40%); an unbroken wall over 20 yd: 206; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.16, p90 1.93, max 10.7; over 2x: 62
-         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 40; same-zone walks via a border node: 0; near a hostile flight master: 35
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 2 yd; drops used: 72 routes; lifts: 1 routes
-         overlay search alone: median 51 ms, p95 94 ms; settled median 137, p95 669
-         time: median 266 ms, p95 689 ms, max 2110 ms
-
-== fastest: 1120 queries
-   ("all" and the kinds leave out the 37 queries with an end on ground the navmesh can't reach from the main ground: those are scored apart as "unreachable end")
-  all    n=1083 ok=1072 noroute=11  error=0   snapped far: 1
-         over 20 yd of blocked ground on the line: 484 (45%); an unbroken wall over 20 yd: 381; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.14, p90 2.04, max 16.0; over 2x: 111
-         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 92; same-zone walks via a border node: 0; near a hostile flight master: 134
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 16 yd; drops used: 148 routes; lifts: 9 routes
-         overlay search alone: median 49 ms, p95 93 ms; settled median 97, p95 649
-         time: median 291 ms, p95 877 ms, max 3001 ms
-  cross  n=157  ok=157  noroute=0   error=0   snapped far: 1
-         over 20 yd of blocked ground on the line: 93 (59%); an unbroken wall over 20 yd: 73; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.47, p90 3.47, max 16.0; over 2x: 38
-         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 24; same-zone walks via a border node: 0; near a hostile flight master: 17
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 38 yd; drops used: 41 routes; lifts: 1 routes
-         overlay search alone: median 61 ms, p95 114 ms; settled median 361, p95 1354
-         time: median 650 ms, p95 2098 ms, max 3001 ms
-  dest   n=249  ok=248  noroute=1   error=0   snapped far: 0
-         over 20 yd of blocked ground on the line: 117 (47%); an unbroken wall over 20 yd: 82; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.17, p90 1.69, max 4.7; over 2x: 14
-         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 26; same-zone walks via a border node: 0; near a hostile flight master: 82
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 0 yd; drops used: 22 routes; lifts: 7 routes
-         overlay search alone: median 52 ms, p95 95 ms; settled median 151, p95 533
-         time: median 304 ms, p95 653 ms, max 902 ms
-  repro  n=16   ok=14   noroute=2   error=0   snapped far: 0
-         over 20 yd of blocked ground on the line: 11 (79%); an unbroken wall over 20 yd: 10; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.70, p90 5.01, max 5.9; over 2x: 5
-         shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 4; same-zone walks via a border node: 0; near a hostile flight master: 1
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 46 yd; drops used: 4 routes; lifts: 1 routes
-         overlay search alone: median 64 ms, p95 130 ms; settled median 324, p95 1408
-         time: median 529 ms, p95 1457 ms, max 2380 ms
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 38 yd; drops used: 4 routes; lifts: 1 routes
+         overlay search alone: median 68 ms, p95 137 ms; settled median 308, p95 1411
+         time: median 659 ms, p95 2049 ms, max 2650 ms
   unreachable end n=37   ok=26   noroute=11  error=0   snapped far: 0
          over 20 yd of blocked ground on the line: 20 (77%); an unbroken wall over 20 yd: 18; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.45, p90 3.28, max 4.3; over 2x: 7
+         drawn / straight: median 1.36, p90 2.60, max 4.2; over 2x: 6
          shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 7; same-zone walks via a border node: 0; near a hostile flight master: 3
+         doubling back: 5; same-zone walks via a border node: 0; near a hostile flight master: 4
          off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 0 yd; drops used: 2 routes; lifts: 0 routes
-         overlay search alone: median 51 ms, p95 85 ms; settled median 128, p95 594
-         time: median 343 ms, p95 912 ms, max 1331 ms
+         overlay search alone: median 57 ms, p95 93 ms; settled median 128, p95 594
+         time: median 327 ms, p95 914 ms, max 1149 ms
   zone   n=661  ok=653  noroute=8   error=0   snapped far: 0
-         over 20 yd of blocked ground on the line: 263 (40%); an unbroken wall over 20 yd: 216; over 1 yd off the navmesh: 0 (0 yd in all)
-         drawn / straight: median 1.11, p90 1.84, max 10.5; over 2x: 54
+         over 20 yd of blocked ground on the line: 260 (40%); an unbroken wall over 20 yd: 212; over 1 yd off the navmesh: 0 (0 yd in all)
+         drawn / straight: median 1.10, p90 1.85, max 10.4; over 2x: 53
          shown vs priced time off by over 20%: 0; line drawn faster than 15 yd/s of shown time: 0
-         doubling back: 38; same-zone walks via a border node: 0; near a hostile flight master: 34
-         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 15 yd; drops used: 81 routes; lifts: 0 routes
-         overlay search alone: median 45 ms, p95 81 ms; settled median 63, p95 310
-         time: median 234 ms, p95 643 ms, max 1835 ms
+         doubling back: 43; same-zone walks via a border node: 0; near a hostile flight master: 36
+         off the navmesh over 1 yd: 0, total 0 yd, max 0 yd; swum: median 15 yd; drops used: 79 routes; lifts: 0 routes
+         overlay search alone: median 49 ms, p95 97 ms; settled median 64, p95 317
+         time: median 235 ms, p95 639 ms, max 1960 ms
 

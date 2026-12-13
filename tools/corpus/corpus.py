@@ -92,6 +92,8 @@ REPROS = [
     ("freewind_climb", "Horde", 28, 1441, 32.0, 21.0, 1441, 46.0, 50.0, "Freewind mesa: no lift modelled"),
     ("stv_coast", "Horde", 37, 1434, 32.0, 29.0, 1434, 27.5, 77.0, "long north-south run"),
     ("feathermoon_swim", "Alliance", 45, 1444, 30.8, 43.2, 1444, 36.5, 56.4, "island to mainland timed as a walk"),
+    ("hyjal_talonbranch", "Alliance", 40, 1448, 62.5, 24.2, 2482, 60.0, 50.0,
+     "Hyjal only by Darkwhisper Gorge; plan walked border to border back and forth (2026-12-13)"),
 ]
 
 

@@ -16,6 +16,7 @@ repro_lights_hope	repro	Alliance	58	1423	0.6	0.6	1423	0.814	0.582		town node 190
 repro_freewind_climb	repro	Horde	28	1441	0.32	0.21	1441	0.46	0.5		Freewind mesa: no lift modelled
 repro_stv_coast	repro	Horde	37	1434	0.32	0.29	1434	0.275	0.77		long north-south run
 repro_feathermoon_swim	repro	Alliance	45	1444	0.308	0.432	1444	0.365	0.564		island to mainland timed as a walk
+repro_hyjal_talonbranch	repro	Alliance	40	1448	0.625	0.242	2482	0.6	0.5		Hyjal only by Darkwhisper Gorge; plan walked border to border back and forth (2026-12-13)
 zone_1411_00	zone	Horde	5	1411	0.8187	0.7547	1411	0.8721	0.7357		
 zone_1411_01	zone	Horde	5	1411	0.7329	0.7154	1411	0.7763	0.8411		
 zone_1411_02	zone	Horde	5	1411	0.8945	0.8854	1411	0.9507	0.2363		
