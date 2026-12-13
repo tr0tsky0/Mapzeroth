@@ -45,7 +45,7 @@ local NONE24, NONE32 = 16777215, 4294967295
 local clock = debugprofilestop or function() return os.clock() * 1000 end
 local sliceStart, slicing = 0, false
 local work, nextCheck = 0, 0
-local CHECK = 4                   -- Tick()s between looks at the clock
+local CHECK = 2                   -- Tick()s between looks at the clock
 
 -- Called often from the hot loops: inside a sliced run, yields when the frame's budget is spent.
 -- Phase times of the current query (ms), for profiling: NavGround.lastStats gets them.
@@ -1360,55 +1360,75 @@ end
 -- polygons' mean price. Returns the corridor or nil.
 local function dsearch(q, regs, pa, a, pb, b, band)
     local c = q.c
-    local price = {}
+    -- Per-polygon state in pages of 256 polygons (a long walk's search reaches tens of thousands: one hash table that
+    -- size rehashes in one go, a frame's worth). Page[li * 8 + 1..8]: cost, polygon before, portal point x, y, z,
+    -- settled, inside the regions searched (true/false, nil not yet asked), price.
+    local S = {}
+    local function slot(p)
+        local li = p % 256
+        local pg = (p - li) / 256
+        local P = S[pg]
+        if not P then
+            P = {}
+            S[pg] = P
+        end
+        return P, li * 8
+    end
     local function pp(p)
-        local v = price[p]
+        local P, o = slot(p)
+        local v = P[o + 8]
         if not v then
             local z = regionZone(c, regionOf(c, p))
             local cl = polyClass(c, p)
             -- as router.detour_walk: a swum polygon's price counts its swimming twice (class price and base.swim)
             v = classPrice(c, band[z] or 0, q.f, cl) * (cl % 2 == 1 and 1.5 or 1)
-            price[p] = v
+            P[o + 8] = v
         end
         return v
     end
-    -- the polygons searched: those of the regions given (and the two ends), each region decoded when reached
-    local inside = { [pa] = true, [pb] = true }
-    local function allowed(v)
-        local k = inside[v]
-        if k == nil then
-            k = regs[regionOf(c, v)] == true
-            inside[v] = k
-        end
-        return k
+    do
+        local P, o = slot(pa)
+        P[o + 1], P[o + 3], P[o + 4], P[o + 5], P[o + 7] = 0, a[1], a[2], a[3], true
+        P, o = slot(pb)
+        P[o + 7] = true
     end
-    local g, pred, pos, done = { [pa] = 0 }, {}, { [pa] = { a[1], a[2], a[3] } }, {}
     local H = newHeap()
-    local function d3(p1, x, y, z) return sqrt((p1[1] - x) ^ 2 + (p1[2] - y) ^ 2 + (p1[3] - z) ^ 2) end
-    H:push(NavGround.HWEIGHT * d3(a, b[1], b[2], b[3]), pa, pa)
+    local function d3(x1, y1, z1, x, y, z) return sqrt((x1 - x) ^ 2 + (y1 - y) ^ 2 + (z1 - z) ^ 2) end
+    local bx, by, bz = b[1], b[2], b[3]
+    local HW = NavGround.HWEIGHT
+    H:push(HW * d3(a[1], a[2], a[3], bx, by, bz), pa, pa)
     local settled, relaxed = 0, 0
     while H.n > 0 do
         local _, _, u = H:pop()
-        if not done[u] then
-            done[u] = true
+        local PU, ou = slot(u)
+        if not PU[ou + 6] then
+            PU[ou + 6] = true
             settled = settled + 1
             if u == pb then break end
             local ls = polyLinks(c, u)
-            local pu = pos[u]
+            local ux, uy, uz, gu = PU[ou + 3], PU[ou + 4], PU[ou + 5], PU[ou + 1]
             for k = 0, #ls / 5 - 1 do
                 local v = ls[k * 5 + 2]
-                if not done[v] and allowed(v) then
-                    relaxed = relaxed + 1
-                    if not g[v] then
-                        local mx, my, mz = portalMid(c, u, v)
-                        pos[v] = { mx, my, mz }
+                local PV, ov = slot(v)
+                if not PV[ov + 6] then
+                    local inside = PV[ov + 7]
+                    if inside == nil then
+                        inside = regs[regionOf(c, v)] == true
+                        PV[ov + 7] = inside
                     end
-                    local m = pos[v]
-                    local cost = g[u] + d3(pu, m[1], m[2], m[3]) * 0.5 * (pp(u) + pp(v))
-                    if v == pb then cost = cost + d3(m, b[1], b[2], b[3]) * pp(v) end
-                    if cost < (g[v] or huge) then
-                        g[v], pred[v] = cost, u
-                        H:push(cost + (v == pb and 0 or NavGround.HWEIGHT * d3(m, b[1], b[2], b[3])), v, v)
+                    if inside then
+                        relaxed = relaxed + 1
+                        local mx, my, mz = PV[ov + 3], PV[ov + 4], PV[ov + 5]
+                        if not PV[ov + 1] then
+                            mx, my, mz = portalMid(c, u, v)
+                            PV[ov + 3], PV[ov + 4], PV[ov + 5] = mx, my, mz
+                        end
+                        local cost = gu + d3(ux, uy, uz, mx, my, mz) * 0.5 * (pp(u) + pp(v))
+                        if v == pb then cost = cost + d3(mx, my, mz, bx, by, bz) * pp(v) end
+                        if cost < (PV[ov + 1] or huge) then
+                            PV[ov + 1], PV[ov + 2] = cost, u
+                            H:push(cost + (v == pb and 0 or HW * d3(mx, my, mz, bx, by, bz)), v, v)
+                        end
                     end
                 end
             end
@@ -1417,9 +1437,16 @@ local function dsearch(q, regs, pa, a, pb, b, band)
     end
     q.stats.drawSettled = (q.stats.drawSettled or 0) + settled
     q.stats.drawRelaxed = (q.stats.drawRelaxed or 0) + relaxed
-    if pb ~= pa and not pred[pb] then return nil end
+    local function predOf(p)
+        local P, o = slot(p)
+        return P[o + 2]
+    end
+    if pb ~= pa and not predOf(pb) then return nil end
     local rev = { pb }
-    while rev[#rev] ~= pa do rev[#rev + 1] = pred[rev[#rev]] end
+    while rev[#rev] ~= pa do
+        rev[#rev + 1] = predOf(rev[#rev])
+        if #rev % 64 == 0 then Tick() end
+    end
     local cor = {}
     for i = #rev, 1, -1 do cor[#cor + 1] = rev[i] end
     return cor
@@ -1748,10 +1775,16 @@ function NavGround:OneToMany(instance, a, targets, opts)
         end
         for w = 1, #A do via[w] = CC[w] + lb[w] end
     end
-    local hc = {}
+    -- Per-vertex working state in pages of 256 vertices: a hash table of 100,000 keys rehashes (and is marked by the
+    -- garbage collector) in one go, tens of ms. HP[page][i] the A* bound; DP[page][i * 4 + 1..4] the distance, the
+    -- vertex before (false: a start; "table": through the start cell's table), how ("e" an edge, "c"/"z" a cell or
+    -- zone overlay) and which.
+    local HP, DP = {}, {}
     local ngoal, nA = #gx, #A
     local function h(v)
-        local d = hc[v]
+        local li = v % 256
+        local T = HP[(v - li) / 256]
+        local d = T and T[li]
         if d then return d end
         if ngoal == 0 then return 0 end
         local x, y = VertexXY(c, v)
@@ -1765,19 +1798,40 @@ function NavGround:OneToMany(instance, a, targets, opts)
             local e = sqrt((aw[1] - x) ^ 2 + (aw[2] - y) ^ 2) + via[w]
             if e < d then d = e end
         end
-        hc[v] = d
+        if not T then
+            T = {}
+            HP[(v - li) / 256] = T
+        end
+        T[li] = d
         return d
     end
-    -- how each vertex was reached: prev[v] the vertex before (false: a start; "table": through the start cell's
-    -- table), pk[v] how ("e" an edge, "c"/"z" a cell or zone overlay), pj[v] which. Numbers and strings only: a table
-    -- per vertex was garbage the collector then spent whole frames on.
-    local dist, prev, pk, pj = {}, {}, {}, {}
+    local function distOf(v)
+        local li = v % 256
+        local P = DP[(v - li) / 256]
+        return P and P[li * 4 + 1] or huge
+    end
+    local function reach(v, d, p, k, j)
+        local li = v % 256
+        local P = DP[(v - li) / 256]
+        if not P then
+            P = {}
+            DP[(v - li) / 256] = P
+        end
+        local o = li * 4
+        P[o + 1], P[o + 2], P[o + 3], P[o + 4] = d, p, k, j
+    end
+    local function prevOf(v)
+        local li = v % 256
+        local P = DP[(v - li) / 256]
+        if not P then return nil end
+        local o = li * 4
+        return P[o + 2], P[o + 3], P[o + 4]
+    end
     local H = newHeap()
     for v, w in pairs(satt) do
         local d = price(w[2], rsZone)
-        if d < (dist[v] or huge) then
-            dist[v] = d
-            prev[v] = false
+        if d < distOf(v) then
+            reach(v, d, false)
             H:push(d + h(v), d, v)
         end
     end
@@ -1800,7 +1854,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
         -- this cell's table: it is seeded as it is, and its cell searched on the base graph.
         baseCells = {}
         local seeds = {}
-        for v in pairs(satt) do seeds[v] = dist[v] end
+        for v in pairs(satt) do seeds[v] = distOf(v) end
         local off, step = tableBlock(q, "et", cS, band[regionZone(c, rs)] or 0)
         local k = boundaryCount(c, "c", cS)
         H = newHeap()
@@ -1830,8 +1884,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
             end
         end
         for b, d in pairs(seeded) do
-            dist[b] = d
-            if seeds[b] and vCell(c, b) ~= cS then prev[b] = false else prev[b] = "table" end
+            reach(b, d, (seeds[b] and vCell(c, b) ~= cS) and false or "table")
             H:push(d + h(b), d, b)
         end
         startTable = { seeds = seeds, cell = cS }
@@ -1887,7 +1940,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
     for _ in pairs(best) do nbest = nbest + 1 end
     while H.n > 0 do
         local key, d, u = H:pop()
-        if d <= (dist[u] or huge) then
+        if d <= distOf(u) then
             if nbest > 0 and nbest >= open then
                 local mx = 0
                 for _, bb in pairs(best) do if bb[1] > mx then mx = bb[1] end end
@@ -1929,9 +1982,15 @@ function NavGround:OneToMany(instance, a, targets, opts)
                             local v = U24(bv, (b0 + c1 + c2 * 256) * 3)
                             local nd = d + (w1 + w2 * 256 + w3 * 65536) / scale
                             relaxed = relaxed + 1
-                            if nd < (dist[v] or huge) then
-                                dist[v] = nd
-                                prev[v], pk[v], pj[v] = u, lvl, gu
+                            local li = v % 256
+                            local P = DP[(v - li) / 256]
+                            local o = li * 4
+                            if nd < (P and P[o + 1] or huge) then
+                                if not P then
+                                    P = {}
+                                    DP[(v - li) / 256] = P
+                                end
+                                P[o + 1], P[o + 2], P[o + 3], P[o + 4] = nd, u, lvl, gu
                                 H:push(nd + h(v), nd, v)
                             end
                             if e % 8 == 7 then Tick() end
@@ -1951,9 +2010,15 @@ function NavGround:OneToMany(instance, a, targets, opts)
                     local a1, a2, b1, b2 = sbyte(ep, j * 4 + 1, j * 4 + 4)
                     local nd = d + ((a1 + a2 * 256) + offOf[sbyte(ez, j + 1)] * (b1 + b2 * 256)) / scale
                     relaxed = relaxed + 1
-                    if nd < (dist[v] or huge) then
-                        dist[v] = nd
-                        prev[v], pk[v], pj[v] = u, "e", j
+                    local li = v % 256
+                    local P = DP[(v - li) / 256]
+                    local o = li * 4
+                    if nd < (P and P[o + 1] or huge) then
+                        if not P then
+                            P = {}
+                            DP[(v - li) / 256] = P
+                        end
+                        P[o + 1], P[o + 2], P[o + 3], P[o + 4] = nd, u, "e", j
                         H:push(nd + h(v), nd, v)
                     end
                 end
@@ -1992,7 +2057,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
                 local v = endv
                 local first
                 while true do
-                    local p = prev[v]
+                    local p, pkv, pjv = prevOf(v)
                     if p == false or p == nil then first = v; break end
                     if p == "table" then
                         -- the start cell's part, by a search held to the cell from the start's vertices
@@ -2005,7 +2070,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
                         first = seq[#seq]
                         break
                     end
-                    chain[#chain + 1] = { p, v, pk[v], pj[v] }
+                    chain[#chain + 1] = { p, v, pkv, pjv }
                     v = p
                 end
                 local ordered = {}
