@@ -2254,11 +2254,22 @@ end
 
 -- The continent's data for a place's world position, with the player's faction's prices: c, x, y. Not loaded yet:
 -- nil, and the load is queued.
+local function hubSpot(c, place, x, y)
+    local h = place.id and c.hubIndex[place.id]
+    if h and place.id:find("^BORDER_") then
+        return I24(c.N.hx, h * 6) / c.scale, I24(c.N.hx, h * 6 + 3) / c.scale
+    end
+    return x, y
+end
+
 local function continentAt(place, ctx)
     local x, y, inst = worldOf(place)
     if not (x and inst and CONTINENTS[inst]) then return nil end
     local c = NavGround:Ensure(inst)
     if not (c and c.fac[factionLetter(ctx and ctx.faction)]) then return nil end
+    -- a hub stands where the pack put it: a border crossing on a ledge the walkable ground doesn't reach was moved
+    -- onto the nearest walkable ground (pack.py hubs)
+    x, y = hubSpot(c, place, x, y)
     return c, x, y
 end
 
@@ -2275,6 +2286,7 @@ function NavGround:WalkPrices(ctx, from, places)
     local r2 = self.REACH * self.REACH
     for i, p in ipairs(places) do
         local x, y, inst = worldOf(p)
+        if x and inst == c.instance then x, y = hubSpot(c, p, x, y) end
         if x and inst == c.instance and (x - fx) ^ 2 + (y - fy) ^ 2 <= r2 then
             targets[#targets + 1] = { x, y }
             ids[#ids + 1] = p.id or (x .. "," .. y)

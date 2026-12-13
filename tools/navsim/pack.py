@@ -82,6 +82,7 @@ SCALE = 8                     # coordinate and price units a yard
 TILE = 64.0                   # yd: the locate index's tiles
 HINT = 8.0                    # yd: the floor hints' tiles
 HUB_REACH = 2000.0            # yd: hub pairs priced offline
+BORDER_SNAP = 100.0           # yd: a border crossing with no main ground within FAR_SNAP is moved onto the nearest this close
 VIA_SAVES = 20.0              # yd: fixed edges saving more ground than this are waypoints of the A* bound (NavGround.SHORTCUT)
 PRUNE = 0.02
 NONE24 = 0xFFFFFF
@@ -425,12 +426,23 @@ class Pack:
         nodes = [n for n in r.nodes if n["instance"] == self.instance and not n["id"].startswith(DEST_PREFIXES)]
         hubs, att_out, att_in = [], [], []
         missed = []
+        moved = {}
         for n in nodes:
             s = c.snap(n["x"], n["y"], None)
+            if s is None and n["id"].startswith("BORDER_"):
+                # The border point stands on a ledge or ridge piece the main ground doesn't reach (Un'Goro to
+                # Silithus, Hyjal to Winterspring...): the hub moves onto the nearest main ground, and NavGround
+                # walks a step to or from the border there (hx holds where it moved to).
+                p = c.res.poly(n["x"], n["y"], None, r=BORDER_SNAP)
+                if p is not None:
+                    poly, dist, _ = p
+                    pt = c.on_poly(poly, n["x"], n["y"])
+                    s = (poly, pt, dist)
+                    moved[n["id"]] = (float(pt[0]), float(pt[1]), round(float(dist)))
             if s is None:
                 missed.append(n["id"])
                 continue
-            hubs.append(n)
+            hubs.append(dict(n, x=moved[n["id"]][0], y=moved[n["id"]][1]) if n["id"] in moved else n)
             sp, spt, _ = s
             rs, satt = c.attach(sp, spt)
             rt, tatt = c.attach(sp, spt, reverse=True)
@@ -485,7 +497,7 @@ class Pack:
                         vals.append(NONE24 if best >= 1e29 else min(int(round(best * SCALE)), NONE24 - 1))
                 per[cfg] = u24(vals).tobytes()
             self.put("hp_" + FACS[f], per, "hub tables, one faction" if f == 0 else "other")
-        self.stats_hub = dict(hubs=H, pairs=int(hps[-1]), configs=len(cfgs), missed=missed,
+        self.stats_hub = dict(hubs=H, pairs=int(hps[-1]), configs=len(cfgs), missed=missed, moved=moved,
                               seconds=round(time.time() - t0, 1))
 
     # -------------------------------------------------------------- locating
