@@ -36,6 +36,9 @@ function MapRoute:DrawnPath(step)
     if ground then return ground.points end
     local interim = NG and NG:LinePoints(step)          -- the last line to the same end, while this one is drawn
     if interim then return interim end
+    -- the ground router's line is coming: its two ends meanwhile (the planner's nodes between them are only how its
+    -- graph got there, and RoadNet's graphs aren't built for it)
+    if NG and #path >= 2 and NG:Covers(path[1]) then return { path[1], path[#path] } end
     if not addon.RoadNet then return path end
     local k = addon.RoadNet:Offroad()
     if step.drawnPath and step.drawnFrom == path and step.drawnCount == #path and step.drawnK == k then return step.drawnPath end
@@ -48,9 +51,12 @@ end
 -- in them), and the map and minimap draw it.
 function MapRoute.GroundDrawn(step)
     local g = step.ground
-    if g and g.cost and g.cost > 0 and step.seconds and not g.retimed then
+    -- The step's seconds are its priced yards at the player's speed; the line's are its own yards at that speed. A run
+    -- of walks merged into one step (Pathfinder:CollapseSteps) was priced as the sum of its parts.
+    local priced = step.pricedYards or (g and g.cost)
+    if g and priced and priced > 0 and step.seconds and not g.retimed then
         g.retimed = true
-        step.seconds = step.seconds * g.seconds * addon.NavGround.RUN / g.cost
+        step.seconds = step.seconds * g.seconds * addon.NavGround.RUN / priced
     end
     if addon.RouteLines and addon.RouteLines.Redraw then addon.RouteLines:Redraw(true) end
     if addon.MinimapLines and addon.MinimapLines.Update then addon.MinimapLines:Update() end

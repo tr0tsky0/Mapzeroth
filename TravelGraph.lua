@@ -517,6 +517,8 @@ end
 -- the player's mode. nil when there is no way round.
 local function spotWalkYards(a, b, dist)
     local roads = addon.RoadNet
+    local NG = addon.NavGround
+    if NG and NG:Covers(a) then roads = nil end        -- the ground router's answer is coming: no RoadNet graphs meanwhile
     if roads and addon.RoadBlocked then
         local ax, ay, ac = worldPos(a)
         local bx, by, bc = worldPos(b)
@@ -553,6 +555,7 @@ local function spotWalks(spot, nodes, fromSpot, ctx)
     end
     local out, blocked = {}, {}
     local roads = addon.RoadNet
+    if addon.NavGround and addon.NavGround:Covers(spot) then roads = nil end    -- as spotWalkYards
     local walls = roads and addon.RoadBlocked
     local sx, sy, sc = worldPos(spot)
     local closest, closestDist
@@ -632,6 +635,7 @@ end
 -- are read-only: the search copies a step before changing it and nothing else touches one.
 local MAX_EDGE_CACHES = 4
 local edgeCaches, edgeCacheKeys = {}, {}
+function TravelGraph:EdgeCacheCount() return #edgeCacheKeys end   -- for /mzr ground
 TravelGraph.materialiseCount = 0    -- for tests: how many times a geometry was turned into edge tables (cache misses)
 
 -- What is true of a World generation whatever the context: the authored-edge set, and an outdoor and an
@@ -680,15 +684,21 @@ local function edgesFor(outdoorSpeed, outdoorIcon, indoorSpeed, indoorIcon, walk
         local edges = {}
         local speed, icon
         local ground = hubs and hubs[from]
+        -- With the ground router's walks, a trainer, bank or vendor is somewhere a walk ends, never one it passes
+        -- through: walks through them were priced on the old estimates, node to node, and the run drawn as one
+        -- ground search cost far more than it was chosen on (Ironforge to Hyjal, Stage 3 in-game test).
+        local through = not (hubs and addon.NavGround.DestinationOnly(from))
         for _, e in ipairs(list) do
             local to, dtf, kind = e[1], e[2], e[3]
             if kind == "walk" then dtf = (ground and ground[to]) or entryYards(e, mode) end
-            if kind == "walk" and not dtf then
+            if kind == "walk" and not through then
+                -- not a way on
+            elseif kind == "walk" and not dtf then
                 -- no way on foot in this mode
             elseif kind == "fly" then
                 if not walkOnly then edges[#edges + 1] = { from = from, to = to, cost = dtf, method = "fly" } end
             elseif kind == "gate" then
-                edges[#edges + 1] = { from = from, to = to, cost = 0, method = "walk" }
+                edges[#edges + 1] = { from = from, to = to, cost = 0, method = "walk", yards = 0 }
             else
                 if not speed then
                     if World:GetFlag(World:GetNodeContainer(from), "indoor") then
@@ -697,7 +707,8 @@ local function edgesFor(outdoorSpeed, outdoorIcon, indoorSpeed, indoorIcon, walk
                         speed, icon = outdoorSpeed, outdoorIcon
                     end
                 end
-                edges[#edges + 1] = { from = from, to = to, cost = dtf / speed, method = "walk", iconSource = icon }
+                edges[#edges + 1] = { from = from, to = to, cost = dtf / speed, method = "walk", iconSource = icon,
+                    yards = dtf }
             end
         end
         cached[from] = edges
@@ -705,7 +716,9 @@ local function edgesFor(outdoorSpeed, outdoorIcon, indoorSpeed, indoorIcon, walk
 
     edgeCaches[key] = cached
     edgeCacheKeys[#edgeCacheKeys + 1] = key
-    if #edgeCacheKeys > MAX_EDGE_CACHES then edgeCaches[table.remove(edgeCacheKeys, 1)] = nil end
+    -- With the ground router, every new set of hub walks is a new key (~10 MB each): only the last two are kept.
+    local keep = hubKey and 2 or MAX_EDGE_CACHES
+    while #edgeCacheKeys > keep do edgeCaches[table.remove(edgeCacheKeys, 1)] = nil end
     return cached
 end
 
@@ -713,7 +726,7 @@ function TravelGraph:Build(ctx)
     local World = addon.World
     local adjacency = {}
 
-    local function link(from, to, cost, method, source, overridesPhase, inPhase, iconSource)
+    local function link(from, to, cost, method, source, overridesPhase, inPhase, iconSource, yards)
         local list = adjacency[from]
         if not list then
             list = {}
@@ -723,6 +736,7 @@ function TravelGraph:Build(ctx)
             from = from, to = to, cost = cost, method = method,
             source = source, overridesPhase = overridesPhase, inPhase = inPhase, iconSource = iconSource,
             fare = source and source.fare,           -- copper, for a flight
+            yards = yards,                           -- a walk's priced yards (MapRoute.GroundDrawn times its line by them)
         }
     end
 
@@ -746,29 +760,35 @@ function TravelGraph:Build(ctx)
     -- a reverse next to an authored one would let the search take the cheaper of the two.
     local facts = factsForWorld()
     local authored = facts.authored
+    local hubs, hubKey
+    if addon.NavGround then hubs, hubKey = addon.NavGround:HubWalks(ctx) end
     -- A ghost walks: no flights, ships, portals, teleports or hearthstone, and no mount (GetGroundSpeed).
     local ghost = ctx.ghost
     for _, edge in ipairs(addon.Edges or {}) do
         if (not ghost or edge.method == "walk") and addon:MeetsRequirements(edge.requirements, ctx) and not hostile(edge) then
             local a, b = World:GetNode(edge.from), World:GetNode(edge.to)
-            local cost, icon = edge.cost, nil
+            local cost, icon, yards = edge.cost, nil, nil
             if cost == nil and a and b then
                 local dist = TravelGraph.DistanceProvider(a, b)
                 local speed
                 speed, icon = addon:GetGroundSpeed(World:GetNodeContainer(a.id), ctx)
                 -- A tunnel walked in game carries its own factor (Borders.lua's pathFactor); others average the two maps'.
-                cost = dist and (dist * (edge.pathFactor or pathFactor(a, b)) / speed) or (edge.method == "walk" and addon.UNMEASURED_WALK_SECONDS or nil)
+                yards = dist and dist * (edge.pathFactor or pathFactor(a, b))
+                -- a border crossing between two of the ground router's hubs: its price (the reverse is priced alike)
+                local g = edge.method == "walk" and hubs and hubs[edge.from] and hubs[edge.from][edge.to]
+                if g then yards = g end
+                cost = yards and (yards / speed) or (edge.method == "walk" and addon.UNMEASURED_WALK_SECONDS or nil)
             elseif cost and edge.method == "taxi" then
                 cost = cost / addon:GetFlightSpeedMultiplier(ctx)
             end
             if cost then
                 cost = cost + loadingCost(edge, ctx)
                 if not unfound(edge, edge.to) then
-                    link(edge.from, edge.to, cost, edge.method, edge, edge.overridesPhase, edge.inPhase, icon)
+                    link(edge.from, edge.to, cost, edge.method, edge, edge.overridesPhase, edge.inPhase, icon, yards)
                 end
                 local reverseAuthored = authored[edge.to .. "|" .. edge.from .. "|" .. edge.method]
                 if not edge.oneway and not reverseAuthored and not unfound(edge, edge.from) then
-                    link(edge.to, edge.from, cost, edge.method, edge, edge.overridesPhase, edge.inPhase, icon)
+                    link(edge.to, edge.from, cost, edge.method, edge, edge.overridesPhase, edge.inPhase, icon, yards)
                 end
             end
         end
@@ -780,8 +800,6 @@ function TravelGraph:Build(ctx)
     local outdoorSpeed, outdoorIcon = addon:GetGroundSpeed(facts.outdoor, ctx)
     local indoorSpeed, indoorIcon
     if facts.indoor then indoorSpeed, indoorIcon = addon:GetGroundSpeed(facts.indoor, ctx) end
-    local hubs, hubKey
-    if addon.NavGround then hubs, hubKey = addon.NavGround:HubWalks(ctx) end
     for from, edges in pairs(edgesFor(outdoorSpeed, outdoorIcon, indoorSpeed, indoorIcon, ghost, hubs, hubKey)) do
         local list = adjacency[from]
         if not list then
@@ -845,10 +863,11 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
             graph.pinned[dest.id] = { group, side, container = past }
         end
     end
-    local function add(from, cost, method, iconSource)
+    local function add(from, cost, method, iconSource, yards)
         local list = graph.adjacency[from.id]
         if not list then list = {}; graph.adjacency[from.id] = list end
-        list[#list + 1] = { from = from.id, to = dest.id, method = method, cost = cost, iconSource = iconSource, inPhase = inPhase }
+        list[#list + 1] = { from = from.id, to = dest.id, method = method, cost = cost, iconSource = iconSource, inPhase = inPhase,
+                            yards = yards }
     end
 
     -- Flying to it: from any flyable, outdoor node within range, the same rule the fly mesh between
@@ -889,18 +908,18 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
     local function walk(from)
         local ground = addon.NavGround and addon.NavGround:WalkPrices(ctx, from, { dest })
         if ground and ground[1] then
-            add(from, ground[1] / speed, "walk", icon)
+            add(from, ground[1] / speed, "walk", icon, ground[1])
             return
         end
         local dist = TravelGraph.DistanceProvider(from, dest)
         local yards = dist and spotWalkYards(from, dest, dist)
-        if yards then add(from, yards / speed, "walk", icon) end
+        if yards then add(from, yards / speed, "walk", icon, yards) end
     end
     local nodes = {}
     for _, node in ipairs(container.nodes) do
         if insideCity(node) == insideCity(dest) and node.id ~= dest.id then nodes[#nodes + 1] = node end
     end
-    for _, w in ipairs(spotWalks(dest, nodes, false, ctx)) do add(w[1], w[2] / speed, "walk", icon) end
+    for _, w in ipairs(spotWalks(dest, nodes, false, ctx)) do add(w[1], w[2] / speed, "walk", icon, w[2]) end
     local function nearby(place)
         return place.id ~= dest.id and World:GetContainerForMap(place.mapID, graph.phase, place.x, place.y) == container and insideCity(place) == insideCity(dest)
     end
@@ -934,7 +953,7 @@ departure = function(adjacency, ctx, start, container)
     for _, w in ipairs(spotWalks(start, nodes, true, ctx)) do
         list[#list + 1] = {
             from = start.id, to = w[1].id, method = "walk",
-            cost = w[2] / speed, iconSource = icon,
+            cost = w[2] / speed, iconSource = icon, yards = w[2],
         }
     end
 

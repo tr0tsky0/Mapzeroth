@@ -32,7 +32,9 @@ NavGround.RING = 0                -- regions' neighbours added around a stretch 
 NavGround.HWEIGHT = 8             -- A* weight of the drawing search
 NavGround.WINDOW = 200            -- corners ahead a raycast shortcut may reach
 NavGround.STRIDE = 0              -- corners between far shortcuts tried after galloping (0: none; Stage 3b: 16 cost 65% more time for 0.4%)
-NavGround.REGION_CACHE = 3000     -- decoded regions kept (then the cache starts over)
+NavGround.REGION_BYTES = 10 * 1024 * 1024   -- decoded regions kept up to about this much memory (least recently used
+                                            -- go first), and none once no job is left (Trim)
+NavGround.REGION_BYTE_SCALE = 1.64 -- the estimate against collectgarbage: 48 corpus routes held 29.4 MB where it said 17.9
 
 local CONTINENTS = { [0] = "EasternKingdoms", [1] = "Kalimdor", [2991] = "ZephrasIsle" }
 NavGround.CONTINENTS = CONTINENTS
@@ -52,13 +54,40 @@ local CHECK = 2                   -- Tick()s between looks at the clock
 local phase = {}
 local function addPhase(k, t) phase[k] = (phase[k] or 0) + (clock() - t) end
 
+-- CPU work per phase of a query (search, unpack, draw), as /mzr ground reports it: the ms of work summed over the
+-- frames it was sliced across (wall time includes the frames between), how many frames it did work in, and its largest
+-- single frame's share. sliceId counts the frames (step's resumes).
+local cpu, cpuPhase, segStart, sliceId = {}, nil, 0, 0
+local function charge()
+    local t = clock()
+    if cpuPhase then
+        local d = t - segStart
+        local e = cpu[cpuPhase]
+        if not e then
+            e = { ms = 0, frames = 0, max = 0, cur = 0, slice = -1 }
+            cpu[cpuPhase] = e
+        end
+        e.ms = e.ms + d
+        if e.slice ~= sliceId then e.slice, e.frames, e.cur = sliceId, e.frames + 1, 0 end
+        e.cur = e.cur + d
+        if e.cur > e.max then e.max = e.cur end
+    end
+    segStart = t
+end
+local function setPhase(name)
+    charge()
+    cpuPhase = name
+end
+
 local function Tick()
     work = work + 1
     if slicing and work >= nextCheck then
         nextCheck = work + CHECK
         if NavGround.sliceProbe then NavGround.sliceProbe() end
         if clock() - sliceStart > NavGround.BUDGET_MS then
+            charge()
             coroutine.yield()
+            segStart = clock()
         end
     end
 end
@@ -285,6 +314,35 @@ local function polyRegion(c, p)
     return lo
 end
 
+-- The decoded regions' least recently used go first: each region is stamped with the query that last read it.
+local useTick = 0
+
+-- Drops decoded regions, least recently used first, until their estimated bytes are under `target`.
+function NavGround.Evict(c, target)
+    local list = {}
+    for _, R in pairs(c.rcache) do list[#list + 1] = R end
+    table.sort(list, function(a, b) return a.used < b.used end)
+    local p2r = c.p2r
+    for _, R in ipairs(list) do
+        if c.rbytes <= target then break end
+        c.rcache[R.r] = nil
+        c.rbytes = c.rbytes - R.bytes
+        c.rcount = c.rcount - 1
+        for i = 0, R.np - 1 do
+            local p = R.p0 + i
+            local B = p2r[(p - p % 256) / 256]
+            if B and B[p % 256] == R then B[p % 256] = nil end
+        end
+    end
+end
+
+-- Every continent's decoded regions dropped (no job left to read them: NavGround's runs call it when the last ends).
+function NavGround:Trim()
+    for _, c in pairs(continents) do
+        c.rcache, c.p2r, c.rcount, c.rbytes = {}, {}, 0, 0
+    end
+end
+
 -- A region's polygons, decoded: { p0, np, x, y, z (corner coordinates), pv[i] = { corner, ... },
 -- pc[i] = class, pl[i] = { edge, neighbour, flags, bmin, bmax, ... } (5 per link) }, polygon p = p0 + i - 1.
 local function region(c, r)
@@ -312,6 +370,7 @@ local function region(c, r)
         end
         local wide = nc >= 256
         R.np = np
+        local est = 400 + nc * 48
         for i = 1, np do
             local h = sbyte(fine, o + 1)
             o = o + 1
@@ -344,15 +403,18 @@ local function region(c, r)
                 ls[k * 5 + 1], ls[k * 5 + 2], ls[k * 5 + 3], ls[k * 5 + 4], ls[k * 5 + 5] = edge, nb, fl, bmin, bmax
             end
             R.pl[i] = ls
+            est = est + 144 + (nv + 5 * nl) * 16
             Tick()
         end
+        R.bytes = est * NavGround.REGION_BYTE_SCALE
+    else
+        R.bytes = 400
     end
+    R.used = useTick
     c.rcount = c.rcount + 1
-    if c.rcount > NavGround.REGION_CACHE then
-        c.rcache, c.p2r = {}, {}
-        c.rcount = 1
-    end
+    c.rbytes = (c.rbytes or 0) + R.bytes
     c.rcache[r] = R
+    if c.rbytes > NavGround.REGION_BYTES then NavGround.Evict(c, NavGround.REGION_BYTES * 0.75) end
     -- polygon -> region, in tables of 256 polygons: one table of a million entries would be marked by the garbage
     -- collector in one go (Lua 5.1 traverses a table atomically), a frame's worth of time on its own
     local p2r, p0 = c.p2r, R.p0
@@ -379,6 +441,7 @@ local function poly(c, p)
     local B = c.p2r[(p - p % 256) / 256]
     local R = B and B[p % 256]
     if not R then R = region(c, polyRegion(c, p)) end
+    R.used = useTick
     return R, p - R.p0 + 1
 end
 
@@ -388,9 +451,13 @@ local function polyVerts(c, p)
     local R = B and B[p % 256]
     if not R then R = region(c, polyRegion(c, p)) end
     local i = p - R.p0 + 1
+    R.used = useTick
     local xs = R.px[i]
     if xs then return xs, R.py[i], R.pz[i] end
     local vs = R.pv[i]
+    local more = (192 + #vs * 48) * NavGround.REGION_BYTE_SCALE
+    R.bytes = R.bytes + more
+    c.rbytes = (c.rbytes or 0) + more
     local ys, zs = {}, {}
     xs = {}
     local X, Y, Z = R.x, R.y, R.z
@@ -1162,6 +1229,7 @@ end
 
 -- A query's prices: c, the faction's strings, each zone's band and its off-road price.
 local function newQuery(c, opts)
+    useTick = useTick + 1
     local f = opts.faction and factionLetter(opts.faction) or c.faction
     local F = c.fac[f]
     if not F then error("NavGround: no " .. f .. " prices loaded") end
@@ -1698,8 +1766,66 @@ end
 -- draw the lines, default), z, zs (ends' heights), prefer (the start's polygon hint), onStretch }. Returns one result
 -- per target: { status = "ok", cost, points = { {x, y, z}, ... }, yards, swum, seconds, drops, lifts, jumps,
 -- snapFrom, snapTo } or { status = "start off the mesh" / "goal off the mesh" / "noroute" }.
+-- The detour cap (Shaun, 2026-12-13): the road preference may make a walk cost at most DETOUR_CAP times what the
+-- same walk costs with none (all zones free). Past that, the walk is the free one. Checked by price, which needs no
+-- yards: every price is at least a yard a yard, so a banded walk within the cap is also within it in yards. A walk
+-- whose banded cost is within DETOUR_CAP of the straight line can't break it (the free walk is no shorter than that),
+-- so the free search runs only for the targets past that: rarely, and then once for all of them
+-- (router.Router.one_to_many, pack.py's hub tables alike).
+NavGround.DETOUR_CAP = 1.5
+
+local oneToMany, capped
 function NavGround:OneToMany(instance, a, targets, opts)
     opts = opts or {}
+    cpu = {}
+    setPhase("search")
+    local res = capped(self, instance, a, targets, opts)
+    setPhase(nil)
+    if self.lastStats then self.lastStats.cpu = cpu end
+    return res
+end
+
+capped = function(self, instance, a, targets, opts)
+    local res = oneToMany(self, instance, a, targets, opts)
+    if opts.mode == "fastest" or opts.noCap then return res end
+    local CAP = NavGround.DETOUR_CAP
+    local again, idx = {}, {}
+    for i, r in ipairs(res) do
+        local t = targets[i]
+        if r.status == "ok" and r.cost > CAP * sqrt((t[1] - a[1]) ^ 2 + (t[2] - a[2]) ^ 2) then
+            again[#again + 1] = t
+            idx[#idx + 1] = i
+        end
+    end
+    if #again == 0 then return res end
+    local stats = self.lastStats
+    local o = {}
+    for k, v in pairs(opts) do o[k] = v end
+    o.mode, o.noCap = "fastest", true
+    if o.zs then
+        o.zs = {}
+        for k, i in ipairs(idx) do o.zs[k] = opts.zs[i] end
+    end
+    setPhase("search")
+    local free = oneToMany(self, instance, a, again, o)
+    for k, i in ipairs(idx) do
+        local f = free[k]
+        if f.status == "ok" and res[i].cost > CAP * f.cost then
+            f.capped = res[i].cost
+            res[i] = f
+        end
+    end
+    if stats and self.lastStats then
+        for key, v in pairs(stats) do
+            if type(v) == "number" and type(self.lastStats[key]) == "number" then stats[key] = v + self.lastStats[key] end
+        end
+        stats.capSearches = #again
+        self.lastStats = stats
+    end
+    return res
+end
+
+oneToMany = function(self, instance, a, targets, opts)
     local t0 = clock()
     local c = type(instance) == "table" and instance or self:Continent(instance)
     if not c then
@@ -2085,6 +2211,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
             results[i] = { status = "noroute", settled = settled }
         else
             local cost, endv = best[i][1], best[i][2]
+            setPhase("unpack")
             local tu = clock()
             local hops = {}
             local pts, cls, jumps
@@ -2130,6 +2257,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
                 end
                 hops = unpack(q, ordered)
                 stats.unpackMs = clock() - tu
+                setPhase("draw")
                 local td = clock()
                 pts, cls, jumps = draw(q, hops, sp, spt, gl[1], gl[2], rs, gl[4], opts.onStretch)
                 stats.drawMs = clock() - td
@@ -2142,6 +2270,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
                     addCls(cls, gl[5][endv][2])
                 end
             else
+                setPhase("draw")
                 local td = clock()
                 pts, cls, jumps = draw(q, {}, sp, spt, gl[1], gl[2], rs, gl[4], opts.onStretch)
                 stats.drawMs = clock() - td
@@ -2245,6 +2374,7 @@ NavGround.sliceStats = { n = 0, max = 0 }
 local function step()
     if #runs == 0 then
         if driver then driver:SetScript("OnUpdate", nil) end
+        NavGround:Trim()            -- nothing left to read the decoded regions: their memory goes back
         return false
     end
     local run = runs[1]
@@ -2257,6 +2387,8 @@ local function step()
     run.started = true
     slicing = true
     sliceStart = clock()
+    sliceId = sliceId + 1
+    segStart = sliceStart
     nextCheck = work + CHECK
     local ok, err = coroutine.resume(run.co)
     local took = clock() - sliceStart
@@ -2325,6 +2457,16 @@ NavGround.KEEP_LINE = 300         -- yd: a step's last drawn line stands in for 
 NavGround.PRICE_CACHE = 24        -- walk-price answers kept
 NavGround.REPLAN_GAP = 5          -- s: at most one re-plan for new ground answers this often
 
+-- Nodes only ever walked to, never through, with the ground router on (pack.py's DEST_PREFIXES: not hubs).
+local DEST_PREFIXES = { "TRAINER", "BANK", "AUCTION", "BATTLEMASTER", "BOOK", "REAGENT", "STABLE", "RANKQUEST", "MANKRIKS" }
+function NavGround.DestinationOnly(id)
+    if type(id) ~= "string" then return false end
+    for _, p in ipairs(DEST_PREFIXES) do
+        if id:sub(1, #p) == p then return true end
+    end
+    return false
+end
+
 function NavGround:Active()
     return addon.RULESET == "forever" and addon.Options ~= nil and addon.Options:Get("groundRouter") == true
 end
@@ -2341,6 +2483,15 @@ local function worldOf(place)
     local TG = addon.TravelGraph
     if place.world then return place.world.x, place.world.y, place.world.continent end
     if TG and TG.WorldPosition then return TG.WorldPosition(place) end
+end
+
+-- Whether the ground router answers for walks at a place (a node or { world }): on, and on a continent it has data
+-- for. There, until its answers are in, the old fallbacks that build RoadNet's road and trail graphs and hops (tens of
+-- MB) aren't used: walks are the straight line times the path factor meanwhile, and a step's line its two ends.
+function NavGround:Covers(place)
+    if not self:Active() or not place then return false end
+    local _, _, inst = worldOf(place)
+    return inst ~= nil and CONTINENTS[inst] ~= nil and self:DataAddon(inst) ~= nil
 end
 
 -- A planner call that got nil because a job had to be queued: when one finishes, the trip is planned again with it.
@@ -2614,6 +2765,20 @@ function NavGround:StepLine(step, ctx, onDrawn)
         end
         g.points, g.seconds, g.cost, g.done = pts, seconds, cost, true
         g.interim = nil
+        -- The last few lines drawn, in the saved variables (written on /reload or logout), so an in-game report can
+        -- be replayed offline: ends, character, mode, and what it cost.
+        if MapzerothRebuildDB then
+            local log = MapzerothRebuildDB.groundLines or {}
+            MapzerothRebuildDB.groundLines = log
+            local st = self.lastStats or {}
+            tinsert(log, 1, {
+                at = date and date("%Y-%m-%d %H:%M:%S") or nil, instance = parts[1][1].instance,
+                from = { sx, sy }, to = { ex, ey }, level = opts.level, mode = opts.mode, faction = opts.faction,
+                text = step.text, cost = cost, seconds = seconds, points = #pts,
+                settled = st.settled, drawSettled = st.drawSettled,
+            })
+            log[6] = nil
+        end
         tinsert(recentLines, 1, { key = key, c = parts[1][1], sx = sx, sy = sy, ex = ex, ey = ey, points = pts })
         recentLines[5] = nil
         if onDrawn then onDrawn(step) end

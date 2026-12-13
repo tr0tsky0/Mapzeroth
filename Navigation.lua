@@ -172,6 +172,7 @@ local function roadLine(step, mapID)
     if cache and cache.mapID == mapID and cache.ground == ground then return cache.line end
     local line = false
     local RoadNet = addon.RoadNet
+    if not ground and NG and step.path and NG:Covers(step.path[1]) then RoadNet = nil end   -- the ground line is coming
     local xScale, yScale = yardsPerUnit(mapID)
     if (ground or (RoadNet and addon.RoadData)) and step.path and #step.path >= 2 and xScale then
         local points = ground or RoadNet:Expand(step.path)

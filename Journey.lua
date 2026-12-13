@@ -415,6 +415,7 @@ local function readableSteps(result, session)
             -- there instead, so the route ends by naming where it was asked to go.
             before.nodeID = step.to
             before.seconds = before.seconds + step.cost
+            if before.pricedYards then before.pricedYards = step.yards and before.pricedYards + step.yards or nil end
             before.name = nameOf(step.to)
             before.text = stepText(before.method, before.name, nil, before.source)
             local point = pointOf(session, step.to)
@@ -485,6 +486,8 @@ local function readableSteps(result, session)
                     or stepText(ownName and "portal" or (step.iconSource and step.iconSource.mounted and "ride") or step.method,
                                 name, via, step.source),
                 approx = step.method == "walk",     -- a walk is an estimate
+                pricedYards = step.method == "walk" and step.yards or nil,   -- the priced yards it was chosen on
+                legs = step.method == "walk" and step.parts or nil,          -- the planner's walks it was made of
             }
         end
     end

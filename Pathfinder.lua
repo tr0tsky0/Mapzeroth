@@ -448,16 +448,22 @@ function Pathfinder:CollapseSteps(steps)
             local pair = a and "BORDER_" .. b .. "_TO_" .. a
             if pair and step.to ~= pair and last.from ~= pair then milestone = false end
             joins = not milestone and lastIn == nextIn
+            -- The ground router walks a run of walks as one search from its first start to its last end: borders
+            -- and containers are only how the planner's graph got there. Drawn step by step they overshot and
+            -- retraced each other (Ashenvale to Hyjal: Felwood / Winterspring border, back to the Winterspring /
+            -- Felwood one, on to Hyjal; Stage 3 in-game test).
+            if addon.NavGround and addon.NavGround:Active() then joins = true end
         end
         if joins then
             last.to = step.to
             last.iconSource = step.iconSource or last.iconSource    -- a walk's form: the leg's own, not a door's
             last.cost = last.cost + step.cost * (1 - (step.method == "taxi" and addon.FLIGHT_CHAIN_SAVING or 0))
             last.parts[#last.parts + 1] = step
+            last.yards = last.yards and step.yards and last.yards + step.yards or nil
         else
             collapsed[#collapsed + 1] = {
                 from = step.from, to = step.to, cost = step.cost, method = step.method,
-                source = step.source, iconSource = step.iconSource, parts = { step },
+                source = step.source, iconSource = step.iconSource, parts = { step }, yards = step.yards,
             }
         end
     end

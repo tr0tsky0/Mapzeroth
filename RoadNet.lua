@@ -590,6 +590,16 @@ end
 -- For tests (a different RoadData, RoadTrails, RoadWater or RoadBlocked): forget the built graphs.
 function RoadNet:Reset() graphs = {}; waters = {}; blocks = {}; self:ClearRoutes() end
 
+-- For /mzr ground: which graphs are built, and how many hops each has worked out ("none" when none).
+function RoadNet:Built()
+    local out = {}
+    for key, g in pairs(graphs) do
+        if g then out[#out + 1] = tostring(key) .. (g.hops and "+hops" or "") end
+    end
+    table.sort(out)
+    return #out > 0 and table.concat(out, ", ") or "none"
+end
+
 -- Every segment with some part within `radius` of (x, y) (by grid cell: a few more, never fewer).
 local function segmentsNear(g, x, y, radius)
     local out, seen = {}, {}
