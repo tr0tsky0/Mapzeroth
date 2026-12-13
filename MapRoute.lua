@@ -77,7 +77,7 @@ local function redrawLines()
         addon.RouteLines.traceNext = true
         addon.RouteLines:Redraw(true)
     end
-    if addon.MinimapLines and addon.MinimapLines.Update then addon.MinimapLines:Update() end
+    if addon.MinimapLines and addon.MinimapLines.Update then addon.MinimapLines:Update(true) end
     if MapRoute.onLinesChanged then MapRoute.onLinesChanged() end      -- tests
 end
 function MapRoute.LinesChanged()

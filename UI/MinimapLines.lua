@@ -179,7 +179,7 @@ end
 -- markers.
 local function rebuild(mapID)
     state.pieces, state.markers = {}, {}
-    state.built = { mapID = mapID, plan = state.plan }
+    state.built = { mapID = mapID, plan = state.plan, gen = MapRoute.lineGen }
     local xScale, yScale = addon.Navigation.YardsPerUnit(mapID)
     if not xScale then return end
     local pieces, markers = MapRoute:Pieces(state.plan, mapID)
@@ -215,7 +215,23 @@ local function draw(frame)
     local quarters = MapRoute.MINIMAP_SHAPES[shape] or MapRoute.MINIMAP_SHAPES.ROUND
     local ypp = yardsAcross() / width
     local built = state.built
-    if not built or built.mapID ~= mapID or built.plan ~= state.plan then rebuild(mapID) end
+    -- worked out again for another map or plan, or when a ground line has landed (MapRoute.lineGen): kept, the walk
+    -- stayed undrawn until the minimap's zoom changed (going indoors), Stage 3 in-game test
+    if not built or built.mapID ~= mapID or built.plan ~= state.plan or built.gen ~= MapRoute.lineGen then
+        rebuild(mapID)
+        local NG = addon.NavGround
+        if state.traceNext and NG and NG.Trace then
+            local walks, lines = 0, 0
+            for _, step in ipairs(state.plan.steps or {}) do
+                if step.method == "walk" then
+                    walks = walks + 1
+                    if step.ground and step.ground.done then lines = lines + 1 end
+                end
+            end
+            NG.Trace("minimap", ("rebuilt on map %s, %d pieces, walks %d with lines %d"):format(tostring(mapID),
+                #state.pieces, walks, lines))
+        end
+    end
     local xScale, yScale = addon.Navigation.YardsPerUnit(mapID)
     if not xScale then return end
     local playerX, playerY = px * xScale, py * yScale
@@ -309,16 +325,25 @@ local function draw(frame)
 end
 
 -- Draw the route for where the player is now. Never raises an error into the minimap.
-function MinimapLines:Update()
+function MinimapLines:Update(traced)
+    state.traceNext = traced
     hideAll(true)
     if not (state.plan and enabled() and self:IsAvailable()) then
+        local NG = addon.NavGround
+        if traced and NG and NG.Trace then
+            NG.Trace("minimap", not state.plan and "no trip" or not enabled() and "route off on the minimap"
+                or "minimap not available")
+        end
         hideAll()
         return
     end
     local frame = ensureFrame()
     state.beaconPlaced = false
     local ok, err = pcall(draw, frame)
+    state.traceNext = nil
     if not ok then
+        local NG = addon.NavGround
+        if traced and NG and NG.Trace then NG.Trace("minimap", "error: " .. tostring(err)) end
         state.error = err
         hideAll()
     elseif state.beacon and not state.beaconPlaced then

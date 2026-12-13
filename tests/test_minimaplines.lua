@@ -319,6 +319,26 @@ MinimapLines:Update()
 check(#visible() == 0 and not MinimapLines.state.error, "nothing to draw when the player is on a map the route isn't on")
 playerMap = 1453
 
+-- A walk whose ground line lands after the minimap drew the trip (Stage 3 in-game test, Alterac: nothing on the minimap
+-- until going indoors changed its zoom). It kept the pieces it had worked out; a landed line (MapRoute.LinesChanged)
+-- has it work them out again.
+do
+    local MapRoute = addon.MapRoute
+    local realDrawn, pending = MapRoute.DrawnPath, true
+    MapRoute.DrawnPath = function(self, step)
+        if pending and step.method == "walk" then return {} end      -- the ground line not in yet
+        return realDrawn(self, step)
+    end
+    local lone = { steps = { walk(0.5, 0.45) } }
+    MinimapLines:Follow(lone, 1)
+    check(#visible() == 0, "nothing drawn while the walk's line is pending")
+    pending = false
+    MapRoute.LinesChanged()
+    check(#visible() > 0, "drawn once the line lands, with nothing else happening: " .. #visible())
+    MapRoute.DrawnPath = realDrawn
+    MinimapLines:Follow(plan, 1)
+end
+
 -- Whatever goes wrong while drawing stays out of the minimap.
 C_Map.GetPlayerMapPosition = function() error("no position") end
 local ok = pcall(function() MinimapLines:Update() end)
