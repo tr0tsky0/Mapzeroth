@@ -79,7 +79,7 @@ DECISIONS AND WHY
 
 7. Lifts: the Great Lift (two cars) and the Gnomeregan lift (ring landing down to the instance entrance only) are
    placed from the mesh and the lift models, times estimated and marked "unchecked": true in lifts.json. The
-   Skywatcher Plateau lift is left unplaced (no lift model near DOCK_SKYWATCHER; see "Lift candidates").
+   Skywatcher Plateau has no lift, only the ramp (checked in game 2026-12-12; see "Lift candidates").
 
 
 BASE: REACHABLE AND LEAVABLE GROUND
@@ -676,7 +676,7 @@ span of navmesh floors within 15 yd: a lift needs ground well above and below.
   Pulley                                         Kalimdor            -1458.3   -3642.8    92.1  zone 1413  map  61.8,  45.5  stacked     8  not a lift (mine/crate pulley decor)  [m2]
 
   Unplaced:
-    Skywatcher Plateau lift: No lift model in the client's map files near DOCK_SKYWATCHER (the plateau carries the new TaurenDock_01 WMO 7814111 at -753.5, 394.7, z 186, and no shaft or elevator model within 200 yd), and the mesh shows no ground at the plateau's foot stacked under its top: the car is likely a server-side transport only. Today the mesh climbs to the dock by a 1,078 yd ramp walk from the foot at -800, 250 (170 yd straight). Needs the lift's foot and top spots from the game
+    Skywatcher Plateau lift: No lift: ramp only, checked in game 2026-12-12. The client's map files have no lift model near DOCK_SKYWATCHER either (the plateau carries the new TaurenDock_01 WMO 7814111 at -753.5, 394.7, z 186), and the router's ramp walk from the foot at -800, 250 (1,078 yd, 170 yd straight) is the way up
 
 STAGE 2B: LINE QUALITY, SPEED, REACHABILITY, MESH MEASURE
 
@@ -892,4 +892,186 @@ tools/corpus/corpus.py score for both engines). The sections above are Stage 2's
      doubling back                          11           11            6            7
      near hostile flight master              4            4            3            3
      seconds shown, median                 292          292          344          289
+
+STAGE 2C: SPEED, ADJACENCY, DRAWING OVER FRAMES
+=========================================
+
+  Thunder Bluff lifts: Shaun confirmed in game that a side's two cars run out of step, so each car stays
+  at 17.5 s (7.5 s average wait + 10 s ride), now all checked in game (2026-12-12). Skywatcher Plateau has
+  no lift, only the ramp (checked in game 2026-12-12); the router's ramp walk stands.
+
+1. ADJACENCY DETOUR DOESN'T HAVE
+
+  graph.py read every Detour link and kept a pair of polygons linked when either linked the other. Detour
+  sometimes links one way only (an off-tile neighbour that doesn't link back), and findPath can't take
+  such a link backwards. cross_1451_03 crossed one in Un'Goro at (-6356, -533) -> (-6375, -534), 9 yd
+  lower, on the way to a drop: the funnel couldn't follow it and bridged 1,141 yd straight. graph.py now
+  drops one-sided links. Directed links with no link back: 5, 142, 173 (Zephras Isle, Eastern Kingdoms, Kalimdor);
+  135 of them joined two kept polygons (4, 60 and 71). Links whose two polygons stand more than the 1 yd
+  climb apart at the portal: in a sample of 200,000 kept links a continent, 326 (EK) and 324 (Kalimdor),
+  91 of Zephras's 39,091; Detour links these both ways itself (its portal test allows the detail mesh's
+  height error), so they stay. After the fix the base and routing graphs were rebuilt; cross_1451_03's
+  line is now on the mesh.
+
+  Drawn line against Detour findPath (Stage 2b's 500 pairs a continent), after the fix:
+
+                      median      p95 off 3D>1yd off 2D>1yd
+  Eastern Kingdoms     1.024    1.107          0          0
+  Kalimdor             1.020    1.113          0          0
+  (Stage 2b: Eastern Kingdoms 1.024 / 1.111, 0 off; Kalimdor 1.019 / 1.091, 1 off in 3D, 0 in 2D)
+  No line is off the mesh now, in 3D either. Kalimdor's p95 went from 1.091 to 1.113: 1.109 of that
+  with the full cliques, so it comes from the adjacency fix, not pruning. Detour's findPath does
+  use a one-sided link forwards, and dropping it outright makes a few of our routes go round.
+  Keeping such links as one-way edges would get that back; it needs directed adjacency through the
+  region graph and was left for later.
+
+2. SPEED
+
+  Stage 2b's method: the same 294 corpus queries (seed 7, safest), the work counted and turned into a
+  WoW Lua estimate: harness Lua per settled vertex and relaxed edge (binary heap, prices read from a
+  packed string) x7. Search is the overlay search that prices the route; unpacking turns its overlay hops
+  back into region edges (needed to draw, not to price). A heuristic call counts as one relax, plus one
+  per landmark. ms, median / p95; excess: route price over the full cliques' (p95 / max).
+
+                                                          search          unpack   search+unpack          excess
+  2b                                               12.9 /   92.0    3.7 /   22.8   17.5 /  120.7   0.00% / 0.00%
+  pruning 2%                                       10.6 /   52.2    3.6 /   20.0   14.8 /   71.6   0.52% / 1.76%
+  landmarks                                        15.2 /   97.1    3.7 /   22.8   20.0 /  115.1   0.00% / 0.00%
+  landmarks + pruning 2%                           12.8 /   63.3    3.6 /   20.0   16.8 /   88.1   0.52% / 1.76%
+  2 landmarks + pruning 2%                         10.3 /   50.9    3.6 /   20.0   14.4 /   75.1   0.52% / 1.76%
+  500-polygon cells + landmarks + pruning 2%       14.4 /   83.0    3.1 /   18.5   18.5 /  105.2   0.37% / 1.76%
+  districts + landmarks                            15.2 /   89.8    4.3 /   32.4   20.9 /  123.9   0.00% / 0.00%
+  districts + landmarks + pruning 2%               12.3 /   56.3    4.1 /   27.3   17.7 /   81.8   0.72% / 1.77%
+  end tables                                       10.3 /   88.8   11.1 /   32.9   22.3 /  126.7   0.00% / 0.00%
+  end tables + pruning 2%                           7.5 /   48.0   11.1 /   32.3   19.2 /   77.9   0.53% / 1.76%
+  2 landmarks + end tables + pruning 2%             7.2 /   47.0   11.1 /   32.3   18.8 /   77.7   0.53% / 1.76%
+  next-hop + pruning 2%                            10.6 /   52.2    0.9 /    3.2   11.4 /   54.6   0.52% / 1.76%
+  end tables + next-hop + pruning 2%                7.5 /   48.0    0.9 /    3.2    8.3 /   51.8   0.53% / 1.76%
+  500-polygon cells + end tables + next-hop + pruning 2%   11.1 /   66.5    1.1 /    3.5   12.0 /   70.2   0.37% / 1.76%
+  end tables (1 B) + pruning 2%                     7.5 /   47.8   11.0 /   32.3   19.4 /   77.9   1.09% / 3.66%
+
+  Size, one faction, all three continents (graph without bends + overlays + fine polygons):
+    Stage 2b layout after the fix:   81.9 MB (graph 7.1, overlays 24.0 dense, fine polygons 50.9)
+    pruning 2%, overlays sparse:     69.9 MB (overlays 11.9: 2 B price + 2 B column an entry)
+    landmarks (16, both ways, 2 B):  + 9.0 MB
+    end tables (2 B a band):         + 58.8 MB (each vertex's price to its cell's boundary, 4 bands;
+                                       both ways only in the cells holding a one-way drop or lift)
+    next-hop for the end tables:     + 58.5 MB, and for the zone overlay + 1.2 MB (2 B a kept entry)
+    500-polygon cells: overlays 24.6 MB dense; districts: 33.7 MB dense (against 24.0)
+    final (pruning 2%, end tables at 1 B): 69.9 + 29.4 = 99.3 MB. Under 100 MB: met, by a little;
+    loading the fine polygons per zone (a zone is 3.0 MB at most) would free most of their 50.9 MB.
+
+  What each did:
+  - Pruning at 2% (Stage 2b's) is now on: search 12.9 / 92.0 -> 10.6 / 52.2 ms, routes at most 1.8%
+    dearer, overlays smaller stored sparse.
+  - Landmarks (ALT, 16 landmarks picked farthest-first on zone boundaries, the best 6 or 2 per query,
+    every edge at its cheapest band) settle 15-20% fewer vertices, but the bound costs a lookup per
+    landmark at every heuristic call, which eats the gain (6: slower; 2: 0.3 ms off the median, for
+    9.0 MB of tables). Off.
+  - 500-polygon cells halve the base settles at the ends but double the cells the end zones' searches
+    cross; slower overall. A third level (districts of about 8 cells, by k-means within a zone) did no
+    better than pruning alone (12.3 / 56.3 with landmarks): district boundaries are nearly as many as
+    cell boundaries (cells are long and thin along regions), so the end zones' rows got denser, not
+    fewer, and it costs 9.7 MB more of overlays.
+  - End tables (each vertex's price to its own cell's boundary, so the search starts and ends on the
+    end cells' boundaries) cut search to 7.5 / 48.0 ms, the only change that meets the 10 ms median,
+    with identical routes. At 2 B an entry they cost 59 MB, over the budget; at 1 B, each cell's
+    entries in steps of its largest clique price / 254 (rounded up, so a route's price is at most
+    two steps high), they cost half that and fit. Kept, at 1 B; the timings below simulate the rounding.
+    The excess against the full cliques then counts the rounding too (p95 1.1%, at most 3.7% on short
+    routes); the routes themselves barely change. Unpacking goes up because the simulation charges a
+    whole end cell's search to it; a real table walk would charge less.
+  - Next-hop unpacking (unpack as a walk) takes unpacking from 3.6 / 20 ms to 0.9 / 3.2 ms, but only with
+    next-hops inside cells too (59 MB); the zone overlay's alone (1.2 MB) saves little, as the time
+    is in the cell searches. Unpacking only serves drawing, so it moves to the frames drawing uses.
+  - Bidirectional search: not built. The p95 queries are long cross-zone walks whose work is in the
+    zone-overlay rows (20,000-65,000 relaxed); a backward search would settle the same rows from the
+    other end, and the A* bound would have to be dropped or made symmetric (it is what keeps the median
+    down), so it couldn't halve the work.
+
+3. DRAWING, OVER FRAMES
+
+  Final settings (pruning 2%, 1-byte end tables), all 1098 corpus queries with both ends on one
+  continent:
+  search 8.0 / 41.6 ms, unpack 10.7 / 28.9 ms, drawing (fine-polygon search) 25.8 / 160.3 ms.
+  In game, at 5 ms of work a frame (a coroutine that yields when its frame's budget is spent):
+  - search: a binary-heap search yields between settles; 2 frame(s) median, 9 at p95 (the route's
+    price and seconds are known once it ends);
+  - unpacking, one overlay hop a step (a cell search each): yields between hops;
+  - drawing, one region leg a step: the fine-polygon search for a leg, then its funnel and raycasts;
+    a leg's search yields between settles like the route search;
+  - unpacking + drawing together: 8 frames median, 37 at p95 (60 fps: 0.13 s / 0.62 s).
+  The first legs can be shown as soon as they are drawn: the arrow needs only the first one.
+
+4. CORPUS WITH THE FINAL SETTINGS
+
+  WoW Lua estimate per kind of query, ms, median / p95:
+
+  kind          n            search            unpack           drawing               all
+  repro        14    24.1 /    83.4    15.9 /    72.1   143.0 /   702.6   177.7 /   858.2
+  zone        672     5.9 /    28.3     9.7 /    25.7    16.7 /   110.0    34.4 /   139.5
+  dest        249     9.9 /    31.7    10.0 /    24.5    40.5 /   122.0    66.5 /   164.2
+  cross       163    19.2 /    81.9    17.5 /    71.0    74.6 /   546.9   112.5 /   698.3
+
+  Corpus, navgraph, Stage 2b (committed) against now; 'all' leaves out the queries with an
+  unreachable end:
+
+  == safest, all
+                                       navg 2b      navg 2c
+     queries                              1083         1083
+     ok                                   1072         1072
+     noroute                                11           11
+     snapped far                             1            1
+     over 20 yd blocked                    467          469
+     off navmesh > 1 yd (2D)                 1            0
+       yards off, in all                  1141            0
+     unbroken wall > 20 yd                 362          364
+     drawn/straight median                1.20         1.20
+     drawn/straight p90                   2.12         2.13
+     drawn over 2x straight                126          127
+     doubling back                         107          107
+     near hostile flight master            134          135
+     seconds shown, median                 237          238
+
+  == fastest, all
+                                       navg 2b      navg 2c
+     queries                              1083         1083
+     ok                                   1072         1072
+     noroute                                11           11
+     snapped far                             1            1
+     over 20 yd blocked                    480          483
+     off navmesh > 1 yd (2D)                 1            0
+       yards off, in all                  1141            0
+     unbroken wall > 20 yd                 378          380
+     drawn/straight median                1.14         1.14
+     drawn/straight p90                   2.03         2.04
+     drawn over 2x straight                110          111
+     doubling back                          92           92
+     near hostile flight master            132          134
+     seconds shown, median                 228          228
+
+5. THE FLOOR, AND WHAT IT WOULD TAKE
+
+  Median: met (search 8.0 ms against 10). p95: not met (41.6 ms against 30). The tail is the long
+  walks: the cross-zone queries' search is 19.2 / 81.9 ms, the rest's 7.1 / 30.8 ms. A long walk settles
+  1,000-3,000 overlay vertices with a 20,000-60,000-entry fan-out, at about 15 us a settle in WoW Lua;
+  the straight-line A* bound is weak under safest pricing (a dangerous zone costs several times its
+  yards), and a tighter bound (landmarks) costs as much to evaluate as it saves. With these structures
+  the floor for a long walk is some tens of ms; under 30 ms needs either less work per query or not
+  doing it in one frame.
+
+  What it would take:
+  - Spread the search over frames, as drawing is: at 5 ms a frame the p95 search ends in about 9 frames
+    (0.15 s at 60 fps) and the median in 2. Nothing else changes. This is what I'd do.
+  - Precompute the long walks offline (the brief's option). All zone-boundary pairs can't ship: prices
+    depend on the player's level through each zone's band, 35 distinct band settings over levels 1-60 in
+    Eastern Kingdoms and 30 in Kalimdor, and 3,924 / 4,350 zone-boundary vertices make 31 / 38 MB for
+    each setting and faction. Hub-to-hub walks can: the planner's hubs on a continent (flight masters,
+    docks, zeppelins, trams, portals, zone borders, towns, inns, instance entrances: 196 in Eastern
+    Kingdoms and 180 in Kalimdor) make 38,000 and 32,000 pairs, 2 B a price, about 4.6 MB for every band
+    setting and one faction. Mapzeroth's planner would then price every walk between hubs from the table
+    and only search from the player to nearby hubs and from hubs to the destination, the short kinds of
+    query above (p95 30.8 ms). A walk drawn between two hubs is searched only once it's chosen, over
+    frames. What it costs: a hub table rebuild whenever the mesh or the bands change, and walks that
+    don't pass through a hub (start and goal both far from any) still need the full search.
 

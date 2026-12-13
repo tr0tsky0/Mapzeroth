@@ -93,3 +93,17 @@ python tools/navsim/stage2b.py speed              # search and unpacking variant
 python tools/corpus/corpus.py score; python tools/corpus/corpus.py score --engine navgraph
 python tools/navsim/stage2b.py report             # the STAGE 2B section of stage2_report.txt
 ```
+
+Stage 2c: graph.py drops Detour's one-sided links; the router searches the overlays pruned at 2% and starts and
+ends on its end cells' boundaries (`endtab`: what a 1-byte table of each vertex's price to its cell's boundary would
+give, simulated by a search inside the cell). Landmarks (`alt`), smaller cells and a district level
+(`NAVSIM_CELL_POLYS`, `NAVSIM_DISTRICT_CELLS`, built beside the default under `NAVSIM_ROUTE_TAG`) were measured and
+left off.
+
+```
+NAVSIM_CELL_POLYS=500 NAVSIM_ROUTE_TAG=_c500 python tools/navsim/routegraph.py build 2991 0 1   # a trial graph
+python tools/navsim/stage2c.py speed "pruning 2%" "end tables (1 B) + pruning 2%"            # -> cache/stage2c.json
+NAVSIM_SPEED_N=5000 python tools/navsim/stage2c.py speed final --draw    # every corpus query, with drawing
+python tools/navsim/stage2c.py quality; python tools/navsim/stage2c.py sizes
+python tools/navsim/stage2c.py report             # the STAGE 2C section of stage2_report.txt
+```

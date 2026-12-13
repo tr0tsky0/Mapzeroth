@@ -450,9 +450,12 @@ def main_report():
     with open(stage2.REPORT, encoding="utf-8") as f:
         text = f.read()
     k = text.find(MARK + ":")
+    later = ""
     if k >= 0:
+        j = text.find("STAGE 2C:", k)          # Stage 2c's section follows and is kept
+        later = text[j:] if j >= 0 else ""
         text = text[:k]
-    text = text.rstrip("\n") + "\n\n" + "\n".join(section()) + "\n"
+    text = text.rstrip("\n") + "\n\n" + "\n".join(section()) + "\n" + ("\n" + later if later else "")
     with open(stage2.REPORT, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     print("wrote", stage2.REPORT)

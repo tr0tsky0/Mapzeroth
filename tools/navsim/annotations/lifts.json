@@ -88,7 +88,7 @@
                 "z": 60.0
             },
             "seconds": 17.5,
-            "source": "Placed from the mesh: where CityPaths.lua's walk up from the west and south entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; the wait assumes the side's two cars run out of step (a departure every 15 s), not yet checked: in step it would be 15 s, 25 s in all"
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the west and south entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; a side's two cars run out of step (a departure every 15 s), also checked in game (2026-12-12)"
         },
         {
             "name": "Thunder Bluff west lift, north car",
@@ -104,7 +104,7 @@
                 "z": 60.0
             },
             "seconds": 17.5,
-            "source": "Placed from the mesh: where CityPaths.lua's walk up from the west and south entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; the wait assumes the side's two cars run out of step (a departure every 15 s), not yet checked: in step it would be 15 s, 25 s in all"
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the west and south entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; a side's two cars run out of step (a departure every 15 s), also checked in game (2026-12-12)"
         },
         {
             "name": "Thunder Bluff north lift, west car",
@@ -120,7 +120,7 @@
                 "z": 62.0
             },
             "seconds": 17.5,
-            "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; the wait assumes the side's two cars run out of step (a departure every 15 s), not yet checked: in step it would be 15 s, 25 s in all"
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; a side's two cars run out of step (a departure every 15 s), also checked in game (2026-12-12)"
         },
         {
             "name": "Thunder Bluff north lift, east car",
@@ -136,7 +136,7 @@
                 "z": 61.0
             },
             "seconds": 17.5,
-            "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; the wait assumes the side's two cars run out of step (a departure every 15 s), not yet checked: in step it would be 15 s, 25 s in all"
+            "source": "Placed from the mesh: where CityPaths.lua's walk up from the north and north-east entrances reaches the mesa's foot, the ramp's ground (z 60) and the mesa top (z 131-141) lie within 4 yd of each other, twice, a car each. Time 17.5 s = 7.5 s average wait + 10 s ride. Ride 10 s and a 5 s stop at each platform checked in game (2026-12-12), so one car leaves a platform every 30 s; a side's two cars run out of step (a departure every 15 s), also checked in game (2026-12-12)"
         },
         {
             "name": "Great Lift, north car",
@@ -194,7 +194,7 @@
         {
             "name": "Skywatcher Plateau lift",
             "instance": 1,
-            "why": "No lift model in the client's map files near DOCK_SKYWATCHER (the plateau carries the new TaurenDock_01 WMO 7814111 at -753.5, 394.7, z 186, and no shaft or elevator model within 200 yd), and the mesh shows no ground at the plateau's foot stacked under its top: the car is likely a server-side transport only. Today the mesh climbs to the dock by a 1,078 yd ramp walk from the foot at -800, 250 (170 yd straight). Needs the lift's foot and top spots from the game"
+            "why": "No lift: ramp only, checked in game 2026-12-12. The client's map files have no lift model near DOCK_SKYWATCHER either (the plateau carries the new TaurenDock_01 WMO 7814111 at -753.5, 394.7, z 186), and the router's ramp walk from the foot at -800, 250 (1,078 yd, 170 yd straight) is the way up"
         }
     ]
 }

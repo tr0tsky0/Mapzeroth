@@ -38,7 +38,9 @@ import graph                 # noqa: E402
 import navgraph as N         # noqa: E402
 
 RADIUS = 60.0
-CELL_POLYS = 2000
+DISTRICT_CELLS = int(os.environ.get("NAVSIM_DISTRICT_CELLS", 0))   # >0: a third level, cells grouped by zone
+CELL_POLYS = int(os.environ.get("NAVSIM_CELL_POLYS", 2000))
+ROUTE_TAG = os.environ.get("NAVSIM_ROUTE_TAG", "")   # a variant's graph files (route<tag>.pkl), for trials
 BANDS = ("free", "light", "firm", "roads")
 OFFROAD = (1.0, 1.67, 2.33, 3.0)       # off-road yard's price in each band (road yard 1)
 SWIM = 1.5
@@ -101,7 +103,7 @@ def fold_zones(base, g):
 
 
 def route_path(instance):
-    return os.path.join(graph.mesh_dir(instance), "route.pkl")
+    return os.path.join(graph.mesh_dir(instance), "route%s.pkl" % ROUTE_TAG)
 
 
 class RouteGraph:
@@ -340,7 +342,17 @@ class RouteGraph:
         zones = sorted(set(self.vzone.tolist()))
         self.zone_ids = {z: i for i, z in enumerate(zones)}
         vz = np.array([self.zone_ids[z] for z in self.vzone], np.int32)
-        for name, lab, isb, n_ in (("cell", self.vcell.astype(np.int32), bnd, self.C), ("zone", vz, zb, len(zones))):
+        todo = [("cell", self.vcell.astype(np.int32), bnd, self.C)]
+        if DISTRICT_CELLS > 0:
+            vd, nd = self.districts(DISTRICT_CELLS)
+            dcut = vd[self.src] != vd[self.dst]
+            db = np.zeros(V, bool)
+            db[self.src[dcut]] = True
+            db[self.dst[dcut]] = True
+            self.vdist = vd
+            todo.append(("district", vd, db, nd))
+        todo.append(("zone", vz, zb, len(zones)))
+        for name, lab, isb, n_ in todo:
             bv = np.nonzero(isb)[0]
             o = np.argsort(lab[bv], kind="stable")
             bv = bv[o]
@@ -362,6 +374,35 @@ class RouteGraph:
             log("  %s overlay: %d %ss, %d boundary vertices (max %d in one), %d entries per (band, faction) (%.0fs)" % (
                 name, n_, name, len(bv), int(cnt.max()) if len(cnt) else 0, tot, time.time() - t0))
 
+    def districts(self, per):
+        """Third level: each zone's cells grouped into districts of about `per` cells by k-means on the cells'
+        centres (a district needn't be connected: its clique just has no entry between parts it can't join inside).
+        Returns (district per vertex int32, count)."""
+        cz = np.full(self.C, -1, np.int64)
+        cz[self.vcell] = self.vzone
+        cxy = np.zeros((self.C, 2))
+        n = np.bincount(self.vcell, minlength=self.C).astype(float)
+        for d in range(2):
+            cxy[:, d] = np.bincount(self.vcell, self.vpt[:, d], minlength=self.C) / np.maximum(n, 1)
+        out = np.full(self.C, -1, np.int64)
+        nd = 0
+        rng = np.random.default_rng(0)
+        for z in sorted(set(cz[cz >= 0].tolist())):
+            cells = np.nonzero(cz == z)[0]
+            k = max(1, int(round(len(cells) / per)))
+            pts = cxy[cells]
+            cen = pts[rng.choice(len(cells), k, replace=False)]
+            for _ in range(30):
+                lab = np.argmin(((pts[:, None, :] - cen[None]) ** 2).sum(-1), axis=1)
+                for q in range(k):
+                    if (lab == q).any():
+                        cen[q] = pts[lab == q].mean(0)
+            used = np.unique(lab)
+            remap = {int(q): nd + i for i, q in enumerate(used)}
+            out[cells] = [remap[int(q)] for q in lab]
+            nd += len(used)
+        return out[self.vcell].astype(np.int32), nd
+
     # ------------------------------------------------------------------ sizes
 
     def sizes(self):
@@ -379,7 +420,7 @@ class RouteGraph:
         out["annotation edges"] = int(((self.ekind > 0) & (self.ekind < 9)).sum()) * 8
         out["drawn bends"] = self.cbend_total * 6 + int(clique_e.sum()) * 2
         out["graph"] = sum(out.values())
-        for name in ("cell", "zone"):
+        for name in self.levels:
             L = self.levels[name]
             tot = int((L["cnt"] ** 2).sum())
             uniq = 0
@@ -436,7 +477,7 @@ def prune_block(m, tol=1e-4):
 
 
 def pruned_path(instance, tol):
-    return os.path.join(graph.mesh_dir(instance), "pruned_%g.pkl" % tol)
+    return os.path.join(graph.mesh_dir(instance), "pruned%s_%g.pkl" % (ROUTE_TAG, tol))
 
 
 def pruned(rg, tol=1e-4):
@@ -447,7 +488,7 @@ def pruned(rg, tol=1e-4):
         with open(path, "rb") as f:
             return pickle.load(f)
     out = {}
-    for name in ("cell", "zone"):
+    for name in rg.levels:
         L = rg.levels[name]
         out[name] = {}
         done = {}
@@ -471,7 +512,7 @@ def pruned(rg, tol=1e-4):
 
 def main():
     which = [int(a) for a in sys.argv[2:]] or list(graph.CONTINENTS)
-    path = os.path.join(graph.CACHE, "route_sizes.json")
+    path = os.path.join(graph.CACHE, "route_sizes%s.json" % ROUTE_TAG)
     sizes = json.load(open(path)) if os.path.exists(path) else {}
     import routegraph as me        # pickle the class under its module's name, not __main__
     for inst in which:

@@ -86,7 +86,7 @@ class Continent:
         self._hop = {}
         # overlay lookups: vertex -> its index in its cell's / zone's boundary list
         self.ix = {}
-        for name in ("cell", "zone"):
+        for name in rg.levels:
             L = rg.levels[name]
             idx = np.full(rg.V, -1, np.int64)
             for c in range(L["n"]):
@@ -94,6 +94,13 @@ class Continent:
                 idx[L["bv"][b0:b1]] = np.arange(b1 - b0)
             self.ix[name] = idx
         self.zid = np.array([rg.zone_ids[z] for z in rg.vzone], np.int64)
+        # Levels above the base graph, finest first, each with its group per vertex and hop letter.
+        self.lv = [n for n in ("cell", "district", "zone") if n in rg.levels]
+        self.lab = {"cell": rg.vcell.astype(np.int64), "zone": self.zid}
+        if "district" in rg.levels:
+            self.lab["district"] = rg.levels["district"]["lab"].astype(np.int64)
+            self.cdist = np.full(rg.C, -1, np.int64)
+            self.cdist[rg.vcell] = self.lab["district"]
         self.swim_cols = [c for c in range(16) if c & N.C_SWIM]
         self.price_cache = {}
         self.pruned = {}
@@ -130,6 +137,89 @@ class Continent:
         self.via_a = rg.vpt[src_v[k], :2]
         self.via_b = rg.vpt[rg.dst[fixed][k], :2]
         self.via_c = rg.efix[fixed][k].astype(np.float64)
+        self.landmarks()
+        self.price_cache_steps = {}
+
+    LANDMARKS = 16
+
+    def cell_step(self, band, f):
+        """Per cell, the step of a 1-byte end table in this band: its largest clique price / 254."""
+        key = ("step", band, f)
+        if key not in self.price_cache_steps:
+            L = self.rg.levels["cell"]
+            m = L["mats"][(band, f)]
+            st = np.full(self.rg.C, 1.0)
+            for cc in range(self.rg.C):
+                k = int(L["cnt"][cc])
+                if k:
+                    blk = m[L["boff"][cc]:L["boff"][cc] + k * k]
+                    blk = blk[(blk > 0) & (blk < 1e29)]
+                    if len(blk):
+                        st[cc] = max(float(blk.max()) / 254.0, 0.01)
+            self.price_cache_steps[key] = st
+        return self.price_cache_steps[key]
+
+    def reverse(self):
+        """Reversed region graph: (order of forward edges, start int64[V + 1], source vertex per reversed edge)."""
+        if getattr(self, "_rev", None) is None:
+            rg = self.rg
+            src = np.repeat(np.arange(rg.V), np.diff(rg.start))
+            o = np.argsort(rg.dst, kind="stable")
+            st = np.zeros(rg.V + 1, np.int64)
+            np.add.at(st, rg.dst.astype(np.int64) + 1, 1)
+            self._rev = (o, np.cumsum(st), N.i32(src[o]))
+        return self._rev
+
+    def landmarks(self):
+        """ALT tables: from / to each of LANDMARKS landmarks (zone-boundary vertices picked farthest-first), every
+        region-graph vertex's distance with each edge at its cheapest price over all bands and factions (so the
+        bound holds for any query). Cached beside route.pkl. lm_from[L, v] = d(L, v), lm_to[L, v] = d(v, L)."""
+        rg = self.rg
+        path = os.path.join(graph.mesh_dir(self.instance), "landmarks%s_%d.npz" % (RG.ROUTE_TAG, self.LANDMARKS))
+        if os.path.isfile(path) and os.path.getmtime(path) >= os.path.getmtime(RG.route_path(self.instance)):
+            d = np.load(path)
+            self.lm, self.lm_from, self.lm_to = d["lm"], d["lm_from"], d["lm_to"]
+            return
+        pmin = np.min([RG.class_price(b, f) for b in range(len(RG.BANDS)) for f in RG.FACTIONS], axis=0)
+        wlb = N.f32(rg.ecls @ pmin.astype(np.float32) + rg.efix)
+        src = np.repeat(np.arange(rg.V), np.diff(rg.start))
+        o = np.argsort(rg.dst, kind="stable")                 # reversed graph
+        rstart = np.zeros(rg.V + 1, np.int64)
+        np.add.at(rstart, rg.dst.astype(np.int64) + 1, 1)
+        rstart = np.cumsum(rstart)
+        rdst, rw = N.i32(src[o]), N.f32(wlb[o])
+        xy = N.f32(rg.vpt[:, :2])
+
+        def sssp(st, to, w, v0):
+            dist = np.zeros(rg.V, np.float32)
+            pred = np.zeros(rg.V, np.int32)
+            self.mesh.lib.ng_search(rg.V, N.LL(st), N.I(to), N.F(w), N.F(xy), 1, N.I(N.i32([v0])),
+                                    N.F(N.f32([0.0])), None, 0, None, 0.0, 0.0, 0.0, N.F(dist), N.I(pred))
+            dist[(pred < 0)] = np.inf
+            dist[v0] = 0.0
+            return dist
+        zb = np.nonzero(rg.zone_bnd)[0] if rg.zone_bnd.any() else np.nonzero(rg.cell_bnd)[0]
+        cand = zb if len(zb) else np.arange(rg.V)
+        main = sssp(rg.start, rg.dst, wlb, int(cand[0]))
+        cand = cand[np.isfinite(main[cand])]
+        lm, F, T = [], [], []
+        far = np.full(len(cand), np.inf)
+        cur = int(cand[np.argmax(main[cand])])
+        for _ in range(self.LANDMARKS):
+            lm.append(cur)
+            f = sssp(rg.start, rg.dst, wlb, cur)
+            t = sssp(rstart, rdst, rw, cur)
+            F.append(f)
+            T.append(t)
+            far = np.minimum(far, np.where(np.isfinite(f[cand]), f[cand], 0.0))
+            cur = int(cand[np.argmax(far)])
+        F, T = np.array(F), np.array(T)
+        # unreachable pairs bound nothing: 0 keeps the bound admissible (the max with the straight line remains)
+        big = 1e7
+        F = np.where(np.isfinite(F), F, -big)
+        T = np.where(np.isfinite(T), T, big)
+        self.lm, self.lm_from, self.lm_to = np.array(lm), F.astype(np.float32), T.astype(np.float32)
+        np.savez(path, lm=self.lm, lm_from=self.lm_from, lm_to=self.lm_to)
 
     def polys_of(self, r):
         if r not in self._rp:
@@ -198,7 +288,11 @@ class Router:
         self.astar = astar
         self.funnel = funnel
         self.hunpack = True         # unpack a zone hop through the cell overlay, then each cell hop on the base graph
-        self.prune = None           # tolerance of the pruned overlays to search (None: the full cliques)
+        self.endtab = True          # end tables: an end's cell searched as precomputed lookups (vertex -> boundary)
+        self.endtab_q = True        # ... read from 1-byte entries (each cell's step: its largest clique price / 254)
+        self.alt = False            # landmark (ALT) A* bound on top of the straight line (Stage 2c: not worth its tables)
+        self.alt_k = 6              # landmarks used per query (the best for its start), of Continent.LANDMARKS
+        self.prune = 0.02           # tolerance of the pruned overlays to search (None: the full cliques; Stage 2c: 2%)
         self.refunnelled = 0        # drawn pieces whose funnel stopped short and were redrawn on Detour's corridor
         self.repaired = 0           # drawn pieces with a leg redrawn by repair_line
         self.draw_work = [0, 0, 0]  # drawing: polygons settled, portals relaxed, polygons loaded (summed)
@@ -270,6 +364,7 @@ class Router:
         results = [None] * len(targets)
         cs = {int(rg.cell[rs])}
         zs = {int(rg.rzone[rs])}
+
         for gl in goals:
             if gl:
                 cs.add(int(rg.cell[gl[3]]))
@@ -306,13 +401,32 @@ class Router:
                 lb = nl
             via = Cc + lb
 
+        # ALT (landmark) bound, for a single goal: precomputed lower-bound distances to and from a few landmarks
+        # (c.lm_from / c.lm_to, every edge at its cheapest price over bands and factions), the goal side folded
+        # into one number per landmark, the self.alt_k landmarks that bound the start best kept.
+        alt = None
+        if self.astar and self.alt and len(tcost) and sum(1 for gl in goals if gl) == 1:
+            tv = np.array(list(tcost), np.int64)
+            tc = np.array([min(x[1] for x in tcost[v]) for v in tv])
+            gF = np.min(c.lm_from[:, tv] + tc[None, :], axis=1)            # min_t d(L, t) + tc
+            gT = np.max(c.lm_to[:, tv] - tc[None, :], axis=1)              # max_t d(t, L) - tc
+            sv = np.array(list(satt), np.int64)
+            b0 = np.maximum(gF[:, None] - c.lm_from[:, sv], c.lm_to[:, sv] - gT[:, None]).min(axis=1)
+            keep = np.argsort(-b0)[:self.alt_k]
+            alt = (c.lm_from[keep], c.lm_to[keep], gF[keep], gT[keep])
+        hcalls = [0]
+
         def h(v):
             if not self.astar or not len(gxy):
                 return 0.0
+            hcalls[0] += 1
             p = vxy[v]
             d = float(np.min(np.hypot(*(gxy - p).T)))
             if len(A):
                 d = min(d, float(np.min(np.hypot(*(A - p).T) + via)))
+            if alt is not None:
+                lf, lt, gf, gt = alt
+                d = max(d, float(np.max(np.maximum(gf - lf[:, v], lt[:, v] - gt))))
             return d
         for v, (pts, cls) in satt.items():
             d = price(cls, rg.rzone[rs])
@@ -320,16 +434,124 @@ class Router:
                 dist[v] = d
                 prev[v] = None
                 heapq.heappush(pq, (d + h(v), d, v))
-        cellL, zoneL = rg.levels["cell"], rg.levels["zone"]
-        cm, zm = cellL["mats"], zoneL["mats"]
+        LV = c.lv
+        M = {n: rg.levels[n]["mats"] for n in LV}
         if self.prune is not None:
             pm = c.pruned.get(self.prune)
             if pm is None:
                 pm = c.pruned[self.prune] = RG.pruned(rg, self.prune)
-            cm, zm = pm["cell"], pm["zone"]
+            M = {n: pm[n] for n in LV}
+        cm = M["cell"]
+        # the end groups at each level: a vertex u uses level i's clique when its level-i group holds no end but
+        # its level-(i+1) group does (the top level when no group above holds one); the base graph inside an end cell.
+        ends = {"cell": set(cs), "zone": {rg.zone_ids[z] for z in zs if z in rg.zone_ids}}
+        base_cells = cs
+        gext = {}
+        table_lookups = 0
+        table_unpack = 0
+        cS = int(rg.cell[rs])
+        if self.endtab and all(gl is None or int(rg.cell[gl[3]]) != cS for gl in goals):
+            # End tables, simulated: what an addon would read from a precomputed table of each vertex's price to
+            # (and from) its cell's boundary vertices, worked out here by a search held inside the cell. The search
+            # then starts at the start cell's boundary and ends at the goal cells' boundaries.
+            base_cells = set()
+            cellL = rg.levels["cell"]
+            xy = N.f32(rg.vpt[:, :2])
+
+            def in_cell(cc, extra):
+                m = (rg.vcell == cc)
+                m[list(extra)] = True
+                return np.ascontiguousarray(m, np.uint8)
+
+            def cell_search(st, to, w, cc, seeds):
+                sv = list(seeds)
+                dd = np.zeros(rg.V, np.float32)
+                pr = np.zeros(rg.V, np.int32)
+                n_ = c.mesh.lib.ng_search(rg.V, N.LL(st), N.I(to), N.F(w), N.F(xy), len(sv), N.I(N.i32(sv)),
+                                          N.F(N.f32([seeds[v] for v in sv])), N.UB(in_cell(cc, sv)), 0, None,
+                                          0.0, 0.0, 0.0, N.F(dd), N.I(pr))
+                return dd, pr, n_
+
+            def quantised(st, to, w, cc, seeds, bv, dd):
+                """The boundary prices as a 1-byte table would give them: each end vertex's table entry rounded up
+                to its cell's step (its largest clique price / 254), plus the end's own exact attachment price."""
+                if not self.endtab_q:
+                    return dd
+                step = c.cell_step(band_of(rg.vzone[bv[0]]) if len(bv) else 0, f)[cc]
+                out = np.full(len(bv), np.inf)
+                for v, sd in seeds.items():
+                    one, _, _ = cell_search(st, to, w, cc, {v: 0.0})
+                    e = one[bv]
+                    ok = e < 1e29
+                    out[ok] = np.minimum(out[ok], sd + np.ceil(e[ok] / step - 1e-6) * step)
+                dq = dd.copy()
+                dq[bv] = np.where(np.isfinite(out), out, 1e30)
+                return dq
+            bvS = cellL["bv"][cellL["bstart"][cS]:cellL["bstart"][cS + 1]]
+            dd, pr, n_ = cell_search(rg.start, rg.dst, W, cS, {v: dist[v] for v in satt})
+            ddq = quantised(rg.start, rg.dst, W, cS, {v: dist[v] for v in satt}, bvS, dd)
+            table_lookups += len(satt) * len(bvS)
+            table_unpack += n_
+            pq = []
+            seeded = {}
+            for b_ in bvS.tolist():
+                if dd[b_] < 1e29:
+                    seeded[b_] = float(ddq[b_])
+            dist, prev = {}, {}
+            for v in satt:
+                if pr[v] < 0:
+                    dist[v] = float(dd[v])
+                    prev[v] = None
+                if int(rg.vcell[v]) != cS:
+                    # an end vertex on another cell's side (a gate shared with it): that cell is searched as base
+                    base_cells.add(int(rg.vcell[v]))
+            for v in satt:
+                if int(rg.vcell[v]) != cS:
+                    seeded.setdefault(v, float(dd[v]))
+            for b_, d_ in seeded.items():
+                x = b_
+                while pr[x] >= 0 and x not in prev:
+                    u_ = int(pr[x])
+                    j = min((j for j in range(rg.start[u_], rg.start[u_ + 1]) if rg.dst[j] == x), key=lambda j: W[j])
+                    prev[x] = (u_, ("e", j))
+                    dist[x] = float(dd[x])
+                    x = u_
+                dist[b_] = d_               # the table's (rounded) price, not the exact one
+                heapq.heappush(pq, (d_ + h(b_), d_, b_))
+            # goal side, on the reversed graph
+            ro, rstart_, rsrc = c.reverse()
+            rW = N.f32(W[ro])
+            for i, gl in enumerate(goals):
+                if gl is None:
+                    continue
+                cG = int(rg.cell[gl[3]])
+                bvG = cellL["bv"][cellL["bstart"][cG]:cellL["bstart"][cG + 1]]
+                seeds = {}
+                for v, (pts, cls) in gl[4].items():
+                    seeds[v] = price(cls, rg.rzone[gl[3]])
+                    if int(rg.vcell[v]) != cG:
+                        base_cells.add(int(rg.vcell[v]))
+                gd, gp, n_ = cell_search(rstart_, rsrc, rW, cG, seeds)
+                gdq = quantised(rstart_, rsrc, rW, cG, seeds, bvG, gd)
+                table_lookups += len(seeds) * len(bvG)
+                table_unpack += n_
+                for b_ in bvG.tolist():
+                    if gd[b_] < 1e29 and (b_ not in seeds or gp[b_] >= 0):
+                        tcost.setdefault(b_, []).append((i, float(gdq[b_])))
+                        tail, x = [], b_
+                        while gp[x] >= 0:
+                            y = int(gp[x])
+                            j = min((j for j in range(rg.start[x], rg.start[x + 1]) if rg.dst[j] == y),
+                                    key=lambda j: W[j])
+                            tail.append((x, y, ("e", j)))
+                            x = y
+                        gext[(i, b_)] = (tail, x)
+        if "district" in M:
+            ends["district"] = {int(c.cdist[x]) for x in cs}
         vcell, vzone, zid = rg.vcell, rg.vzone, c.zid
         start, dst = rg.start, rg.dst
         settled = relaxed = 0
+        kind_n, kind_r = [0, 0, 0], [0, 0, 0]       # settled / relaxed at base, cell and zone level
         open_goals = sum(1 for gl in goals if gl)
         while pq:
             key, d, u = heapq.heappop(pq)
@@ -341,33 +563,36 @@ class Router:
             for i, tc in tcost.get(u, ()):
                 if d + tc < best.get(i, (1e30,))[0]:
                     best[i] = (d + tc, u)
-            cu, zu = int(vcell[u]), int(vzone[u])
+            zu = int(vzone[u])
             edges = []
-            if cu in cs:
+            lvl = -1
+            if int(vcell[u]) not in base_cells:
+                lvl = len(LV) - 1
+                for i in range(len(LV) - 1):
+                    if int(c.lab[LV[i + 1]][u]) in ends[LV[i + 1]]:
+                        lvl = i
+                        break
+            if lvl < 0:
                 for j in range(start[u], start[u + 1]):
                     edges.append((int(dst[j]), float(W[j]), ("e", j)))
-            elif zu in zs:
-                bi = c.ix["cell"][u]
-                k = int(cellL["cnt"][cu])
-                row = cm[(band_of(zu), f)][cellL["boff"][cu] + bi * k: cellL["boff"][cu] + (bi + 1) * k]
-                bv = cellL["bv"][cellL["bstart"][cu]:cellL["bstart"][cu + 1]]
-                for jj in np.nonzero(row > 0)[0]:
-                    edges.append((int(bv[jj]), float(row[jj]), ("c", cu)))
-                for j in range(start[u], start[u + 1]):
-                    if vcell[dst[j]] != cu:
-                        edges.append((int(dst[j]), float(W[j]), ("e", j)))
             else:
-                zi = int(zid[u])
-                bi = c.ix["zone"][u]
-                k = int(zoneL["cnt"][zi])
-                row = zm[(band_of(zu), f)][zoneL["boff"][zi] + bi * k: zoneL["boff"][zi] + (bi + 1) * k]
-                bv = zoneL["bv"][zoneL["bstart"][zi]:zoneL["bstart"][zi + 1]]
+                name = LV[lvl]
+                L = rg.levels[name]
+                gu = int(c.lab[name][u])
+                bi = c.ix[name][u]
+                k = int(L["cnt"][gu])
+                row = M[name][(band_of(zu), f)][L["boff"][gu] + bi * k: L["boff"][gu] + (bi + 1) * k]
+                bv = L["bv"][L["bstart"][gu]:L["bstart"][gu + 1]]
                 for jj in np.nonzero(row > 0)[0]:
-                    edges.append((int(bv[jj]), float(row[jj]), ("z", zi)))
+                    edges.append((int(bv[jj]), float(row[jj]), (name[0], gu)))
+                lab = c.lab[name]
                 for j in range(start[u], start[u + 1]):
-                    if vzone[dst[j]] != zu:
+                    if lab[dst[j]] != gu:
                         edges.append((int(dst[j]), float(W[j]), ("e", j)))
             relaxed += len(edges)
+            kl = 0 if lvl < 0 else (1 if lvl < len(LV) - 1 else 2)
+            kind_n[kl] += 1
+            kind_r[kl] += len(edges)
             for v, wv, how in edges:
                 nd = d + wv
                 if nd < dist.get(v, 1e30):
@@ -375,7 +600,10 @@ class Router:
                     prev[v] = (u, how)
                     heapq.heappush(pq, (nd + h(v), nd, v))
         search_ms = (time.time() - t0) * 1000
-        self.last_search = dict(settled=settled, relaxed=relaxed, ms=search_ms)
+        relaxed += table_lookups
+        self.last_search = dict(settled=settled, relaxed=relaxed, ms=search_ms, kind_n=kind_n, kind_r=kind_r,
+                                table_lookups=table_lookups,
+                                hcalls=hcalls[0], alt=alt is not None)
         self.last_unpack = (0.0, 0, 0, 0)
         for i, gl in enumerate(goals):
             if gl is None:
@@ -397,12 +625,15 @@ class Router:
                     v = u
                 chain = chain[::-1]
                 first = v
+                if (i, endv) in gext:
+                    tail, endv = gext[(i, endv)]
+                    chain.extend(tail)
                 tu = time.time()
                 if self.hunpack:
-                    hops = self.unpack_h(c, chain, W, cm, band_of, f)
+                    hops = self.unpack_h(c, chain, W, cm, band_of, f, M)
                 else:
                     hops = self.unpack(c, chain, W)
-                self.last_unpack = ((time.time() - tu) * 1000, self._unpack_v,
+                self.last_unpack = ((time.time() - tu) * 1000, self._unpack_v + table_unpack,
                                     getattr(self, "_unpack_o", 0) if self.hunpack else 0,
                                     getattr(self, "_unpack_r", 0) if self.hunpack else 0)
                 pts_parts = [satt[first][0]]
@@ -452,6 +683,7 @@ class Router:
         swum = float(cls[c.swim_cols].sum())
         lift_s = sum(float(c.rg.efix[j]) / 7.0 for (_, _, j) in hops if c.rg.ekind[j] == 2)
         seconds = (yards + 0.5 * swum) / RUN + lift_s
+        self.last_hops = hops
         return dict(status="ok", points=pts, yards=yards, swum=swum, drops=drops, lifts=lifts, cost=cost,
                     seconds=seconds, snap_from=s[2], snap_to=gl[2], settled=settled, ms=ms, jumps=jumps)
 
@@ -776,7 +1008,66 @@ class Router:
             return None
         return pts, c_classify(c, pts, pa)
 
-    def unpack_h(self, c, chain, W, cm, band_of, f):
+    def unpack_h(self, c, chain, W, cm, band_of, f, M=None):
+        """Overlay hops -> base edges, each hop at a level searched over the level below within its group."""
+        if M is None or len(c.lv) < 3:
+            return self.unpack_h2(c, chain, W, cm, band_of, f)
+        rg = c.rg
+        letter = {n[0]: n for n in c.lv}
+        start, dst = rg.start, rg.dst
+        self._unpack_o = self._unpack_r = 0
+        todo = list(chain)
+        for lvl in range(len(c.lv) - 1, 0, -1):
+            name, below = c.lv[lvl], c.lv[lvl - 1]
+            Lb = rg.levels[below]
+            labb, labn = c.lab[below], c.lab[name]
+            nxt = []
+            for u, v, (kind, ref) in todo:
+                if kind != name[0]:
+                    nxt.append((u, v, (kind, ref)))
+                    continue
+                dist, prev, pq = {u: 0.0}, {u: None}, [(0.0, u)]
+                while pq:
+                    d, x = heapq.heappop(pq)
+                    if d > dist.get(x, 1e30):
+                        continue
+                    self._unpack_o += 1
+                    if x == v:
+                        break
+                    gx = int(labb[x])
+                    bi = c.ix[below][x]
+                    k = int(Lb["cnt"][gx])
+                    edges = []
+                    if bi >= 0:
+                        row = M[below][(band_of(rg.vzone[x]), f)][Lb["boff"][gx] + bi * k: Lb["boff"][gx] + (bi + 1) * k]
+                        bv = Lb["bv"][Lb["bstart"][gx]:Lb["bstart"][gx + 1]]
+                        for jj in np.nonzero(row > 0)[0]:
+                            edges.append((int(bv[jj]), float(row[jj]), (below[0], gx)))
+                    for j in range(start[x], start[x + 1]):
+                        y = int(dst[j])
+                        if labb[y] != gx and labn[y] == ref:
+                            edges.append((y, float(W[j]), ("e", j)))
+                    self._unpack_r += len(edges)
+                    for y, wv, how in edges:
+                        nd = d + wv
+                        if nd < dist.get(y, 1e30):
+                            dist[y] = nd
+                            prev[y] = (x, how)
+                            heapq.heappush(pq, (nd, y))
+                if v not in prev:
+                    nxt.append((u, v, (kind, ref)))
+                    continue
+                seq = []
+                y = v
+                while prev[y] is not None:
+                    x, how = prev[y]
+                    seq.append((x, y, how))
+                    y = x
+                nxt.extend(seq[::-1])
+            todo = nxt
+        return self.unpack(c, todo, W)
+
+    def unpack_h2(self, c, chain, W, cm, band_of, f):
         """As unpack, hierarchically: a zone hop by a search over the zone's cell overlay (cell boundary vertices,
         their cell clique rows and the base edges between the zone's cells), each cell hop then on the base graph
         within its cell. Counts: self._unpack_v base vertices settled, self._unpack_o overlay vertices settled and
@@ -842,7 +1133,8 @@ class Router:
             if kind == "e":
                 out.append((u, v, ref))
                 continue
-            mask = (rg.vcell == ref) if kind == "c" else (c.zid == ref)
+            name = {"c": "cell", "d": "district", "z": "zone"}[kind]
+            mask = c.lab[name] == ref
             m = np.ascontiguousarray(mask, np.uint8)
             dist = np.zeros(rg.V, np.float32)
             pred = np.zeros(rg.V, np.int32)

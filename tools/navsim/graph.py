@@ -229,13 +229,17 @@ class Graph:
         dst = self.nb.astype(np.int64)
         a, b = np.minimum(src, dst), np.maximum(src, dst)
         key = a * self.P + b
-        # Links one way only (the other polygon doesn't link back): counted, still kept (both ways).
+        # Links one way only (the other polygon doesn't link back) are dropped: Detour's findPath can't take them
+        # back, so a walk over one can't be funnelled from the far side (Stage 2c: corpus cross_1451_03 drew a
+        # 1,141 yd straight leg across one in Un'Goro). Drops and lifts that really go one way are annotations.
         fwd = src * self.P + dst
         back = dst * self.P + src
         fs = np.sort(fwd)
         pos = np.searchsorted(fs, back)
         pos = np.minimum(pos, len(fs) - 1)
-        self.one_sided = int((fs[pos] != back).sum()) if len(fs) else 0
+        both = fs[pos] == back if len(fs) else np.zeros(0, bool)
+        self.one_sided = int((~both).sum())
+        src, dst, a, b, key, mid, width = src[both], dst[both], a[both], b[both], key[both], mid[both], width[both]
         u, first = np.unique(key, return_index=True)
         self.ea, self.eb = a[first], b[first]
         self.emid, self.ewidth = mid[first], width[first]

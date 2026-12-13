@@ -117,7 +117,7 @@ DECISIONS AND WHY
 
 7. Lifts: the Great Lift (two cars) and the Gnomeregan lift (ring landing down to the instance entrance only) are
    placed from the mesh and the lift models, times estimated and marked "unchecked": true in lifts.json. The
-   Skywatcher Plateau lift is left unplaced (no lift model near DOCK_SKYWATCHER; see "Lift candidates").
+   Skywatcher Plateau has no lift, only the ramp (checked in game 2026-12-12; see "Lift candidates").
 """
 
 
