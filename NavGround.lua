@@ -24,12 +24,15 @@ local tinsert = table.insert
 local min, max, ceil = math.min, math.max, math.ceil
 
 NavGround.BUDGET_MS = 4           -- ms of work a frame, sliced (a slice may run a little past it: under 5)
+NavGround.BUDGET_MAP_MS = 8       -- with the world map open and out of combat: the player is looking at the line coming
+NavGround.IDLE_TRIM = 30          -- s with no job before the decoded regions are dropped (a re-plan soon after reuses them)
 NavGround.SNAP = { 5, 10 }        -- yd: an end's polygon within this, nearest first
 NavGround.FAR_SNAP = 40           -- yd: else this far, flagged "far"
 NavGround.RUN = 7                 -- yd a second on foot (router.RUN): the time of a line
 NavGround.SHORTCUT = 20           -- yd: fixed edges saving more ground than this are waypoints of the A* bound
 NavGround.RING = 0                -- regions' neighbours added around a stretch when drawing (Stage 3b: 2 cost twice the time for 1% better lines)
 NavGround.HWEIGHT = 8             -- A* weight of the drawing search
+NavGround.GUIDE = true            -- the drawing search heads along the coarse route (dsearch's guide), not at its end
 NavGround.WINDOW = 200            -- corners ahead a raycast shortcut may reach
 NavGround.STRIDE = 0              -- corners between far shortcuts tried after galloping (0: none; Stage 3b: 16 cost 65% more time for 0.4%)
 NavGround.REGION_BYTES = 10 * 1024 * 1024   -- decoded regions kept up to about this much memory (least recently used
@@ -46,6 +49,7 @@ local NONE24, NONE32 = 16777215, 4294967295
 
 local clock = debugprofilestop or function() return os.clock() * 1000 end
 local sliceStart, slicing = 0, false
+local sliceBudget = 4
 local work, nextCheck = 0, 0
 local CHECK = 2                   -- Tick()s between looks at the clock
 
@@ -84,7 +88,7 @@ local function Tick()
     if slicing and work >= nextCheck then
         nextCheck = work + CHECK
         if NavGround.sliceProbe then NavGround.sliceProbe() end
-        if clock() - sliceStart > NavGround.BUDGET_MS then
+        if clock() - sliceStart > sliceBudget then
             charge()
             coroutine.yield()
             segStart = clock()
@@ -327,7 +331,9 @@ function NavGround.Evict(c, target)
     table.sort(list, function(a, b) return a.used < b.used end)
     local p2r = c.p2r
     for _, R in ipairs(list) do
-        if c.rbytes <= target then break end
+        -- the query running now keeps what it decoded (dropped, a long walk's drawing decoded each region two or three
+        -- times: 794 decodes of 342 regions, Mount Hyjal); it's dropped when idle (Trim) or by the next query
+        if c.rbytes <= target or R.used >= useTick then break end
         c.rcache[R.r] = nil
         c.rbytes = c.rbytes - R.bytes
         c.rcount = c.rcount - 1
@@ -379,23 +385,25 @@ local function region(c, r)
             o = o + 1
             local nv = h % 8
             R.pc[i] = (h - nv) / 8
-            local vs = {}
-            for k = 1, nv do
-                if wide then
+            local vs
+            if wide then
+                vs = {}
+                for k = 1, nv do
                     vs[k] = U16(fine, o) + 1
                     o = o + 2
-                else
-                    vs[k] = sbyte(fine, o + 1) + 1
-                    o = o + 1
                 end
+            else
+                vs = { sbyte(fine, o + 1, o + nv) }     -- one call for the polygon's corners
+                for k = 1, nv do vs[k] = vs[k] + 1 end
+                o = o + nv
             end
             R.pv[i] = vs
             local nl = sbyte(fine, o + 1)
             o = o + 1
             local ls = {}
             for k = 0, nl - 1 do
-                local fl = sbyte(fine, o + 1)
-                local nb = U24(fine, o + 1)
+                local fl, n1, n2, n3 = sbyte(fine, o + 1, o + 4)
+                local nb = n1 + n2 * 256 + n3 * 65536
                 o = o + 4
                 local edge = fl % 8
                 local bmin, bmax = 0, 0
@@ -1453,7 +1461,10 @@ end
 -- Detour findPath's own search over the given polygons (navbridge ng_dsearch): a polygon's position is the portal
 -- point it was first reached by; an edge costs the 3D distance from there to the next portal point at the two
 -- polygons' mean price. Returns the corridor or nil.
-local function dsearch(q, regs, pa, a, pb, b, band)
+-- guide (optional): { [region] = { x, y, z, rest } }, where the coarse route leaves each region it crosses and the yards
+-- from there to b along it. The heuristic is then the way left along the coarse route, not the straight line to b,
+-- which on a winding walk (Mount Hyjal's terraces) sent the search into every region of the corridor.
+local function dsearch(q, regs, pa, a, pb, b, band, guide)
     local c = q.c
     -- Per-polygon state in pages of 256 polygons (a long walk's search reaches tens of thousands: one hash table that
     -- size rehashes in one go, a frame's worth). Page[li * 8 + 1..8]: cost, polygon before, portal point x, y, z,
@@ -1491,7 +1502,12 @@ local function dsearch(q, regs, pa, a, pb, b, band)
     local function d3(x1, y1, z1, x, y, z) return sqrt((x1 - x) ^ 2 + (y1 - y) ^ 2 + (z1 - z) ^ 2) end
     local bx, by, bz = b[1], b[2], b[3]
     local HW = NavGround.HWEIGHT
-    H:push(HW * d3(a[1], a[2], a[3], bx, by, bz), pa, pa)
+    local function h(v, x, y, z)
+        local gd = guide and guide[regionOf(c, v)]
+        if gd then return d3(x, y, z, gd[1], gd[2], gd[3]) + gd[4] end
+        return d3(x, y, z, bx, by, bz)
+    end
+    H:push(HW * h(pa, a[1], a[2], a[3]), pa, pa)
     local settled, relaxed = 0, 0
     while H.n > 0 do
         local _, _, u = H:pop()
@@ -1522,7 +1538,7 @@ local function dsearch(q, regs, pa, a, pb, b, band)
                         if v == pb then cost = cost + d3(mx, my, mz, bx, by, bz) * pp(v) end
                         if cost < (PV[ov + 1] or huge) then
                             PV[ov + 1], PV[ov + 2] = cost, u
-                            H:push(cost + (v == pb and 0 or HW * d3(mx, my, mz, bx, by, bz)), v, v)
+                            H:push(cost + (v == pb and 0 or HW * h(v, mx, my, mz)), v, v)
                         end
                     end
                 end
@@ -1668,14 +1684,14 @@ local function shortcuts(q, pts, pa, band)
 end
 
 -- router.detour_walk + shortcut_line for one stretch, over the polygons of `regs` (a set of regions).
-local function drawStretch(q, regs, pa, a, pb, b, band)
+local function drawStretch(q, regs, pa, a, pb, b, band, guide)
     local c = q.c
     if pa == pb then
         local pts = { { a[1], a[2], a[3], pa }, { b[1], b[2], b[3] } }
         return pts, classify(c, pts, pa)
     end
     local t1 = clock()
-    local cor = dsearch(q, regs, pa, a, pb, b, band)
+    local cor = dsearch(q, regs, pa, a, pb, b, band, NavGround.GUIDE and guide or nil)
     addPhase("dsearchMs", t1)
     if not cor then return nil end
     t1 = clock()
@@ -1694,6 +1710,7 @@ local function draw(q, hops, sp, spt, tp, tpt, rs, rt, onStretch)
     local c = q.c
     local segs, jumps = {}, {}
     local curP, curPt, regs = sp, spt, { [rs] = true }
+    local exits = {}        -- this stretch's region crossings in order: { region, x, y, z } where each is left
     for _, h in ipairs(hops) do
         local u, v, j = h[1], h[2], h[3]
         local k = edgeKind(c, j)
@@ -1703,6 +1720,8 @@ local function draw(q, hops, sp, spt, tp, tpt, rs, rt, onStretch)
             local r
             if u0 == v0 or u0 == v1 then r = u0 else r = u1 end
             regs[r] = true
+            local vx, vy, vz = VertexXY(c, v)
+            exits[#exits + 1] = { r, vx, vy, vz }
         elseif k == KIND_CUT then
             regs[(vReg(c, u))] = true
             regs[(vReg(c, v))] = true
@@ -1710,18 +1729,31 @@ local function draw(q, hops, sp, spt, tp, tpt, rs, rt, onStretch)
             regs[(vReg(c, u))] = true
             local ux, uy, uz = VertexXY(c, u)
             local vx, vy, vz = VertexXY(c, v)
-            segs[#segs + 1] = { curP, curPt, (vPoly(c, u)), { ux, uy, uz }, regs }
+            segs[#segs + 1] = { curP, curPt, (vPoly(c, u)), { ux, uy, uz }, regs, exits }
             jumps[#jumps + 1] = { { ux, uy, uz }, { vx, vy, vz }, k, j }
-            curP, curPt, regs = (vPoly(c, v)), { vx, vy, vz }, { [(vReg(c, v))] = true }
+            curP, curPt, regs, exits = (vPoly(c, v)), { vx, vy, vz }, { [(vReg(c, v))] = true }, {}
         end
     end
     regs[rt] = true
-    segs[#segs + 1] = { curP, curPt, tp, tpt, regs }
+    segs[#segs + 1] = { curP, curPt, tp, tpt, regs, exits }
+    -- each crossed region's way out and the coarse route's yards from there to the stretch's end (dsearch's guide);
+    -- a region crossed twice keeps its later way out
+    for _, s in ipairs(segs) do
+        local ex, guide = s[6], {}
+        local rest, nx, ny, nz = 0, s[4][1], s[4][2], s[4][3]
+        for i = #ex, 1, -1 do
+            local e = ex[i]
+            rest = rest + sqrt((e[2] - nx) ^ 2 + (e[3] - ny) ^ 2 + (e[4] - nz) ^ 2)
+            nx, ny, nz = e[2], e[3], e[4]
+            if not guide[e[1]] then guide[e[1]] = { e[2], e[3], e[4], rest } end
+        end
+        s[6] = guide
+    end
     local band = q.bandOf
     local bz = band[regionZone(c, regionOf(c, segs[1][1]))] or 0
     local parts, cls = {}, {}
     for si, s in ipairs(segs) do
-        local pa, a, pb, b, rr = s[1], s[2], s[3], s[4], s[5]
+        local pa, a, pb, b, rr, guide = s[1], s[2], s[3], s[4], s[5], s[6]
         local best
         local rings = { 0 }
         if NavGround.RING > 0 then rings[2] = NavGround.RING end
@@ -1736,7 +1768,7 @@ local function draw(q, hops, sp, spt, tp, tpt, rs, rt, onStretch)
                 end
                 for r in pairs(add) do all[r] = true end
             end
-            local pts, pcls = drawStretch(q, all, pa, a, pb, b, band)
+            local pts, pcls = drawStretch(q, all, pa, a, pb, b, band, guide)
             if pts then
                 local cost = 0
                 for k, y in pairs(pcls) do cost = cost + y * classPrice(c, bz, q.f, k) end
@@ -2374,12 +2406,25 @@ local runs = {}
 local driver
 NavGround.sliceStats = { n = 0, max = 0 }
 
+-- Nothing left to read the decoded regions: their memory goes back, after IDLE_TRIM seconds with no job (a re-plan
+-- soon after, the panel's or the trip's, reads the same regions again).
+local idleSince = 0
+local function trimWhenIdle()
+    idleSince = idleSince + 1
+    if not (C_Timer and C_Timer.After) then return NavGround:Trim() end
+    local mark = idleSince
+    C_Timer.After(NavGround.IDLE_TRIM, function()
+        if mark == idleSince and #runs == 0 then NavGround:Trim() end
+    end)
+end
+
 local function step()
     if #runs == 0 then
         if driver then driver:SetScript("OnUpdate", nil) end
-        NavGround:Trim()            -- nothing left to read the decoded regions: their memory goes back
+        trimWhenIdle()
         return false
     end
+    idleSince = idleSince + 1
     local run = runs[1]
     -- a job not yet started that nobody wants any more (a line for a step a newer plan replaced) is dropped
     while run and not run.started and run.alive and not run.alive() do
@@ -2388,6 +2433,10 @@ local function step()
     end
     if not run then return true end
     run.started = true
+    -- a bigger slice while the player waits on the open map for a line, not in combat (the map is a heavy frame anyway)
+    local W = WorldMapFrame
+    local mapOpen = W and W.IsShown and W:IsShown() and not (InCombatLockdown and InCombatLockdown())
+    sliceBudget = mapOpen and NavGround.BUDGET_MAP_MS or NavGround.BUDGET_MS
     slicing = true
     sliceStart = clock()
     sliceId = sliceId + 1
