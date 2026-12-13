@@ -422,6 +422,7 @@ class Pack:
     # -------------------------------------------------------------- hubs
 
     def hubs(self):
+        import router
         rg, c, r = self.rg, self.c, self.r
         nodes = [n for n in r.nodes if n["instance"] == self.instance and not n["id"].startswith(DEST_PREFIXES)]
         hubs, att_out, att_in = [], [], []
@@ -437,6 +438,10 @@ class Pack:
                 if p is not None:
                     poly, dist, _ = p
                     pt = c.on_poly(poly, n["x"], n["y"])
+                    if not np.all(np.isfinite(pt[:2])) or math.hypot(pt[0] - n["x"], pt[1] - n["y"]) > BORDER_SNAP * 1.5:
+                        # on_poly finds no mesh point within its small box of a far spot and answers (0, 0, 0):
+                        # Hyjal's side of the Winterspring crossing was a hub at the world's origin, with no walks
+                        pt = c.g.centre[poly]
                     s = (poly, pt, dist)
                     moved[n["id"]] = (float(pt[0]), float(pt[1]), round(float(dist)))
             if s is None:
@@ -467,10 +472,14 @@ class Pack:
         self.out["cfg"] = cfgs
         xyv = N.f32(rg.vpt[:, :2])
         t0 = time.time()
+        capped = 0
         for f, fac in enumerate(RG.FACTIONS):
             pr = np.array([RG.class_price(b, fac) for b in range(len(RG.BANDS))])
             per = {}
-            for cfg in cfgs:
+            free_cfg = "0" * len(self.zones)
+            free_vals = None
+            # the free configuration first: every other one's pairs are capped by it (router.DETOUR_CAP)
+            for cfg in [free_cfg] + [x for x in cfgs if x != free_cfg]:
                 bands = {z: int(ch) for z, ch in zip(self.zones, cfg)}
                 W = N.f32(rg.weights(bands, fac))
                 vals = []
@@ -495,9 +504,17 @@ class Pack:
                             if dist[v] < 1e29:
                                 best = min(best, float(dist[v]) + float(cls @ pr[zt]))
                         vals.append(NONE24 if best >= 1e29 else min(int(round(best * SCALE)), NONE24 - 1))
+                if cfg == free_cfg:
+                    free_vals = list(vals)
+                elif router.DETOUR_CAP:
+                    for k, v in enumerate(vals):
+                        fv = free_vals[k]
+                        if v != NONE24 and fv != NONE24 and v > router.DETOUR_CAP * fv:
+                            vals[k] = fv
+                            capped += 1
                 per[cfg] = u24(vals).tobytes()
             self.put("hp_" + FACS[f], per, "hub tables, one faction" if f == 0 else "other")
-        self.stats_hub = dict(hubs=H, pairs=int(hps[-1]), configs=len(cfgs), missed=missed, moved=moved,
+        self.stats_hub = dict(hubs=H, pairs=int(hps[-1]), configs=len(cfgs), missed=missed, moved=moved, capped=capped,
                               seconds=round(time.time() - t0, 1))
 
     # -------------------------------------------------------------- locating

@@ -356,6 +356,9 @@ class Continent:
         return r, out
 
 
+DETOUR_CAP = float(os.environ.get("NAVSIM_DETOUR_CAP", "1.5"))   # see Router.one_to_many (0: off)
+
+
 class Router:
     def __init__(self, bounds=None, astar=True, funnel="detour", ring=2):
         import nodes as nodes_mod
@@ -408,7 +411,25 @@ class Router:
 
     def one_to_many(self, a, targets, instance, faction, level, free=False, za=None, zts=None):
         """[result per target]: dict(status, points (world xyz), yards, swum, drops, lifts, cost, seconds, snap
-        distances, settled)."""
+        distances, settled). The detour cap (DETOUR_CAP, NavGround.lua's alike): a walk whose banded cost is over
+        DETOUR_CAP times the free walk's is the free walk; only targets whose banded cost is over DETOUR_CAP times the
+        straight line are searched again."""
+        res = self._one_to_many(a, targets, instance, faction, level, free, za, zts)
+        if free or not DETOUR_CAP:
+            return res
+        idx = [i for i, r in enumerate(res) if r["status"] == "ok" and
+               r["cost"] > DETOUR_CAP * math.hypot(targets[i][0] - a[0], targets[i][1] - a[1])]
+        if not idx:
+            return res
+        fr = self._one_to_many(a, [targets[i] for i in idx], instance, faction, level, True, za,
+                               [zts[i] for i in idx] if zts else None)
+        for k, i in enumerate(idx):
+            if fr[k]["status"] == "ok" and res[i]["cost"] > DETOUR_CAP * fr[k]["cost"]:
+                fr[k]["capped"] = res[i]["cost"]
+                res[i] = fr[k]
+        return res
+
+    def _one_to_many(self, a, targets, instance, faction, level, free=False, za=None, zts=None):
         t0 = time.time()
         c = self.continent(instance)
         rg = c.rg

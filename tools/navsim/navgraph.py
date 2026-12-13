@@ -48,6 +48,8 @@ UNDERGROUND_YD = 15.0       # Ironforge and Undercity stand under another zone's
 THREADS = 20
 # class codes per polygon (nb_set_class): bits
 C_SWIM, C_ROAD, C_HOST_A, C_HOST_H = 1, 2, 4, 8
+ROAD_REACH = float(os.environ.get("NAVSIM_ROAD_REACH", "100"))   # yd: the road preference only within this of a road
+ROAD_REACH_CELL = 10.0                 # yd: the raster ROAD_REACH is measured on
 KIND = {"drop": 1, "lift": 2, "door": 3, "transition": 4}
 
 
@@ -316,10 +318,46 @@ class Base:
         g = self.g
         self.kept_edge = self.keep[g.ea] & self.keep[g.eb]
 
+    def far_from_road(self):
+        """Polygons with no corner or centre within about ROAD_REACH yd of a road polygon (a square of that half-width,
+        on a ROAD_REACH_CELL raster): there the road preference has nothing to pull toward, so they're priced as road
+        is, plain distance in every band. Roads attract only where they're near (Shaun, 2026-12-13: a roadless zone
+        such as Mount Hyjal was priced at three times its distance for a low-level character, and the line followed
+        the few road patches it has)."""
+        if getattr(self, "_far", None) is not None:
+            return self._far
+        g = self.g
+        cell = ROAD_REACH_CELL
+        reach = int(math.ceil(ROAD_REACH / cell))
+        lo = g.verts[:, :2].min(0) - (reach + 2) * cell
+        hi = g.verts[:, :2].max(0) + (reach + 2) * cell
+        H, W = int((hi[0] - lo[0]) / cell) + 1, int((hi[1] - lo[1]) / cell) + 1
+        road = np.zeros((H, W), bool)
+        pid = np.repeat(np.arange(g.P), g.nverts)
+        rv = self.road[pid] & self.keep[pid]
+        pts = np.concatenate([g.verts[rv, :2], g.centre[self.road & self.keep, :2]])
+        road[((pts[:, 0] - lo[0]) / cell).astype(int), ((pts[:, 1] - lo[1]) / cell).astype(int)] = True
+        # near: any road cell within `reach` cells either way (a square window, by summed-area table)
+        S = np.zeros((H + 1, W + 1), np.int64)
+        S[1:, 1:] = road.cumsum(0).cumsum(1)
+        r = np.arange(H)
+        k = np.arange(W)
+        r0, r1 = np.clip(r - reach, 0, H), np.clip(r + reach + 1, 0, H)
+        k0, k1 = np.clip(k - reach, 0, W), np.clip(k + reach + 1, 0, W)
+        near = (S[r1][:, k1] - S[r0][:, k1] - S[r1][:, k0] + S[r0][:, k0]) > 0
+        vi = ((g.verts[:, 0] - lo[0]) / cell).astype(int), ((g.verts[:, 1] - lo[1]) / cell).astype(int)
+        ci = ((g.centre[:, 0] - lo[0]) / cell).astype(int), ((g.centre[:, 1] - lo[1]) / cell).astype(int)
+        anynear = near[ci]
+        np.logical_or.at(anynear, pid, near[vi])
+        self._far = ~anynear
+        return self._far
+
     def cls(self):
         c = np.zeros(self.g.P, np.uint8)
         c[self.swim] |= C_SWIM
         c[self.road] |= C_ROAD
+        if ROAD_REACH:
+            c[self.far_from_road() & ~self.road] |= C_ROAD
         c[self.hostA] |= C_HOST_A
         c[self.hostH] |= C_HOST_H
         return c
