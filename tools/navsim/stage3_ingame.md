@@ -20,8 +20,11 @@ by default; with it off nothing changes.
 - Walks from where you stand to the towns and transport points nearby (within 2000 yd), the hub-to-hub walks on any
   loaded continent, and the walk to the destination are priced by the ground router. Destinations (trainers,
   banks...) are still only ends of a route.
-- A walk step's line is drawn from the navmesh over a few frames; until it's there the old road line shows. The step's
-  time is retimed from the drawn line when it arrives.
+- A walk step's line is drawn from the navmesh over a few frames. Until it's there, the last line drawn to the same
+  end from within 300 yd shows (as you walk on and the route is planned again); with none, the old road line. The
+  step's time is retimed from the drawn line when it arrives.
+- Nothing is searched while the planner waits: walk prices, hub walks and loading a continent run a few ms a frame,
+  and the route is planned again (at most every 5 s) when they're in. Until then the old walk estimates are used.
 - The arrow follows that line, and if you are more than 40 yd off it for 3 s it plans again from where you are (not
   more than once every 15 s).
 
@@ -44,7 +47,9 @@ For each: plan it, look at the line on the map and minimap, walk the start of it
    banks.
 8. **Hostile town avoidance**: as Alliance, walk from Ashenvale's Splintertree Post area east to Raynewood Retreat
    (or as Horde through Astranaar's surroundings). Look for: the line going round the other faction's town, not
-   through it.
+   through it. Also **Camp Mojache** as Alliance: fly to Thalanaar and walk south-west into Feralas (around map
+   72, 54): the line keeps well clear of the town the whole way, including after walking a bit and the route
+   re-planning.
 9. **Low-level stick-to-roads**: a level 5-8 character in Elwynn (or Durotar) walking to a spot off the road in the
    next zone (Westfall / the Barrens), on Auto. Look for: the line on the road until near the end. Then
    `/mzr ground fastest` and plan again: the line cuts across.
@@ -58,6 +63,7 @@ For each: plan it, look at the line on the map and minimap, walk the start of it
 ## Reading memory and timing
 
 - `/mzr ground` after a fresh `/reload` and one route on each continent gives the memory with all three loaded.
-  The headless estimate (tests/navground.py, see stage3_parity.txt) is the number to compare against.
+  The headless estimate (tests/navground.py, see stage3_parity.txt) is the number to compare against: 85 MB for
+  one faction since Stage 3b (no end tables; 114 MB before).
 - The times printed are wall time; a sliced draw spans frames, so a drawn walk's time includes the frames between.
-  A hitch when planning is the search (unsliced): note how long it felt.
+  Everything is sliced (about 4 ms of work a frame), so planning shouldn't hitch: note any hitch and the route.
