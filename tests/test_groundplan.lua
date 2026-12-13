@@ -133,6 +133,15 @@ local p = plan({ 1455, 0.555, 0.477 }, { 2482, 0.60, 0.50 })
 if verbose then print("Ironforge to Hyjal:") end
 local walks = checkPlan("Ironforge to Hyjal", p)
 check(#walks >= 1, "it walks somewhere")
+
+-- The same with none of the far north's flights found (Moonglade, Everlook, Talonbranch, Hyjal): the in-game trip that
+-- flew to Astranaar and rode border to border, Ashenvale / Felwood, Felwood / Winterspring, back, on to Hyjal.
+local north = { TAXI_49 = true, TAXI_52 = true, TAXI_53 = true, TAXI_65 = true, TAXI_559 = true, TAXI_3242 = true }
+setFlights(ctx, function(id) return not north[id] end)
+p = plan({ 1455, 0.555, 0.477 }, { 2482, 0.60, 0.50 })
+if verbose then print("Ironforge to Hyjal, no northern flights:") end
+walks = checkPlan("Ironforge to Hyjal, no northern flights", p)
+check(#walks >= 1, "it walks somewhere")
 check(#failures == 0, table.concat(failures, "; "))
 
 NG.sync, NG.faction, NG.noLoad = nil, nil, nil
