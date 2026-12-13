@@ -2531,6 +2531,9 @@ end
 function NavGround:QueryOpts(ctx)
     local mode = addon.Options:Get("groundMode") or "auto"
     if addon.RoadNet and addon.RoadNet:Mode() == "fastest" then mode = "fastest" end
+    -- A ghost takes no fall damage and nothing attacks it: no reason to keep to roads (Shaun, 2026-12-13). Enemy
+    -- ground is still priced as the faction's (the packed tables carry it).
+    if ctx and ctx.ghost then mode = "fastest" end
     return { level = ctx and ctx.level, mode = mode, faction = ctx and ctx.faction }
 end
 
@@ -2787,7 +2790,8 @@ end
 
 function NavGround:StepLine(step, ctx, onDrawn)
     if not (self:Active() and step.method == "walk" and step.path and #step.path >= 2) then return nil end
-    ctx = ctx or { level = UnitLevel and UnitLevel("player"), faction = UnitFactionGroup and UnitFactionGroup("player") }
+    ctx = ctx or { level = UnitLevel and UnitLevel("player"), faction = UnitFactionGroup and UnitFactionGroup("player"),
+                   ghost = UnitIsGhost and UnitIsGhost("player") or nil }
     local opts = self:QueryOpts(ctx)
     local key = ("%s|%s|%s|%d"):format(tostring(opts.level), opts.mode, tostring(opts.faction), #step.path)
     local g = step.ground

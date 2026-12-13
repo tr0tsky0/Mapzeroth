@@ -214,6 +214,15 @@ do
     NG.manual, NG.sync = nil, true
 end
 
+-- A ghost walks back on Fastest whatever the setting: no fall damage, nothing attacks it (Shaun, 2026-12-13).
+do
+    local saved = addon.Options:Get("groundMode")
+    addon.Options:Set("groundMode", "safest")
+    check(NG:QueryOpts({ level = 10, faction = "Alliance" }).mode == "safest", "alive: the setting's mode")
+    check(NG:QueryOpts({ level = 10, faction = "Alliance", ghost = true }).mode == "fastest", "a ghost: Fastest")
+    addon.Options:Set("groundMode", saved)
+end
+
 NG.sync, NG.faction, NG.noLoad = nil, nil, nil
 addon.Options:Set("groundRouter", false)
 NG:Reset()
