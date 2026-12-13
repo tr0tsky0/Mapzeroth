@@ -164,14 +164,18 @@ end
 -- The step's road line on map `mapID`, in yards: { x = {}, y = {}, along = {} (yards from its start), n, at }, or false
 -- when it can't be placed (or there is no road line).
 local function roadLine(step, mapID)
+    -- The ground router's line (development option groundRouter), once drawn: followed as a road's is.
+    local NG = addon.NavGround
+    if NG and not step.ground and NG:Active() then NG:StepLine(step, nil, addon.MapRoute and addon.MapRoute.GroundDrawn) end
+    local ground = NG and step.ground and step.ground.done and step.ground.points or nil
     local cache = step.mzRoad
-    if cache and cache.mapID == mapID then return cache.line end
+    if cache and cache.mapID == mapID and cache.ground == ground then return cache.line end
     local line = false
     local RoadNet = addon.RoadNet
     local xScale, yScale = yardsPerUnit(mapID)
-    if RoadNet and addon.RoadData and step.path and #step.path >= 2 and xScale then
-        local points = RoadNet:Expand(step.path)
-        if #points > #step.path then                   -- a road went in somewhere: there is a line to follow
+    if (ground or (RoadNet and addon.RoadData)) and step.path and #step.path >= 2 and xScale then
+        local points = ground or RoadNet:Expand(step.path)
+        if ground or #points > #step.path then          -- a road went in somewhere: there is a line to follow
             line = { x = {}, y = {}, along = {}, drop = {}, n = 0, at = 1 }
             for _, point in ipairs(points) do
                 local px, py = Navigation.MapPoint(point, mapID)
@@ -189,7 +193,7 @@ local function roadLine(step, mapID)
             if line and line.n < 2 then line = false end
         end
     end
-    step.mzRoad = { mapID = mapID, line = line }
+    step.mzRoad = { mapID = mapID, line = line, ground = ground }
     return line
 end
 
@@ -251,6 +255,29 @@ local function roadPointer(step, sample)
         heading = turnToward(tx - px, -(ty - py), sample.facing)
     end
     return left, heading, dropAt ~= nil
+end
+
+-- The ground router's walks (development option groundRouter): the player more than NavGround.OFF_LINE yards off the
+-- step's drawn line for OFF_LINE_SECONDS, and no re-plan for that in the last REPLAN_GAP seconds.
+local OFF_LINE_SECONDS, REPLAN_GAP = 3, 15
+local lastGroundReplan
+local function offGroundLine(step, sample)
+    local NG = addon.NavGround
+    if not (NG and step and step.ground and step.ground.done and kindOf(step.method) == "walk") then return false end
+    if not (sample.mapID and sample.x and sample.now) or sample.onTaxi then return false end
+    if lastGroundReplan and sample.now - lastGroundReplan < REPLAN_GAP then return false end
+    local line = roadLine(step, sample.mapID)
+    if not line then return false end
+    local xScale, yScale = yardsPerUnit(sample.mapID)
+    local _, _, d = nearestOn(line, sample.x * xScale, sample.y * yScale, 1, line.n - 1)
+    if d <= NG.OFF_LINE * NG.OFF_LINE then
+        step.groundOffSince = nil
+        return false
+    end
+    step.groundOffSince = step.groundOffSince or sample.now
+    if sample.now - step.groundOffSince < OFF_LINE_SECONDS then return false end
+    lastGroundReplan = sample.now
+    return true
 end
 
 -- A walk step's yards left and turn: along its road where there is one, else straight to its end.
@@ -774,6 +801,12 @@ update = function(sample)
         if not active.finished and active.index == was and passed(active.steps[was], toNext, sample) then
             advance(sample)
         end
+    end
+    -- Well off a walk's ground line for a few seconds: plan again from here (not more than once in REPLAN_GAP).
+    if not active.finished and offGroundLine(active.steps[active.index], sample) then
+        local entry, returnTo = Navigation:ReplanTarget()
+        active = nil
+        return { replan = true, entry = entry, returnTo = returnTo }
     end
     remember(sample)
     active.model = buildModel(sample)

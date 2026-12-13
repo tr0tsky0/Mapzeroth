@@ -29,12 +29,28 @@ end
 -- much walks keep to roads; anything else, its path.
 function MapRoute:DrawnPath(step)
     local path = step.path or {}
-    if step.method ~= "walk" or not addon.RoadNet then return path end
+    if step.method ~= "walk" then return path end
+    -- The ground router's line (development option groundRouter): drawn over frames, the road's way until it's there.
+    local ground = addon.NavGround and addon.NavGround:StepLine(step, nil, MapRoute.GroundDrawn)
+    if ground then return ground.points end
+    if not addon.RoadNet then return path end
     local k = addon.RoadNet:Offroad()
     if step.drawnPath and step.drawnFrom == path and step.drawnCount == #path and step.drawnK == k then return step.drawnPath end
     local drawn = addon.RoadNet:Expand(path)
     step.drawnPath, step.drawnFrom, step.drawnCount, step.drawnK = drawn, path, #path, k
     return drawn
+end
+
+-- A walk step's ground line is drawn: its time is the line's (the plan priced it in priced yards, the road preference
+-- in them), and the map and minimap draw it.
+function MapRoute.GroundDrawn(step)
+    local g = step.ground
+    if g and g.cost and g.cost > 0 and step.seconds and not g.retimed then
+        g.retimed = true
+        step.seconds = step.seconds * g.seconds * addon.NavGround.RUN / g.cost
+    end
+    if addon.RouteLines and addon.RouteLines.Redraw then addon.RouteLines:Redraw(true) end
+    if addon.MinimapLines and addon.MinimapLines.Update then addon.MinimapLines:Update() end
 end
 
 -- What to draw on map `mapID` for a plan: pieces = { { style, step, points = { {x, y}, ... } }, ... } in the

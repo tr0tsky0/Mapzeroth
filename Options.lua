@@ -69,6 +69,12 @@ local definitions = {
     corpseWith = { default = "ask", choices = { ask = true, mapzeroth = true, tomtom = true, both = true } },
     stepMarkers = { default = "icon" },                                   -- a route step shows how it travels: "icon" (a picture) or "chip" (a coloured bar)
     units = { default = defaultUnits(), choices = { yards = true, metres = true } },   -- distances shown (UI/Navigator.lua)
+    -- Development only, not on the options page (Stage 3 of the navmesh routing spec): walks searched and drawn by the
+    -- ground router (NavGround.lua, Forever, with its Mapzeroth_Nav<Continent> data addons) instead of RoadNet.
+    -- groundMode is its road preference unless the route picker says Fastest: "auto" picks each zone's from the
+    -- character's level, "safest" keeps to roads everywhere, "fastest" goes straight everywhere.
+    groundRouter = { default = false, boolean = true },
+    groundMode = { default = "auto", choices = { auto = true, safest = true, fastest = true } },
 }
 
 -- "showPick_<key>": whether the picker offers that pick (a top pick or one of Nearest's) (Sections.lua names the

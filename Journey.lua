@@ -317,6 +317,8 @@ end
 function Journey:RetimeWalks(steps, yield)
     local RoadNet, TravelGraph = addon.RoadNet, addon.TravelGraph
     if not (RoadNet and addon.RoadData) then return 0 end
+    -- The ground router's walks are timed by their own lines when drawn (MapRoute.GroundDrawn), not by RoadNet's.
+    if addon.NavGround and addon.NavGround:Active() then return 0 end
     local added = 0
     for _, step in ipairs(steps or {}) do
         local path = step.path
