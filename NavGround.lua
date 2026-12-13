@@ -197,7 +197,9 @@ function NavGround:Continent(instance)
     if not (N and N.loaded) and not self.noLoad then
         local name = self:DataAddon(instance)
         local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+        local t = clock()
         if name and load then pcall(load, name) end
+        NavGround.loadMs[instance] = clock() - t        -- the client reading the files: one frame, can't be sliced
         N = MapzerothNav and MapzerothNav[instance]
     end
     if not (N and N.loaded and N.version == 1) then return nil end
@@ -261,6 +263,7 @@ function NavGround:Continent(instance)
 end
 
 -- For tests: forget loaded continents (their data must be handed in again).
+NavGround.loadMs = {}       -- each continent's LoadAddOn, ms (/mzr ground draw)
 local loadFailed = {}       -- continents whose data didn't load: not asked for again (each draw would ask)
 function NavGround:Reset()
     for k in pairs(continents) do continents[k] = nil end
@@ -2609,12 +2612,13 @@ end
 
 -- Loading a continent: its data addon (one call: the client reads the files) and then its own set-up over frames.
 local loading = {}
-function NavGround:Ensure(instance)
+-- quiet (a preload): nobody is waiting on it, so nothing is planned again when it's in.
+function NavGround:Ensure(instance, quiet)
     if continents[instance] or loading[instance] or loadFailed[instance] or not CONTINENTS[instance] then
         return continents[instance]
     end
     loading[instance] = true
-    missed = true
+    if not quiet then missed = true end
     self:Sliced(function() return self:Continent(instance) end, function()
         loading[instance] = nil
         if not continents[instance] then
@@ -2622,7 +2626,8 @@ function NavGround:Ensure(instance)
             NavGround.Trace("failed", "load " .. tostring(CONTINENTS[instance]) .. ": no data")
             return
         end
-        NavGround.Trace("loaded", CONTINENTS[instance])
+        NavGround.Trace(quiet and "preload" or "loaded", ("%s %.0f ms"):format(CONTINENTS[instance],
+            NavGround.loadMs[instance] or 0))
         self:Ready()
         -- Ready may hold its re-plan back (a gap, a flight): the lines asked for meanwhile are asked for again anyway.
         if addon.MapRoute and addon.MapRoute.LinesChanged then addon.MapRoute.LinesChanged() end
@@ -2718,13 +2723,43 @@ function NavGround:WalkPrices(ctx, from, places)
 end
 
 -- The player's continent, its load queued (so the hub walks are there for the first route).
-function NavGround:LoadPlayerContinent()
+function NavGround:LoadPlayerContinent(quiet)
     if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition and C_Map.GetWorldPosFromMapPos) then return end
     local mapID = C_Map.GetBestMapForUnit("player")
     local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
     if not pos then return end
     local ok, inst = pcall(C_Map.GetWorldPosFromMapPos, mapID, pos)
-    if ok and CONTINENTS[inst] then self:Ensure(inst) end
+    if ok and CONTINENTS[inst] then self:Ensure(inst, quiet) end
+end
+
+-- The player's continent's data, loaded PRELOAD_DELAY s after a loading screen (login, /reload, a new continent) and
+-- out of combat (Shaun, 2026-12-13): reading the data addon's file is one frame of a few hundred ms, which then falls
+-- in the login rather than in the first route there. A trip to another continent still pays it once.
+NavGround.PRELOAD_DELAY = 5
+local preloadWanted = false
+function NavGround:Preload()
+    if not self:Active() then return end
+    if InCombatLockdown and InCombatLockdown() then
+        preloadWanted = true            -- PLAYER_REGEN_ENABLED
+        return
+    end
+    preloadWanted = false
+    self:LoadPlayerContinent(true)
+end
+function NavGround:OnPreloadEvent(event)
+    if event == "PLAYER_REGEN_ENABLED" then
+        if preloadWanted then self:Preload() end
+    elseif C_Timer and C_Timer.After then
+        C_Timer.After(self.PRELOAD_DELAY, function() NavGround:Preload() end)
+    end
+end
+if CreateFrame then
+    local f = CreateFrame("Frame")
+    if f and f.RegisterEvent and f.SetScript then
+        f:RegisterEvent("PLAYER_ENTERING_WORLD")
+        f:RegisterEvent("PLAYER_REGEN_ENABLED")
+        f:SetScript("OnEvent", function(_, event) NavGround:OnPreloadEvent(event) end)
+    end
 end
 
 -- Hub-to-hub walk prices on every continent loaded, for a character: { [fromID] = { [toID] = yards } } and a key that

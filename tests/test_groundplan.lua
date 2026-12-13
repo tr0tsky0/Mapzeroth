@@ -214,6 +214,45 @@ do
     NG.manual, NG.sync = nil, true
 end
 
+-- The player's continent preloaded a few seconds after a loading screen, out of combat (Shaun, 2026-12-13), quietly:
+-- nothing is planned again for it.
+do
+    local realTimer, realCombat, realLoad = C_Timer, InCombatLockdown, NG.LoadPlayerContinent
+    local timers, combat, loads = {}, false, {}
+    C_Timer = { After = function(s, fn) timers[#timers + 1] = fn end }
+    InCombatLockdown = function() return combat end
+    NG.LoadPlayerContinent = function(self, quiet) loads[#loads + 1] = quiet end
+    NG:OnPreloadEvent("PLAYER_ENTERING_WORLD")
+    check(#loads == 0 and #timers == 1, "nothing loaded at once on entering the world")
+    combat = true
+    timers[1]()
+    check(#loads == 0, "nor in combat")
+    combat = false
+    NG:OnPreloadEvent("PLAYER_REGEN_ENABLED")
+    check(#loads == 1 and loads[1] == true, "loaded quietly once out of combat")
+    NG:OnPreloadEvent("PLAYER_REGEN_ENABLED")
+    check(#loads == 1, "and only the once")
+    C_Timer, InCombatLockdown, NG.LoadPlayerContinent = realTimer, realCombat, realLoad
+
+    -- the quiet load itself: traced as a preload, and no re-plan (onReady) for it
+    local kalimdor, realContinent = NG.continents[1], NG.Continent
+    NG.continents[1] = nil
+    NG.Continent = function(self, instance)
+        if instance == 1 and not NG.continents[1] then NG.continents[1] = kalimdor end
+        return realContinent(self, instance)
+    end
+    local readies = 0
+    NG.onReady = function() readies = readies + 1 end
+    NG.manual, NG.sync = true, nil
+    NG:Ensure(1, true)
+    NG:Drain()
+    local found = false
+    for _, e in ipairs(NG.drawTrace) do if e.event == "preload" then found = true end end
+    check(NG.continents[1] == kalimdor and found, "Kalimdor preloaded and traced")
+    check(readies == 0, "no re-plan for a preload: " .. readies)
+    NG.onReady, NG.Continent, NG.manual, NG.sync = nil, realContinent, nil, true
+end
+
 -- A ghost walks back on Fastest whatever the setting: no fall damage, nothing attacks it (Shaun, 2026-12-13).
 do
     local saved = addon.Options:Get("groundMode")
