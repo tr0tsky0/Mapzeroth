@@ -43,6 +43,30 @@ UNREACH_DZ = 15.0             # an end whose own ground (the floor nearest the t
 UNREACH_PIECE = 25            # ... when that ground is a piece of this many polygons or more (not a rock or a roof)
 
 
+def corner_polys(c, p):
+    """The kept polygons under point p (2D within 0.05 yd, height within 2 yd): a line's corner sits on several."""
+    return [q for _, _, q in c.g.snap(float(p[0]), float(p[1]), float(p[2]), 0.05, 2.0) if c.base.keep[q]]
+
+
+def leg_rays(c, pts, gi):
+    """Each leg's raycast from its corner's polygon gi[k]. A corner lies on the edges of several polygons and
+    findNearestPoly picks one of them, often one the leg doesn't run through, whose ray then fails at once (Stage 3:
+    on Zephras Isle about a third of a funnelled line's legs). A failed leg is tried again from the corner's other
+    polygons. Returns (gi, rr) with gi updated where another polygon's ray got through."""
+    gi = np.array(gi, np.int32)
+    rr = c.mesh.raycast(gi, pts[:-1], np.full(len(pts) - 1, -1), pts[1:])
+    for k in np.nonzero(rr[:, 0] <= 0)[0].tolist():
+        alt = [q for q in corner_polys(c, pts[k]) if q != gi[k]]
+        if not alt:
+            continue
+        r2 = c.mesh.raycast(np.array(alt, np.int32), np.repeat(pts[k][None, :], len(alt), 0),
+                            np.full(len(alt), -1), np.repeat(pts[k + 1][None, :], len(alt), 0))
+        ok = np.nonzero(r2[:, 0] > 0)[0]
+        if len(ok):
+            gi[k], rr[k] = alt[int(ok[0])], r2[int(ok[0])]
+    return gi, rr
+
+
 def c_classify(c, pts, pa):
     """Per-class yards along a funnelled line (raycast leg by leg; a leg the ray can't finish counts by its start
     polygon's class)."""
@@ -50,7 +74,7 @@ def c_classify(c, pts, pa):
     if len(pts) > 1:
         gi, _ = c.mesh.nearest(pts[:-1], ext=(0.3, 2.0, 0.3))
         gi = np.where(gi >= 0, gi, pa)
-        rr = c.mesh.raycast(gi, pts[:-1], np.full(len(pts) - 1, -1), pts[1:])
+        gi, rr = leg_rays(c, pts, gi)
         for k in range(len(pts) - 1):
             if rr[k, 0] > 0:
                 cls += rr[k, 1:]
@@ -143,21 +167,71 @@ class Continent:
     LANDMARKS = 16
 
     def cell_step(self, band, f):
-        """Per cell, the step of a 1-byte end table in this band: its largest clique price / 254."""
+        """Per cell, the step of a 1-byte end table in this band: the largest price it holds / 254, either way (a
+        vertex to a boundary vertex, on the graph and on the reversed graph), rounded up to 1/65536 yd as pack.py
+        ships it. Stage 2c took the cell's largest clique price, but a vertex inside a cell can be farther from a
+        boundary vertex than any two boundary vertices are from each other (Stage 3 found 28% of Zephras Isle's
+        entries over 254 steps; the median cell's table reaches 1.14 times its clique's largest price)."""
         key = ("step", band, f)
         if key not in self.price_cache_steps:
             L = self.rg.levels["cell"]
             m = L["mats"][(band, f)]
-            st = np.full(self.rg.C, 1.0)
+            st = np.full(self.rg.C, 0.0)
             for cc in range(self.rg.C):
                 k = int(L["cnt"][cc])
                 if k:
                     blk = m[L["boff"][cc]:L["boff"][cc] + k * k]
                     blk = blk[(blk > 0) & (blk < 1e29)]
                     if len(blk):
-                        st[cc] = max(float(blk.max()) / 254.0, 0.01)
-            self.price_cache_steps[key] = st
+                        st[cc] = float(blk.max())
+            st = np.maximum(st, self.table_max(band, f))
+            st = np.maximum(st / 254.0, 0.01)
+            self.price_cache_steps[key] = np.maximum(np.ceil(st * 65536), 1) / 65536.0
         return self.price_cache_steps[key]
+
+    def cell_tables(self, band, f, reverse=False):
+        """A cell's end table, exactly (pack.py quantises it): (costs float32, offsets int64[C], vertices per cell,
+        boundary count per cell, the cells' vertex order, its starts). Row a of cell c (its a-th vertex, ascending
+        ids) holds the costs to each of the cell's boundary vertices, -1 where there's no way inside the cell;
+        reverse: from each boundary vertex instead (on the reversed graph)."""
+        rg = self.rg
+        L = rg.levels["cell"]
+        o = np.lexsort((np.arange(rg.V), rg.vcell))
+        cvs = np.searchsorted(rg.vcell[o], np.arange(rg.C + 1))
+        vc = np.diff(cvs)
+        k = L["cnt"][:rg.C].astype(np.int64)
+        toff = np.concatenate([[0], np.cumsum(vc * k)[:-1]]).astype(np.int64)
+        out = np.zeros(max(int((vc * k).sum()), 1), np.float32)
+        w = np.ascontiguousarray(rg.W[band, f])
+        if reverse:
+            ro, st, to = self.reverse()
+            w = N.f32(w[ro])
+        else:
+            st, to = rg.start, rg.dst
+        self.mesh.lib.ng_tables(rg.V, N.LL(st), N.I(N.i32(to)), N.F(w), N.I(rg.vcell.astype(np.int32)), rg.C,
+                                N.I(N.i32(cvs)), N.I(N.i32(o)), N.I(N.i32(L["bstart"])), N.I(N.i32(L["bv"])),
+                                N.LL(toff), N.F(out), N.THREADS)
+        return out, toff, vc, k, o, cvs
+
+    def table_max(self, band, f):
+        """Per cell, the largest end-table price either way (cached beside route.pkl)."""
+        path = os.path.join(graph.mesh_dir(self.instance), "tablemax%s.npz" % RG.ROUTE_TAG)
+        key = "b%d_f%d" % (band, f)
+        have = {}
+        if os.path.isfile(path) and os.path.getmtime(path) >= os.path.getmtime(RG.route_path(self.instance)):
+            have = dict(np.load(path))
+        if key not in have:
+            mx = np.zeros(self.rg.C)
+            for rev in (False, True):
+                out, toff, vc, k, _, _ = self.cell_tables(band, f, rev)
+                for cc in range(self.rg.C):
+                    blk = out[toff[cc]:toff[cc] + vc[cc] * k[cc]]
+                    blk = blk[blk >= 0]
+                    if len(blk):
+                        mx[cc] = max(mx[cc], float(blk.max()))
+            have[key] = mx
+            np.savez(path, **have)
+        return have[key]
 
     def reverse(self):
         """Reversed region graph: (order of forward edges, start int64[V + 1], source vertex per reversed edge)."""
@@ -842,7 +916,8 @@ class Router:
 
         def leg_price(src_poly, cls):
             return cls @ prices[band[min(int(c.pzone[src_poly]), len(band) - 1)]]
-        rr = c.mesh.raycast(gi[:-1], pts[:-1], np.full(n - 1, -1), pts[1:])
+        g_, rr = leg_rays(c, pts, gi[:-1])
+        gi[:-1] = g_
         legc = np.array([leg_price(gi[k], rr[k, 1:]) if rr[k, 0] > 0 else
                          math.dist(pts[k][:2], pts[k + 1][:2]) * prices[band[min(int(c.pzone[gi[k]]), len(band) - 1)],
                                                                          int(c._cls[gi[k]])]
@@ -853,9 +928,12 @@ class Router:
             js = np.arange(i + 2, min(n, i + 2 + self.window))
             j, best = i + 1, rr[i, 1:] if rr[i, 0] > 0 else None
             if len(js):
-                r = c.mesh.raycast(np.full(len(js), gi[i]), np.repeat(pts[i][None, :], len(js), 0), gi[js], pts[js])
+                # the ray must end on a polygon under the corner it aims at (any of them: see leg_rays)
+                r, last = c.mesh.raycast_last(np.full(len(js), gi[i]), np.repeat(pts[i][None, :], len(js), 0), pts[js])
                 ok = np.nonzero(r[:, 0] > 0)[0]
                 for q in ok[::-1]:
+                    if int(last[q]) not in corner_polys(c, pts[js[q]]):
+                        continue
                     if leg_price(gi[i], r[q, 1:]) <= cum[js[q]] - cum[i] + 1e-3:
                         j, best = int(js[q]), r[q, 1:]
                         break

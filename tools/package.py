@@ -20,6 +20,13 @@ Checks before writing: every listed file exists, each .toc lists its own game's 
 game's (the data files carry no guard of their own: the .toc is the only thing keeping a game's data out of the other
 client). The zip goes to dist/ (ignored by git) as Mapzeroth-<modern>-forever-<forever>.zip.
 
+Ground routing data (Forever only, Stage 3 of the navmesh routing spec): with --nav, the zip also holds one
+LoadOnDemand addon per continent, Mapzeroth_Nav<Continent>/ (NAV_ADDONS), made from the generated
+navdata/Mapzeroth-Dev_Nav<Continent>/ (python tools/navsim/pack.py): its data files as they are, its .toc renamed
+with `## Title: Mapzeroth ground data: <Continent>` and `## Dependencies: Mapzeroth`. NavGround.lua finds them by
+its own folder's name plus `_Nav<Continent>`, so the dev and release copies each load their own. They aren't in git
+(navdata/ is ignored), so rebuild them from the commit being packaged; ## Version is the data's own hash.
+
 Versions and tags: each game is tagged on its own, `forever-<version>` and `modern-<version>`, on the commit that was
 packaged; a release tags only the games whose version went up. Before the 2026-11-04 dual package the tags were bare
 versions, so LEGACY_TAGS names each game's last one. A game's version must go up whenever any file its .toc lists
@@ -49,6 +56,8 @@ RULESETS = {
 ASSETS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "Media").glob("*.tga"))            # shipped as they are: pictures the Lua names, which the .toc does not list
 UNLISTED = ["Bindings.xml"]                                                                         # read by the client from the folder by itself: the .toc does not list it
 LEGACY_TAGS = {"forever": "0.8.2", "modern": "2.0.5"}                                               # each game's last release before per-game tags
+NAV_ADDONS = {"EasternKingdoms": "Eastern Kingdoms", "Kalimdor": "Kalimdor", "ZephrasIsle": "Zephras Isle"}   # --nav: folder suffix -> title
+NAV_SOURCE = ROOT / "navdata"
 
 
 def git(*args):
@@ -129,11 +138,45 @@ def build_toc(ruleset, version, header, files, problems):
     return toc, shipped
 
 
+def nav_addons(problems):
+    """[(release folder, toc text, [(source path, name in folder)])] for --nav, from navdata/."""
+    out = []
+    for suffix, title in NAV_ADDONS.items():
+        src = NAV_SOURCE / f"Mapzeroth-Dev_Nav{suffix}"
+        toc = src / f"Mapzeroth-Dev_Nav{suffix}.toc"
+        if not toc.is_file():
+            problems.append(f"no ground data for {title}: run tools/navsim/pack.py ({toc} missing)")
+            continue
+        header, files = {}, []
+        for line in toc.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line.startswith("## "):
+                key, _, value = line[3:].partition(":")
+                header[key.strip()] = value.strip()
+            elif line and not line.startswith("#"):
+                files.append(line)
+        missing = [f for f in files if not (src / f).is_file()]
+        problems += [f"{toc.name} lists a missing file: {f}" for f in missing]
+        lines = [
+            f"## Interface: {header.get('Interface', '')}",
+            f"## Title: {NAME} ground data: {title}",
+            f"## Notes: {header.get('Notes', '')}",
+            f"## Author: {header.get('Author', '')}",
+            f"## Version: {header.get('Version', '')}",
+            "## LoadOnDemand: 1",
+            f"## Dependencies: {NAME}",
+            "",
+        ] + files
+        out.append((f"{NAME}_Nav{suffix}", "\r\n".join(lines) + "\r\n", [(src / f, f) for f in files]))
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--forever", required=True, metavar="VERSION", help="Mapzeroth_Forever.toc's ## Version")
     parser.add_argument("--modern", required=True, metavar="VERSION", help="Mapzeroth_Mainline.toc's ## Version")
     parser.add_argument("--out", default=str(ROOT / "dist"), help="where the zip goes (default: dist/)")
+    parser.add_argument("--nav", action="store_true", help="also ship the ground routing data addons (Forever)")
     args = parser.parse_args()
     versions = {"forever": args.forever, "modern": args.modern}
 
@@ -152,6 +195,7 @@ def main():
     problems += [f"uncommitted: {line[3:]}" for line in dirty]
     if not new_tags:
         problems.append("neither version went up: nothing to release")
+    navs = nav_addons(problems) if args.nav else []
     if problems:
         sys.exit("not packaged:\n  " + "\n  ".join(problems))
 
@@ -165,6 +209,10 @@ def main():
             z.write(ROOT / f.replace("\\", "/"), f"{NAME}/{f.replace(chr(92), '/')}")
         for a in ASSETS + UNLISTED:
             z.write(ROOT / a, f"{NAME}/{a}")
+        for folder, toc_text, files in navs:
+            z.writestr(f"{folder}/{folder}.toc", toc_text)
+            for path, name in files:
+                z.write(path, f"{folder}/{name}")
 
     size = zip_path.stat().st_size
     print(f"wrote {zip_path} ({len(union) + len(tocs) + len(ASSETS) + len(UNLISTED)} files, {size / 1024:.0f} KB)")

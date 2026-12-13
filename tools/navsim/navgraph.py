@@ -57,6 +57,7 @@ def lib():
     d.nb_exclude.argtypes = [p, i, c_int]
     d.nb_set_class.argtypes = [p, ub, c_int]
     d.nb_raycast.argtypes = [p, c_int, i, f, i, f, f, c_int, c_int]
+    d.nb_raycast_last.argtypes = [p, c_int, i, f, f, f, i, c_int, c_int]
     d.nb_path_batch.argtypes = [p, c_int, i, f, i, f, f, f, c_int, c_int]
     d.nb_straight.argtypes = [p, i, c_int, f, f, f, c_int, f]
     d.nb_straight.restype = c_int
@@ -66,6 +67,7 @@ def lib():
     d.ng_regions.argtypes = [c_int, ll, i, ll, f, ub, c_float, i]
     d.ng_regions.restype = c_int
     d.ng_cliques.argtypes = [c_int, ll, i, f, i, c_int, i, i, ll, f, i, c_int]
+    d.ng_tables.argtypes = [c_int, ll, i, f, i, c_int, i, i, i, i, ll, f, c_int]
     d.ng_search.argtypes = [c_int, ll, i, f, f, c_int, i, f, ub, c_int, i, c_float, c_float, c_float, f, i]
     d.ng_search.restype = c_int
     d.nb_corridor.argtypes = [ctypes.c_void_p, c_int, f, c_int, f, i, c_int]
@@ -137,6 +139,15 @@ class Mesh:
         if n:
             self.lib.nb_raycast(self.h, n, I(i32(sp)), F(rc(s)), I(i32(ep)), F(rc(e)), F(out), THREADS, max_path)
         return out
+
+    def raycast_last(self, sp, s, e, max_path=1024):
+        """As raycast with no end polygon, plus each ray's last polygon (-1 when it failed)."""
+        n = len(sp)
+        out = np.zeros((n, 17), np.float32)
+        last = np.full(n, -1, np.int32)
+        if n:
+            self.lib.nb_raycast_last(self.h, n, I(i32(sp)), F(rc(s)), F(rc(e)), F(out), I(last), THREADS, max_path)
+        return out, last
 
     def paths(self, sp, s, ep, e, max_pts=0):
         n = len(sp)

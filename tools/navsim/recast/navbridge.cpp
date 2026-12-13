@@ -651,6 +651,44 @@ API void nb_raycast(void* hp, int n, const int* sp, const float* s, const int* e
     for (auto q : qs) dtFreeNavMeshQuery(q);
 }
 
+// As nb_raycast, also giving each ray's last polygon (global index, -1 when the ray failed) in last[i]: the caller
+// checks the end's polygon itself (any polygon under the end point, not one chosen beforehand).
+API void nb_raycast_last(void* hp, int n, const int* sp, const float* s, const float* e, float* out, int* last,
+                         int threads, int maxPath)
+{
+    Handle* h = (Handle*)hp;
+    std::vector<dtNavMeshQuery*> qs(std::max(1, threads));
+    for (auto& q : qs) q = newQuery(h, 256);
+    parallel(n, threads, [&](int i, int k) {
+        dtNavMeshQuery* q = qs[k];
+        std::vector<dtPolyRef> path(maxPath);
+        float* o = out + (size_t)i * 17;
+        memset(o, 0, 17 * sizeof(float));
+        last[i] = -1;
+        const float* a = s + i * 3;
+        const float* b = e + i * 3;
+        float t = 0, nrm[3];
+        int np = 0;
+        dtPolyRef start = refOf(h, sp[i]);
+        if (dtStatusFailed(q->raycast(start, a, b, &h->filter, &t, nrm, path.data(), &np, maxPath)) || np == 0) return;
+        if (t < 1.0f || np >= maxPath) return;
+        o[0] = 1;
+        last[i] = giOf(h, path[np - 1]);
+        const float L = dtVdist(a, b);
+        for (int m = 0; m < np; m++) {
+            const dtMeshTile* tile; const dtPoly* poly;
+            h->mesh->getTileAndPolyByRefUnsafe(path[m], &tile, &poly);
+            float vv[DT_VERTS_PER_POLYGON * 3];
+            for (int v = 0; v < poly->vertCount; v++) dtVcopy(vv + v * 3, &tile->verts[poly->verts[v] * 3]);
+            float t0, t1;
+            if (!clipSeg(a, b, vv, poly->vertCount, t0, t1)) continue;
+            int c = h->cls.empty() ? 0 : h->cls[giOf(h, path[m])];
+            o[1 + (c & 15)] += (t1 - t0) * L;
+        }
+    });
+    for (auto q : qs) dtFreeNavMeshQuery(q);
+}
+
 // Detour's own path between points on given polygons, n at once: out[i * 4] = straight-path length (ground plane),
 // swum yards of it, 1 if it reached ep, corner count. pts (optional, maxPts * 3 per query) gets the corners.
 API void nb_path_batch(void* hp, int n, const int* sp, const float* s, const int* ep, const float* e, float* out,
@@ -972,6 +1010,41 @@ API void ng_cliques(int V, const long long* astart, const int* ato, const float*
                 auto it = dist.find(bvert[b0 + b]);
                 out[o] = it == dist.end() ? -1.0f : it->second;
                 hops[o] = it == dist.end() ? 0 : nh[bvert[b0 + b]];
+            }
+        }
+    });
+}
+
+// End tables (Stage 3's packer): for each cell c, from each of its vertices (sstart[C + 1] into svert), a search over
+// the vertices of cell c only, as ng_cliques; out from toff[c]: (sources x boundary vertices) costs row-major, -1 none.
+API void ng_tables(int V, const long long* astart, const int* ato, const float* aw, const int* cell, int C,
+                   const int* sstart, const int* svert, const int* bstart, const int* bvert, const long long* toff,
+                   float* out, int threads)
+{
+    parallel(C, threads, [&](int c, int k) {
+        int s0 = sstart[c], S = sstart[c + 1] - s0;
+        int b0 = bstart[c], B = bstart[c + 1] - b0;
+        if (B == 0 || S == 0) return;
+        std::unordered_map<int, float> dist;
+        typedef std::pair<float, int> QE;
+        for (int a = 0; a < S; a++) {
+            dist.clear();
+            std::priority_queue<QE, std::vector<QE>, std::greater<QE>> pq;
+            dist[svert[s0 + a]] = 0; pq.push(QE(0, svert[s0 + a]));
+            while (!pq.empty()) {
+                QE t = pq.top(); pq.pop();
+                if (t.first > dist[t.second]) continue;
+                for (long long j = astart[t.second]; j < astart[t.second + 1]; j++) {
+                    int v = ato[j];
+                    if (cell[v] != c) continue;
+                    float nd = t.first + aw[j];
+                    auto it = dist.find(v);
+                    if (it == dist.end() || nd < it->second) { dist[v] = nd; pq.push(QE(nd, v)); }
+                }
+            }
+            for (int b = 0; b < B; b++) {
+                auto it = dist.find(bvert[b0 + b]);
+                out[toff[c] + (long long)a * B + b] = it == dist.end() ? -1.0f : it->second;
             }
         }
     });
