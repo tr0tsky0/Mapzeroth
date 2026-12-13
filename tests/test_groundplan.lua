@@ -253,6 +253,35 @@ do
     NG.onReady, NG.Continent, NG.manual, NG.sync = nil, realContinent, nil, true
 end
 
+-- The decoded-region cache: past REGION_BYTES the older queries' regions go, the running query's stay (it would decode
+-- them again), unless it holds more than QUERY_BYTES: then its oldest-decoded go too.
+do
+    local function fake(used, seq)
+        return { r = seq, used = used, seq = seq, bytes = 100, np = 0, p0 = 0 }
+    end
+    local function cache(list)
+        local c = { rcache = {}, p2r = {}, rcount = 0, rbytes = 0 }
+        for _, R in ipairs(list) do
+            c.rcache[R.r] = R
+            c.rcount, c.rbytes = c.rcount + 1, c.rbytes + R.bytes
+        end
+        return c
+    end
+    local c = cache({ fake(1, 1), fake(2, 2), fake(0, 3), fake(0, 4) })
+    -- Evict compares with its own useTick: stand the running query's regions on it
+    local tick = NG.UseTick and NG.UseTick() or nil
+    if tick then
+        c.rcache[3].used, c.rcache[4].used = tick, tick
+        NG.Evict(c, 0)
+        check(c.rcache[1] == nil and c.rcache[2] == nil and c.rcache[3] and c.rcache[4], "older queries' regions go first")
+        check(c.evictHeld == tick, "held: nothing more to drop for this query")
+        NG.Evict(c, 150, true)
+        check(c.rcache[3] == nil and c.rcache[4] ~= nil and c.rbytes == 100, "past QUERY_BYTES the oldest-decoded go too")
+    else
+        check(false, "NavGround.UseTick missing")
+    end
+end
+
 -- A ghost walks back on Fastest whatever the setting: no fall damage, nothing attacks it (Shaun, 2026-12-13).
 do
     local saved = addon.Options:Get("groundMode")

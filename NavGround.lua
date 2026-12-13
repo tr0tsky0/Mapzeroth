@@ -37,6 +37,7 @@ NavGround.WINDOW = 200            -- corners ahead a raycast shortcut may reach
 NavGround.STRIDE = 0              -- corners between far shortcuts tried after galloping (0: none; Stage 3b: 16 cost 65% more time for 0.4%)
 NavGround.REGION_BYTES = 10 * 1024 * 1024   -- decoded regions kept up to about this much memory (least recently used
                                             -- go first), and none once no job is left (Trim)
+NavGround.QUERY_BYTES = 20 * 1024 * 1024    -- ... but a query keeps what it decoded (Evict) only up to this much
 NavGround.REGION_BYTE_SCALE = 1.64 -- the estimate against collectgarbage: 48 corpus routes held 29.4 MB where it said 17.9
 
 local CONTINENTS = { [0] = "EasternKingdoms", [1] = "Kalimdor", [2991] = "ZephrasIsle" }
@@ -328,15 +329,26 @@ end
 local useTick = 0
 
 -- Drops decoded regions, least recently used first, until their estimated bytes are under `target`.
-function NavGround.Evict(c, target)
+-- hard: the running query's regions go too (it holds more than QUERY_BYTES), the oldest-decoded of them first. Left
+-- with nothing more to drop for this query, c.evictHeld stops the next decodes asking again (each would sort the cache).
+function NavGround.UseTick() return useTick end      -- tests
+
+function NavGround.Evict(c, target, hard)
     local list = {}
     for _, R in pairs(c.rcache) do list[#list + 1] = R end
-    table.sort(list, function(a, b) return a.used < b.used end)
+    table.sort(list, function(a, b)
+        if a.used ~= b.used then return a.used < b.used end
+        return (a.seq or 0) < (b.seq or 0)
+    end)
     local p2r = c.p2r
     for _, R in ipairs(list) do
         -- the query running now keeps what it decoded (dropped, a long walk's drawing decoded each region two or three
         -- times: 794 decodes of 342 regions, Mount Hyjal); it's dropped when idle (Trim) or by the next query
-        if c.rbytes <= target or R.used >= useTick then break end
+        if c.rbytes <= target then break end
+        if R.used >= useTick and not hard then
+            c.evictHeld = useTick
+            break
+        end
         c.rcache[R.r] = nil
         c.rbytes = c.rbytes - R.bytes
         c.rcount = c.rcount - 1
@@ -428,7 +440,13 @@ local function region(c, r)
     c.rcount = c.rcount + 1
     c.rbytes = (c.rbytes or 0) + R.bytes
     c.rcache[r] = R
-    if c.rbytes > NavGround.REGION_BYTES then NavGround.Evict(c, NavGround.REGION_BYTES * 0.75) end
+    c.rseq = (c.rseq or 0) + 1
+    R.seq = c.rseq
+    if c.rbytes > NavGround.QUERY_BYTES then
+        NavGround.Evict(c, NavGround.QUERY_BYTES * 0.75, true)
+    elseif c.rbytes > NavGround.REGION_BYTES and c.evictHeld ~= useTick then
+        NavGround.Evict(c, NavGround.REGION_BYTES * 0.75)
+    end
     -- polygon -> region, in tables of 256 polygons: one table of a million entries would be marked by the garbage
     -- collector in one go (Lua 5.1 traverses a table atomically), a frame's worth of time on its own
     local p2r, p0 = c.p2r, R.p0
@@ -2317,6 +2335,7 @@ oneToMany = function(self, instance, a, targets, opts)
             results[i] = NavGround.Result(q, pts, cls, cost, hops, gl, sd, settled, jumps)
         end
     end
+    setPhase(nil)
     for k, v in pairs(phase) do stats[k] = v end
     return results
 end
@@ -2412,12 +2431,17 @@ NavGround.sliceStats = { n = 0, max = 0 }
 -- Nothing left to read the decoded regions: their memory goes back, after IDLE_TRIM seconds with no job (a re-plan
 -- soon after, the panel's or the trip's, reads the same regions again).
 local idleSince = 0
+NavGround.idleAt, NavGround.trimmedAt = nil, nil     -- GetTime() the last job ended, and of the last idle Trim
 local function trimWhenIdle()
     idleSince = idleSince + 1
+    NavGround.idleAt = GetTime and GetTime() or nil
     if not (C_Timer and C_Timer.After) then return NavGround:Trim() end
     local mark = idleSince
     C_Timer.After(NavGround.IDLE_TRIM, function()
-        if mark == idleSince and #runs == 0 then NavGround:Trim() end
+        if mark == idleSince and #runs == 0 then
+            NavGround:Trim()
+            NavGround.trimmedAt = GetTime and GetTime() or nil
+        end
     end)
 end
 
@@ -2428,6 +2452,7 @@ local function step()
         return false
     end
     idleSince = idleSince + 1
+    NavGround.idleAt = nil
     local run = runs[1]
     -- a job not yet started that nobody wants any more (a line for a step a newer plan replaced) is dropped
     while run and not run.started and run.alive and not run.alive() do
@@ -2451,6 +2476,7 @@ local function step()
     local st = NavGround.sliceStats
     st.n = st.n + 1
     if took > st.max then st.max, st.maxJob = took, run.name end
+    if run.name ~= "load" and took > (st.maxWork or 0) then st.maxWork, st.maxWorkJob = took, run.name end
     if not ok then
         table.remove(runs, 1)
         if run.onError then run.onError(err) end
@@ -2464,8 +2490,12 @@ end
 -- once (tests), unless NavGround.manual is set: then the jobs wait for NavGround:Drain().
 -- `alive`, if given, is asked before the job starts: false drops it. Lines (name "line") go ahead of the jobs that
 -- haven't started: they're what the player is looking at.
+local function finish(done, ...)
+    if slicing and clock() - sliceStart > sliceBudget * 0.5 then coroutine.yield() end
+    return done(...)
+end
 function NavGround:Sliced(fn, done, onError, name, alive)
-    local co = coroutine.create(function() done(fn()) end)
+    local co = coroutine.create(function() finish(done, fn()) end)
     if self.sync or (not self.manual and not (CreateFrame and debugprofilestop)) then
         local ok, err = coroutine.resume(co)
         if not ok and onError then onError(err) end
