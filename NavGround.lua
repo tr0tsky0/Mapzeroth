@@ -257,9 +257,12 @@ function NavGround:Continent(instance)
 end
 
 -- For tests: forget loaded continents (their data must be handed in again).
+local loadFailed = {}       -- continents whose data didn't load: not asked for again (each draw would ask)
 function NavGround:Reset()
     for k in pairs(continents) do continents[k] = nil end
+    for k in pairs(loadFailed) do loadFailed[k] = nil end
 end
+NavGround.continents = continents    -- tests
 
 -- ------------------------------------------------------------------------------------------------ vertices and edges
 
@@ -2433,8 +2436,11 @@ function NavGround:Drain()
     while step() do end
 end
 
+-- For tests: one slice, as one frame would run.
+function NavGround:Step() return step() end
+
 -- Jobs still queued (tests).
-function NavGround:Pending() return #runs end
+function NavGround:Pending() return #runs, runs[1] and runs[1].name end
 
 -- A route over frames: done(result) when finished; opts.onStretch(i, points) as each stretch is drawn, so the first
 -- leg can show before the rest.
@@ -2499,6 +2505,16 @@ local missed = false
 local lastReady = -huge
 local function now() return (GetTime and GetTime()) or os.time() end
 
+-- What happened to the drawn lines, for /mzr ground draw: { t, event, text } newest last, the last 60. Events: line
+-- (queued, with the step), nodata (its continent not loaded yet: asked again when it is), landed, failed, dropped,
+-- stale (a newer plan's step), loaded (a continent), ready, and MapRoute's and RouteLines' redraws.
+NavGround.drawTrace = {}
+function NavGround.Trace(event, text)
+    local t = NavGround.drawTrace
+    t[#t + 1] = { t = now(), event = event, text = text }
+    if #t > 60 then table.remove(t, 1) end
+end
+
 local retryQueued = false
 function NavGround:Ready()
     if not missed then return end
@@ -2529,21 +2545,39 @@ function NavGround:Ready()
     end
     missed = false
     lastReady = now()
+    NavGround.Trace("ready", trip and "trip" or "no trip")
+    -- Lines a draw asked for before their continent was in are asked for again (the open map redraws).
+    if addon.MapRoute and addon.MapRoute.LinesChanged then addon.MapRoute.LinesChanged() end
     if self.onReady then return self.onReady() end
     local Navigator = addon.Navigator
     if trip and Navigator and Navigator.Refine then Navigator:Refine("ground") end
+    -- A route only shown on the panel (nothing followed) is planned again with the answers: it kept the estimates.
+    if not trip and addon.Panel and addon.Panel.GroundReady then addon.Panel:GroundReady() end
 end
 
 -- Loading a continent: its data addon (one call: the client reads the files) and then its own set-up over frames.
 local loading = {}
 function NavGround:Ensure(instance)
-    if continents[instance] or loading[instance] or not CONTINENTS[instance] then return continents[instance] end
+    if continents[instance] or loading[instance] or loadFailed[instance] or not CONTINENTS[instance] then
+        return continents[instance]
+    end
     loading[instance] = true
     missed = true
     self:Sliced(function() return self:Continent(instance) end, function()
         loading[instance] = nil
+        if not continents[instance] then
+            loadFailed[instance] = true
+            NavGround.Trace("failed", "load " .. tostring(CONTINENTS[instance]) .. ": no data")
+            return
+        end
+        NavGround.Trace("loaded", CONTINENTS[instance])
         self:Ready()
-    end, function() loading[instance] = nil end, "load")
+        -- Ready may hold its re-plan back (a gap, a flight): the lines asked for meanwhile are asked for again anyway.
+        if addon.MapRoute and addon.MapRoute.LinesChanged then addon.MapRoute.LinesChanged() end
+    end, function(err)
+        loading[instance] = nil
+        NavGround.Trace("failed", "load " .. tostring(CONTINENTS[instance]) .. ": " .. tostring(err))
+    end, "load")
     return continents[instance]
 end
 
@@ -2715,7 +2749,10 @@ function NavGround:StepLine(step, ctx, onDrawn)
     local parts = {}
     for _, i in ipairs({ 1, #step.path }) do
         local c, x, y = continentAt(step.path[i], ctx)
-        if not c then return nil end            -- no data here, or its load is queued: asked again on the next draw
+        if not c then                           -- no data here, or its load is queued: asked again when it's in
+            NavGround.Trace("nodata", step.text)
+            return nil
+        end
         if parts[1] and parts[1][1] ~= c then return nil end
         parts[#parts + 1] = { c, x, y }
     end
@@ -2732,6 +2769,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
             break
         end
     end
+    NavGround.Trace("line", ("%s (%d points of path, key %s)"):format(tostring(step.text), #step.path, key))
     self:Sliced(function()
         local pts, seconds, cost = {}, 0, 0
         for i = 2, #parts do
@@ -2758,11 +2796,16 @@ function NavGround:StepLine(step, ctx, onDrawn)
         end
         return pts, seconds, cost
     end, function(pts, seconds, cost)
-        if step.ground ~= g then return end
-        if not pts then
-            g.failed = true
+        if step.ground ~= g then
+            NavGround.Trace("stale", step.text)
             return
         end
+        if not pts then
+            g.failed = true
+            NavGround.Trace("failed", tostring(step.text) .. ": no route")
+            return
+        end
+        NavGround.Trace("landed", ("%s: %d points, %.0f yd"):format(tostring(step.text), #pts, cost))
         g.points, g.seconds, g.cost, g.done = pts, seconds, cost, true
         g.interim = nil
         -- The last few lines drawn, in the saved variables (written on /reload or logout), so an in-game report can
@@ -2782,9 +2825,14 @@ function NavGround:StepLine(step, ctx, onDrawn)
         tinsert(recentLines, 1, { key = key, c = parts[1][1], sx = sx, sy = sy, ex = ex, ey = ey, points = pts })
         recentLines[5] = nil
         if onDrawn then onDrawn(step) end
-    end, function()
+    end, function(err)
         g.failed = true
-    end, "line", function() return step.ground == g end)
+        NavGround.Trace("failed", tostring(step.text) .. ": " .. tostring(err))
+    end, "line", function()
+        local alive = step.ground == g
+        if not alive then NavGround.Trace("dropped", step.text) end
+        return alive
+    end)
     return g.done and g or nil
 end
 

@@ -1047,6 +1047,15 @@ function Panel:StepRetimed(step, delta)
     end
 end
 
+-- The ground router has answers it didn't have when the route shown was planned (a continent's data in, walk prices):
+-- planned again, unless it's the trip being followed (Navigator:Refine has that) or a pinned one.
+function Panel:GroundReady()
+    if state.view ~= "route" or not state.entry or state.pinned or not ui or not ui.frame:IsShown() then return end
+    if addon.Navigation and addon.Navigation.IsActive and addon.Navigation:IsActive() then return end
+    if addon.NavGround and addon.NavGround.Trace then addon.NavGround.Trace("panel", "route planned again") end
+    self:ShowRoute(state.entry)
+end
+
 function Panel:DisplayPlan(entry, plan)
     state.view, state.entry, state.plan, state.stepOffset = "route", entry, plan, 0
     state.followedRow = nil                       -- shown afresh: the current step is scrolled to

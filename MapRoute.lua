@@ -61,20 +61,27 @@ function MapRoute.GroundDrawn(step)
         step.seconds = step.seconds * g.seconds * addon.NavGround.RUN / priced
         if addon.Panel and addon.Panel.StepRetimed then addon.Panel:StepRetimed(step, step.seconds - before) end
     end
-    MapRoute.lineGen = MapRoute.lineGen + 1      -- the map's pieces are worked out again (RouteLines' piecesFor)
-    MapRoute.LinesChanged()
+    MapRoute.LinesChanged()                      -- the map's pieces are worked out again (RouteLines' piecesFor)
 end
 
 -- The open map and the minimap draw the plan again, once a frame at most (several lines can land in one).
 MapRoute.lineGen = 0
 local redrawQueued = false
+local function trace(event, text)
+    if addon.NavGround and addon.NavGround.Trace then addon.NavGround.Trace(event, text) end
+end
 local function redrawLines()
     redrawQueued = false
-    if addon.RouteLines and addon.RouteLines.Redraw then addon.RouteLines:Redraw(true) end
+    trace("redraw", "lines changed, generation " .. MapRoute.lineGen)
+    if addon.RouteLines and addon.RouteLines.Redraw then
+        addon.RouteLines.traceNext = true
+        addon.RouteLines:Redraw(true)
+    end
     if addon.MinimapLines and addon.MinimapLines.Update then addon.MinimapLines:Update() end
     if MapRoute.onLinesChanged then MapRoute.onLinesChanged() end      -- tests
 end
 function MapRoute.LinesChanged()
+    MapRoute.lineGen = MapRoute.lineGen + 1
     if redrawQueued then return end
     if not (C_Timer and C_Timer.After) then return redrawLines() end
     redrawQueued = true

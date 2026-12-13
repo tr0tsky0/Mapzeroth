@@ -168,6 +168,52 @@ do
     NG.manual, NG.sync = nil, true
 end
 
+-- The same with Kalimdor's data not loaded when the map first asks for the line (Stage 3 in-game test: the player in
+-- the Wetlands, the map open on Mount Hyjal, the line there only after closing and opening the map). The line was
+-- never queued: no continent, so nil, "asked again on the next draw", and nothing drew again. Now the load's end tells
+-- the map, whose redraw (RouteLines asks MapRoute:DrawnPath for every step) queues the line; that one lands and tells
+-- the map again. The jobs run a slice at a time (Drain: NavGround's own OnUpdate step, as in game).
+do
+    NG.sync = nil
+    -- Kalimdor unloaded; its load (a job like any other) hands back the one loaded before
+    local kalimdor, realContinent = NG.continents[1], NG.Continent
+    NG.continents[1] = nil
+    NG.Continent = function(self, instance)
+        if instance == 1 and not NG.continents[1] then NG.continents[1] = kalimdor end
+        return realContinent(self, instance)
+    end
+    NG.manual = true
+    local session = addon.Journey:Build(ctx, { id = "YOU_TEST", mapID = 1440, x = 0.55, y = 0.40 },
+        { { id = "WAYPOINT_TEST", mapID = 2482, x = 0.60, y = 0.50 } })
+    local fresh = session and addon.Journey:Plan(session, "WAYPOINT_TEST")
+    local last = fresh and fresh.steps[#fresh.steps]
+    check(last and last.method == "walk", "Ashenvale to Hyjal ends with a walk (no data loaded)")
+    local redraws = 0
+    -- what the open map does on a redraw: its pieces, so each walk's DrawnPath
+    MapRoute.onLinesChanged = function()
+        redraws = redraws + 1
+        MapRoute:DrawnPath(last)
+    end
+    check(#MapRoute:DrawnPath(last) == 0 and not last.ground, "no line queued while Kalimdor isn't loaded")
+    local n = 0
+    while NG:Pending() > 0 and n < 100000 do            -- a frame at a time
+        NG:Step()
+        n = n + 1
+    end
+    check(NG:Pending() == 0, "the jobs finished: " .. n .. " slices")
+    check(redraws >= 2, "the map drew again when the data was in and when the line landed: " .. redraws)
+    local drawn = MapRoute:DrawnPath(last)
+    check(last.ground and last.ground.done and drawn == last.ground.points and #drawn > 2,
+        "the line drawn with the map left open")
+    local events = {}
+    for _, e in ipairs(NG.drawTrace) do events[#events + 1] = e.event end
+    events = table.concat(events, " ")
+    check(events:find("nodata") and events:find("loaded") and events:find("landed"), "the draw trace: " .. events)
+    MapRoute.onLinesChanged = nil
+    NG.Continent = realContinent
+    NG.manual, NG.sync = nil, true
+end
+
 NG.sync, NG.faction, NG.noLoad = nil, nil, nil
 addon.Options:Set("groundRouter", false)
 NG:Reset()

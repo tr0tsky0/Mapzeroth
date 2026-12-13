@@ -465,9 +465,18 @@ function RouteLines:Redraw(keepBeacon)
     watchOpenMap()
     self:Hide(keepBeacon)
     local plan = state.plan or state.preview      -- the trip being followed comes first
-    if not plan or not addon.Options:Get("showRouteOnMap") then return end
+    local NG = addon.NavGround
+    local trace = self.traceNext and NG and NG.Trace     -- a redraw for a line that landed (MapRoute.LinesChanged)
+    self.traceNext = nil
+    if not plan or not addon.Options:Get("showRouteOnMap") then
+        if trace then trace("map", plan and "route off on the map" or "no plan") end
+        return
+    end
     local map = WorldMapFrame
-    if not (map and map.GetMapID and map:IsShown()) then return end
+    if not (map and map.GetMapID and map:IsShown()) then
+        if trace then trace("map", "map closed") end
+        return
+    end
     local frame = ensureFrame()
     if not frame then return end
     local ok, err = pcall(function()
@@ -483,8 +492,20 @@ function RouteLines:Redraw(keepBeacon)
             top:SetFrameLevel(math.min(level + 1, 9999))
         end
         draw(frame, plan, map:GetMapID())
+        if trace then
+            local walks, lines = 0, 0
+            for _, step in ipairs(plan.steps or {}) do
+                if step.method == "walk" then
+                    walks = walks + 1
+                    if step.ground and step.ground.done then lines = lines + 1 end
+                end
+            end
+            trace("map", ("drawn on map %s, %s, %d pieces, walks %d with lines %d"):format(tostring(map:GetMapID()),
+                plan == state.plan and "trip" or "preview", #(pieceCache.pieces or {}), walks, lines))
+        end
     end)
     if not ok then
+        if trace then trace("map", "error: " .. tostring(err)) end
         state.error = err              -- kept for the tools; the map carries on
         self:Hide()
     end
