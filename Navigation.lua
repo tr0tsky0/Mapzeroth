@@ -167,7 +167,7 @@ local function roadLine(step, mapID)
     -- The ground router's line (development option groundRouter), once drawn: followed as a road's is.
     local NG = addon.NavGround
     if NG and not step.ground and NG:Active() then NG:StepLine(step, nil, addon.MapRoute and addon.MapRoute.GroundDrawn) end
-    local ground = NG and step.ground and step.ground.done and step.ground.points or nil
+    local ground = NG and NG.LinePoints and NG:LinePoints(step) or nil
     local cache = step.mzRoad
     if cache and cache.mapID == mapID and cache.ground == ground then return cache.line end
     local line = false

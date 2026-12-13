@@ -31,8 +31,11 @@ function MapRoute:DrawnPath(step)
     local path = step.path or {}
     if step.method ~= "walk" then return path end
     -- The ground router's line (development option groundRouter): drawn over frames, the road's way until it's there.
-    local ground = addon.NavGround and addon.NavGround:StepLine(step, nil, MapRoute.GroundDrawn)
+    local NG = addon.NavGround
+    local ground = NG and NG:StepLine(step, nil, MapRoute.GroundDrawn)
     if ground then return ground.points end
+    local interim = NG and NG:LinePoints(step)          -- the last line to the same end, while this one is drawn
+    if interim then return interim end
     if not addon.RoadNet then return path end
     local k = addon.RoadNet:Offroad()
     if step.drawnPath and step.drawnFrom == path and step.drawnCount == #path and step.drawnK == k then return step.drawnPath end

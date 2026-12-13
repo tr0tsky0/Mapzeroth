@@ -20,6 +20,7 @@ local NavGround = {}
 addon.NavGround = NavGround
 
 local sbyte, floor, sqrt, abs, huge = string.byte, math.floor, math.sqrt, math.abs, math.huge
+local tinsert = table.insert
 local min, max, ceil = math.min, math.max, math.ceil
 
 NavGround.BUDGET_MS = 4           -- ms of work a frame, sliced (a slice may run a little past it: under 5)
@@ -2125,6 +2126,13 @@ local function step()
         return false
     end
     local run = runs[1]
+    -- a job not yet started that nobody wants any more (a line for a step a newer plan replaced) is dropped
+    while run and not run.started and run.alive and not run.alive() do
+        table.remove(runs, 1)
+        run = runs[1]
+    end
+    if not run then return true end
+    run.started = true
     slicing = true
     sliceStart = clock()
     nextCheck = work + CHECK
@@ -2145,14 +2153,22 @@ end
 
 -- Runs fn() over frames (BUDGET_MS of work each), then calls done(results...). Without a frame to drive it, runs at
 -- once (tests), unless NavGround.manual is set: then the jobs wait for NavGround:Drain().
-function NavGround:Sliced(fn, done, onError, name)
+-- `alive`, if given, is asked before the job starts: false drops it. Lines (name "line") go ahead of the jobs that
+-- haven't started: they're what the player is looking at.
+function NavGround:Sliced(fn, done, onError, name, alive)
     local co = coroutine.create(function() done(fn()) end)
     if self.sync or (not self.manual and not (CreateFrame and debugprofilestop)) then
         local ok, err = coroutine.resume(co)
         if not ok and onError then onError(err) end
         return
     end
-    runs[#runs + 1] = { co = co, onError = onError, name = name }
+    local run = { co = co, onError = onError, name = name, alive = alive }
+    local at = #runs + 1
+    if name == "line" then
+        at = 1
+        while runs[at] and (runs[at].started or runs[at].name == "line") do at = at + 1 end
+    end
+    tinsert(runs, at, run)
     if self.manual then return end
     if not driver then driver = CreateFrame("Frame") end
     if driver.SetScript then driver:SetScript("OnUpdate", step) end
@@ -2183,6 +2199,7 @@ end
 NavGround.REACH = 2000            -- yd: walks priced by a search only this far (pack.py's HUB_REACH)
 NavGround.OFF_LINE = 40           -- yd off a step's line before Navigation plans again
 NavGround.NEAR = 60               -- yd: walk prices worked out from a spot this close are used for another
+NavGround.KEEP_LINE = 300         -- yd: a step's last drawn line stands in for a new one this close, while it's drawn
 NavGround.PRICE_CACHE = 24        -- walk-price answers kept
 NavGround.REPLAN_GAP = 5          -- s: at most one re-plan for new ground answers this often
 
@@ -2369,6 +2386,15 @@ end
 -- seconds at RUN and its priced cost; nil until drawn. The first call starts the drawing over frames (each part of
 -- the step's path in turn); onDrawn() is called when it's done. A step drawn again after the options change is
 -- drawn afresh (the key).
+local recentLines = {}       -- the last few lines drawn, newest first (StepLine's stand-ins)
+
+-- The points to draw for a walk step: its ground line once drawn, else the one standing in for it, else nil.
+function NavGround:LinePoints(step)
+    local g = step.ground
+    if not g then return nil end
+    return g.done and g.points or g.interim
+end
+
 function NavGround:StepLine(step, ctx, onDrawn)
     if not (self:Active() and step.method == "walk" and step.path and #step.path >= 2) then return nil end
     ctx = ctx or { level = UnitLevel and UnitLevel("player"), faction = UnitFactionGroup and UnitFactionGroup("player") }
@@ -2376,14 +2402,29 @@ function NavGround:StepLine(step, ctx, onDrawn)
     local key = ("%s|%s|%s|%d"):format(tostring(opts.level), opts.mode, tostring(opts.faction), #step.path)
     local g = step.ground
     if g and g.key == key then return g.done and g or nil end
+    -- One search from the step's first point to its last. The planner's nodes between them are only how its graph
+    -- got there: walking through each would walk through any town on the way, a hostile one too (Camp Mojache for an
+    -- Alliance player, Stage 3 in-game test), where the ground router prices and keeps out of it by itself.
     local parts = {}
-    for i = 1, #step.path do
+    for _, i in ipairs({ 1, #step.path }) do
         local c, x, y = continentAt(step.path[i], ctx)
         if not c then return nil end            -- no data here, or its load is queued: asked again on the next draw
-        parts[i] = { c, x, y }
+        if parts[1] and parts[1][1] ~= c then return nil end
+        parts[#parts + 1] = { c, x, y }
     end
     g = { key = key }
     step.ground = g
+    -- Until it's drawn, the last line drawn to the same end from close by stands in for it. Navigation plans again as
+    -- the player walks on, and every new plan's steps are new: without this, the road's way (RoadNet, which knows
+    -- nothing of hostile towns) was what showed most of the time (Camp Mojache, Stage 3 in-game test).
+    local sx, sy, ex, ey = parts[1][2], parts[1][3], parts[#parts][2], parts[#parts][3]
+    for _, old in ipairs(recentLines) do
+        if old.key == key and old.c == parts[1][1] and abs(old.ex - ex) < 5 and abs(old.ey - ey) < 5
+            and (old.sx - sx) ^ 2 + (old.sy - sy) ^ 2 <= NavGround.KEEP_LINE ^ 2 then
+            g.interim = old.points
+            break
+        end
+    end
     self:Sliced(function()
         local pts, seconds, cost = {}, 0, 0
         for i = 2, #parts do
@@ -2416,18 +2457,29 @@ function NavGround:StepLine(step, ctx, onDrawn)
             return
         end
         g.points, g.seconds, g.cost, g.done = pts, seconds, cost, true
+        g.interim = nil
+        tinsert(recentLines, 1, { key = key, c = parts[1][1], sx = sx, sy = sy, ex = ex, ey = ey, points = pts })
+        recentLines[5] = nil
         if onDrawn then onDrawn(step) end
     end, function()
         g.failed = true
-    end, "line")
+    end, "line", function() return step.ground == g end)
     return g.done and g or nil
 end
 
 -- For tests: forget the walk-price answers, the hub walks and the queued jobs.
+-- For tests: the queued jobs' names, in the order they'll run.
+function NavGround:JobNames()
+    local out = {}
+    for i, run in ipairs(runs) do out[i] = run.name or "?" end
+    return out
+end
+
 function NavGround:ResetJobs()
     for k in pairs(priceCache) do priceCache[k] = nil end
     for k in pairs(pricePending) do pricePending[k] = nil end
     for k in pairs(runs) do runs[k] = nil end
     hubWalks, hubPending, missed, lastReady = {}, nil, false, -huge
     for k in pairs(loading) do loading[k] = nil end
+    for k in pairs(recentLines) do recentLines[k] = nil end
 end

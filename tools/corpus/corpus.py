@@ -86,6 +86,8 @@ REPROS = [
     ("riverglades_ridge", "Alliance", 37, 2548, 25.4, 71.6, 2548, 39.5, 75.5, "walked over a ridge (2026-12-07)"),
     ("ratchet_north_alliance", "Alliance", 20, 1413, 62.6, 37.4, 1413, 50.0, 10.0, "Safest passed 32 yd from Crossroads"),
     ("lakeshire_nethergarde", "Alliance", 45, 1433, 30.0, 45.0, 1419, 65.5, 24.3, "passed 77 yd from Stonard"),
+    ("mojache_alliance", "Alliance", 45, 1444, 89.46, 45.87, 1444, 72.8, 54.0,
+     "Thalanaar flight master south-west: the drawn line ran through Camp Mojache (2026-12-13)"),
     ("lights_hope", "Alliance", 58, 1423, 60.0, 60.0, 1423, 81.4, 58.2, "town node 190 yd inside blocked ground"),
     ("freewind_climb", "Horde", 28, 1441, 32.0, 21.0, 1441, 46.0, 50.0, "Freewind mesa: no lift modelled"),
     ("stv_coast", "Horde", 37, 1434, 32.0, 29.0, 1434, 27.5, 77.0, "long north-south run"),

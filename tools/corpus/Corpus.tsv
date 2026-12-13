@@ -11,6 +11,7 @@ repro_menethil_thelsamar	repro	Alliance	25	1437	0.095	0.597	1432	0.339	0.509		bo
 repro_riverglades_ridge	repro	Alliance	37	2548	0.254	0.716	2548	0.395	0.755		walked over a ridge (2026-12-07)
 repro_ratchet_north_alliance	repro	Alliance	20	1413	0.626	0.374	1413	0.5	0.1		Safest passed 32 yd from Crossroads
 repro_lakeshire_nethergarde	repro	Alliance	45	1433	0.3	0.45	1419	0.655	0.243		passed 77 yd from Stonard
+repro_mojache_alliance	repro	Alliance	45	1444	0.8946	0.4587	1444	0.728	0.54		Thalanaar flight master south-west: the drawn line ran through Camp Mojache (2026-12-13)
 repro_lights_hope	repro	Alliance	58	1423	0.6	0.6	1423	0.814	0.582		town node 190 yd inside blocked ground
 repro_freewind_climb	repro	Horde	28	1441	0.32	0.21	1441	0.46	0.5		Freewind mesa: no lift modelled
 repro_stv_coast	repro	Horde	37	1434	0.32	0.29	1434	0.275	0.77		long north-south run

@@ -79,6 +79,26 @@ check(NG.sliceStats.n >= 2 and NG.sliceStats.max > 0, "jobs ran as slices")
 NG.manual, NG.onReady = nil, nil
 NG:ResetJobs()
 
+-- A new plan's walk step (the player walked on): the last line to the same end stands in until its own is drawn,
+-- and its line goes ahead of jobs that haven't started; a line for a step no plan uses any more is never searched.
+NG.manual = true
+local walked = { id = "E", world = { continent = 2991, x = a.world.x + 25, y = a.world.y } }
+NG:StepLine({ method = "walk", path = { a, b } }, ctx)
+NG:Drain()
+NG:WalkPrices(ctx, { id = "F", world = { continent = 2991, x = a.world.x - 200, y = a.world.y } }, { b })
+local step2 = { method = "walk", path = { walked, b } }
+check(NG:StepLine(step2, ctx) == nil and NG:LinePoints(step2) ~= nil, "the last line to that end shows meanwhile")
+local stale = { method = "walk", path = { walked, b } }
+NG:StepLine(stale, ctx)
+stale.ground = nil                                       -- a newer plan replaced it
+local names = NG:JobNames()
+check(names[1] == "line" and names[2] == "line" and names[3] ~= "line", "lines first: " .. table.concat(names, " "))
+
+NG:Drain()
+check(step2.ground.done and NG:LinePoints(step2) == step2.ground.points, "then its own line")
+NG.manual = nil
+NG:ResetJobs()
+
 -- The route mode: the picker's Fastest wins over groundMode.
 addon.Options:Set("groundMode", "safest")
 check(NG:QueryOpts(ctx).mode == "safest", "groundMode is the mode")
@@ -89,3 +109,38 @@ addon.Options:Set("groundMode", "auto")
 addon.Options:Set("groundRouter", false)
 NG:Reset()
 NG.faction, NG.noLoad = nil, nil
+
+-- Camp Mojache (repro_mojache_alliance): an Alliance walk from Thalanaar's flight master to the south-west keeps out
+-- of the Horde town's hostile ground (120 yd round it), in each mode. On Kalimdor's data, when it's there.
+local kfolder = ADDON_ROOT .. "/navdata/Mapzeroth-Dev_NavKalimdor/"
+local ktoc = io.open(kfolder .. "Mapzeroth-Dev_NavKalimdor.toc", "r")
+if not ktoc then
+    print("test_navground: no Kalimdor data: the Camp Mojache check skipped")
+else
+    for line in ktoc:lines() do
+        line = line:gsub("\r$", "")
+        if line ~= "" and not line:match("^#") then assert(loadfile(kfolder .. line))("Mapzeroth-Dev_NavKalimdor", {}) end
+    end
+    ktoc:close()
+    NG.noLoad, NG.faction, NG.sync = true, "Alliance", true
+    addon.Options:Set("groundRouter", true)
+    local k = NG:Continent(1)
+    local mx, my = -4452, 243                             -- TOWN_CAMP_MOJACHE
+    for _, mode in ipairs({ "auto", "fastest", "safest" }) do
+        local r = NG:Route(k, { -4492, -776 }, { -4869, 382 }, { level = 45, mode = mode, faction = "Alliance" })
+        local closest = math.huge
+        for i = 2, #(r.points or {}) do
+            local p, q = r.points[i - 1], r.points[i]
+            for t = 0, 1, 0.05 do
+                local x, y = p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t
+                closest = math.min(closest, math.sqrt((x - mx) ^ 2 + (y - my) ^ 2))
+            end
+        end
+        check(r.status == "ok" and closest > 120, ("%s: Alliance keeps out of Camp Mojache (%s, closest %.0f yd)")
+            :format(mode, r.status, closest))
+    end
+    NG.sync = nil
+    addon.Options:Set("groundRouter", false)
+    NG:Reset()
+    NG.faction, NG.noLoad = nil, nil
+end
