@@ -2348,17 +2348,39 @@ local missed = false
 local lastReady = -huge
 local function now() return (GetTime and GetTime()) or os.time() end
 
+local retryQueued = false
 function NavGround:Ready()
     if not missed then return end
+    local Nav = addon.Navigation
+    local trip = Nav and Nav.IsActive and Nav:IsActive()
+    local function retry()
+        if retryQueued or not (C_Timer and C_Timer.After) then return end
+        retryQueued = true
+        C_Timer.After(self.REPLAN_GAP, function()
+            retryQueued = false
+            NavGround:Ready()
+        end)
+    end
+    -- Navigation's guard holds every re-plan nobody asked for: none on a taxi, a boat, a step that isn't a walk or
+    -- through a loading screen (then the answers wait for the next plan: the trip goes on as it is), and one every
+    -- few seconds from any source.
+    if trip and Nav.MayReplan then
+        local sample = self.sampleFn and self.sampleFn() or (Nav.Sample and Nav:Sample())
+        local ok, why = Nav:MayReplan(sample)
+        if not ok then
+            if why == "gap" or why == "loading" then retry() else missed = false end
+            return
+        end
+    end
     if now() - lastReady < self.REPLAN_GAP then
-        if C_Timer and C_Timer.After then C_Timer.After(self.REPLAN_GAP, function() NavGround:Ready() end) end
+        retry()
         return
     end
     missed = false
     lastReady = now()
     if self.onReady then return self.onReady() end
-    local Nav, Navigator = addon.Navigation, addon.Navigator
-    if Nav and Navigator and Nav.IsActive and Nav:IsActive() and Navigator.Recalculate then Navigator:Recalculate() end
+    local Navigator = addon.Navigator
+    if trip and Navigator and Navigator.Refine then Navigator:Refine("ground") end
 end
 
 -- Loading a continent: its data addon (one call: the client reads the files) and then its own set-up over frames.
@@ -2613,7 +2635,7 @@ function NavGround:ResetJobs()
     for k in pairs(priceCache) do priceCache[k] = nil end
     for k in pairs(pricePending) do pricePending[k] = nil end
     for k in pairs(runs) do runs[k] = nil end
-    hubWalks, hubPending, missed, lastReady = {}, nil, false, -huge
+    hubWalks, hubPending, missed, lastReady, retryQueued = {}, nil, false, -huge, false
     for k in pairs(loading) do loading[k] = nil end
     for k in pairs(recentLines) do recentLines[k] = nil end
 end

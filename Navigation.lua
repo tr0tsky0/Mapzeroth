@@ -257,6 +257,53 @@ local function roadPointer(step, sample)
     return left, heading, dropAt ~= nil
 end
 
+-- Re-plans nobody asked for (the ground router's answers coming in, the player off a walk's line): at most one every
+-- REPLAN_GAP_ANY seconds from any source, and none while the player is on a taxi, aboard a boat, zeppelin or tram
+-- (a transport step underway), in a vehicle, on a step that isn't a walk, or within LOAD_GRACE seconds of a loading
+-- screen. The Stage 3 in-game test re-planned "Ride to Refuge Pointe" again and again from mid-air on a flight.
+-- Landing simply goes on with the next step. The player's own asking (the recalculate button) isn't held back.
+Navigation.REPLAN_GAP_ANY = 5
+Navigation.LOAD_GRACE = 5
+local lastReplanAt, loadingSince, loadedAt = nil, nil, nil
+
+function Navigation:LoadingScreen(on, now)
+    if on then loadingSince = now else loadingSince, loadedAt = nil, now end
+end
+
+-- Whether a re-plan nobody asked for may run now: true, or false and why ("taxi", "transport", "vehicle", "step",
+-- "loading", "gap", "trip").
+function Navigation:MayReplan(sample)
+    if not active or active.finished then return false, "trip" end
+    local now = sample and sample.now or (GetTime and GetTime()) or 0
+    if sample and sample.onTaxi then return false, "taxi" end
+    if sample and sample.inVehicle then return false, "vehicle" end
+    if active.offRoute then return false, "taxi" end
+    local step = active.steps[active.index]
+    if not step or kindOf(step.method) ~= "walk" then return false, "step" end
+    if active.state and active.state.underway then return false, "transport" end
+    if loadingSince or (loadedAt and now - loadedAt < self.LOAD_GRACE) then return false, "loading" end
+    if lastReplanAt and now - lastReplanAt < self.REPLAN_GAP_ANY then return false, "gap" end
+    return true
+end
+
+-- The re-plan trace (/mzr ground trace): { now, source, reason, first step's text }, newest last, the last 40.
+local trace = {}
+Navigation.replanTrace = trace
+function Navigation:NoteReplan(source, reason, plan, now)
+    now = now or (GetTime and GetTime()) or 0
+    if source ~= "user" then lastReplanAt = now end
+    local first = plan and plan.steps and plan.steps[1]
+    trace[#trace + 1] = { now = now, source = source, reason = reason, step = first and first.text or "-" }
+    if #trace > 40 then table.remove(trace, 1) end
+    if self.onReplan then self.onReplan(source, reason) end
+end
+
+-- For tests: forget the last re-plan and loading screen.
+function Navigation:ResetReplans()
+    lastReplanAt, loadingSince, loadedAt = nil, nil, nil
+    for k in pairs(trace) do trace[k] = nil end
+end
+
 -- The ground router's walks (development option groundRouter): the player more than NavGround.OFF_LINE yards off the
 -- step's drawn line for OFF_LINE_SECONDS, and no re-plan for that in the last REPLAN_GAP seconds.
 local OFF_LINE_SECONDS, REPLAN_GAP = 3, 15
@@ -265,6 +312,7 @@ local function offGroundLine(step, sample)
     local NG = addon.NavGround
     if not (NG and step and step.ground and step.ground.done and kindOf(step.method) == "walk") then return false end
     if not (sample.mapID and sample.x and sample.now) or sample.onTaxi then return false end
+    if not Navigation:MayReplan(sample) then return false end
     if lastGroundReplan and sample.now - lastGroundReplan < REPLAN_GAP then return false end
     local line = roadLine(step, sample.mapID)
     if not line then return false end
@@ -753,7 +801,8 @@ update = function(sample)
             if not sample.onTaxi then            -- landed somewhere the route didn't go: plan again from here
                 local entry, returnTo = Navigation:ReplanTarget()
                 active = nil
-                return { replan = true, entry = entry, returnTo = returnTo }
+                Navigation:NoteReplan("landed", "landed where the route didn't go", nil, sample.now)
+                return { replan = true, entry = entry, returnTo = returnTo, source = "landed" }
             end
             remember(sample)
             active.model = buildModel(sample)
@@ -806,7 +855,8 @@ update = function(sample)
     if not active.finished and offGroundLine(active.steps[active.index], sample) then
         local entry, returnTo = Navigation:ReplanTarget()
         active = nil
-        return { replan = true, entry = entry, returnTo = returnTo }
+        Navigation:NoteReplan("offline", "off the walk's ground line", nil, sample.now)
+        return { replan = true, entry = entry, returnTo = returnTo, source = "offline" }
     end
     remember(sample)
     active.model = buildModel(sample)
@@ -821,6 +871,7 @@ end
 -- Where the player is right now, as a sample (needs the client).
 function Navigation:Sample()
     local sample = { now = GetTime(), onTaxi = UnitOnTaxi and UnitOnTaxi("player") or false,
+                     inVehicle = UnitInVehicle and UnitInVehicle("player") or false,
                      facing = GetPlayerFacing and GetPlayerFacing() or nil, equipped = equipped }
     local mapID = C_Map.GetBestMapForUnit("player")
     local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
@@ -831,4 +882,16 @@ function Navigation:Sample()
         end
     end
     return sample
+end
+
+-- Loading screens, for MayReplan (a re-plan through one, or just after, has the player somewhere it can't read yet).
+do
+    local f = CreateFrame and CreateFrame("Frame")
+    if f and f.RegisterEvent and f.SetScript then
+        f:RegisterEvent("LOADING_SCREEN_ENABLED")
+        f:RegisterEvent("LOADING_SCREEN_DISABLED")
+        f:SetScript("OnEvent", function(_, event)
+            Navigation:LoadingScreen(event == "LOADING_SCREEN_ENABLED", GetTime and GetTime() or 0)
+        end)
+    end
 end

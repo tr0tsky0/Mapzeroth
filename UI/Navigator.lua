@@ -280,8 +280,10 @@ local function noRoute(self)
     if UIErrorsFrame then UIErrorsFrame:AddMessage(L["ROUTE_NONE"], 1, 0.1, 0.1) end
 end
 
-function Navigator:Replan(entry, returnTo)
-    if not restart(entry, Journey:PlanFromHere(entry, returnTo)) then noRoute(self) end
+function Navigator:Replan(entry, returnTo, source)
+    local plan = Journey:PlanFromHere(entry, returnTo)
+    if not restart(entry, plan) then noRoute(self) end
+    if source and plan then Navigation:NoteReplan(source .. ":planned", nil, plan) end
 end
 
 -- A trip put aside (the run back to the corpse, UI/Corpse.lua) taken up again: planned from here over several frames
@@ -298,7 +300,42 @@ end
 -- goes on as it was.
 function Navigator:Recalculate()
     local entry, returnTo = Navigation:ReplanTarget()
-    if entry then restart(entry, Journey:PlanFromHere(entry, returnTo)) end
+    if not entry then return end
+    local plan = Journey:PlanFromHere(entry, returnTo)
+    if restart(entry, plan) then Navigation:NoteReplan("user", "recalculate", plan) end
+end
+
+-- The rest of the trip planned again from here with what the ground router has since worked out (NavGround:Ready,
+-- held back by Navigation:MayReplan). The trip is only replaced when the way changes: other steps, or the same steps
+-- more than REFINE_SECONDS apart. Otherwise it goes on as it is, its walks' lines and times drawn in place.
+Navigator.REFINE_SECONDS = 10
+local function signature(steps, from)
+    local out, seconds = {}, 0
+    for i = from, #steps do
+        local st = steps[i]
+        out[#out + 1] = tostring(st.method) .. ">" .. tostring(st.nodeID)
+        seconds = seconds + (st.seconds or 0)
+    end
+    return table.concat(out, ","), seconds
+end
+
+function Navigator:Refine(source)
+    local entry, returnTo = Navigation:ReplanTarget()
+    if not entry then return end
+    local plan = Journey:PlanFromHere(entry, returnTo)
+    if not (plan and #plan.steps > 0) then return end
+    local current, model = Navigation:CurrentPlan(), Navigation:Model()
+    if current and model and model.index then
+        local a, sa = signature(current.steps, model.index)
+        local b, sb = signature(plan.steps, 1)
+        -- the step being walked starts from the player now, so only its end and the rest are compared
+        a, b = a:gsub("^[^>]*>", ""), b:gsub("^[^>]*>", "")
+        if a == b and math.abs(sa - sb) <= self.REFINE_SECONDS then
+            Navigation:NoteReplan(source, "kept: the same way", plan)
+            return
+        end
+    end
+    if restart(entry, plan) then Navigation:NoteReplan(source, "the way changed", plan) end
 end
 
 -- The skip button: the step counts as done, and the next one shows at once.
@@ -319,9 +356,12 @@ function Navigator:Render(model)
     -- Just took off on a flight the route doesn't have: the route from now on starts with that flight. If it can't
     -- be planned, the trip waits for the landing and plans again from there (model.offRoute, below).
     local flight = model and model.flightReplan
-    if flight and restart(flight.entry, Journey:PlanFromFlight(flight.entry, flight.returnTo, flight.from, flight.stops),
-                          flight.takeoff) then
-        return
+    if flight then
+        local plan = Journey:PlanFromFlight(flight.entry, flight.returnTo, flight.from, flight.stops)
+        if restart(flight.entry, plan, flight.takeoff) then
+            Navigation:NoteReplan("takeoff", "a flight the route didn't have", plan)
+            return
+        end
     end
     ui.pointing = false             -- until a step on foot says otherwise
     -- The map and the minimap show the route of the trip that has been started, over any the panel is previewing.
@@ -330,7 +370,7 @@ function Navigator:Render(model)
     if addon.RouteLines then addon.RouteLines:Follow(plan, index) end
     if addon.MinimapLines then addon.MinimapLines:Follow(plan, index) end
     if model and model.replan then
-        self:Replan(model.entry, model.returnTo)
+        self:Replan(model.entry, model.returnTo, model.source)
         return
     end
     addon.Equipment:Sync(model)             -- put back what an equip step replaced, once the trip is past using it
@@ -473,6 +513,7 @@ function Navigator:CheckTomTom()
     if not plan or plan == ui.dropFailed then return end
     local model = Navigation:Model()
     if not model or model.finished or model.offRoute or model.phase == "flying" or model.phase == "underway" then return end
+    if UnitOnTaxi and UnitOnTaxi("player") then return end     -- a trip re-planned in the air has a walk step meanwhile
     local points = addon:GetTomTomPoints()
     local gone = points and Navigation:StopsGone(addon.MultiRoute.PlaceIDs(points))
     if gone then self:DropStops(gone) end
@@ -491,7 +532,7 @@ function Navigator:DropStops(gone)
     addon.MultiRoute:Run(function(yield) return Journey:PlanFromHere(entry, returnTo, yield) end, function(plan)
         ui.dropping = nil
         if Navigation:CurrentPlan() ~= before then return end          -- the trip changed or stopped meanwhile
-        if not restart(entry, plan) then ui.dropFailed = before end
+        if not restart(entry, plan) then ui.dropFailed = before else Navigation:NoteReplan("tomtom", "stops deleted in TomTom", plan) end
     end)
 end
 

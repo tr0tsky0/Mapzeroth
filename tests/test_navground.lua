@@ -99,6 +99,85 @@ check(step2.ground.done and NG:LinePoints(step2) == step2.ground.points, "then i
 NG.manual = nil
 NG:ResetJobs()
 
+-- Re-plans nobody asked for (Stage 3 in-game test: "Ride to Refuge Pointe" planned again and again from mid-air).
+-- 60 s of frames, once a second: the player moves, the planner asks walk prices from where they are (as each plan
+-- does), the jobs run, and NavGround:Ready hands what came in to Navigator:Refine, held back by Navigation:MayReplan.
+-- A flight makes no re-plan at all; a walk along its line at most one that replaces the trip.
+do
+    local Nav, Navigator, Journey = addon.Navigation, addon.Navigator, addon.Journey
+    local clock, timers = 0, {}
+    local realGetTime, realTimer, realPlan = GetTime, C_Timer, Journey.PlanFromHere
+    GetTime = function() return clock end
+    C_Timer = { After = function(s, fn) timers[#timers + 1] = { at = clock + s, fn = fn } end }
+    local function runTimers()
+        local due = {}
+        for i = #timers, 1, -1 do
+            if timers[i].at <= clock then due[#due + 1] = table.remove(timers, i).fn end
+        end
+        for _, fn in ipairs(due) do fn() end
+    end
+    local replans, refines = {}, 0
+    Nav.onReplan = function(source, reason) replans[#replans + 1] = source .. ":" .. tostring(reason) end
+    local realRefine = Navigator.Refine
+    Navigator.Refine = function(self, source) refines = refines + 1; return realRefine(self, source) end
+    addon.World:Build()
+    local function node(id) return addon.World:GetNode(id) end
+    local function simulate(plan, onTaxi, samePlan)
+        Nav:ResetReplans()
+        NG:ResetJobs()
+        NG.manual = true
+        replans, refines, timers, clock = {}, 0, {}, 1000
+        -- the plan from here: the trip's own way again (a walk along its line), else a ride from wherever they are
+        Journey.PlanFromHere = function()
+            if samePlan then return { steps = { plan.steps[#plan.steps] } } end
+            return { steps = { { method = "walk", fromID = "YOU", nodeID = "TAXI_16", seconds = 30, text = "Ride to X" } } }
+        end
+        Nav:Start({ name = "Sim" }, plan)
+        local from = node(plan.steps[1].fromID)
+        local sample
+        NG.sampleFn = function() return sample end
+        for t = 1, 60 do
+            clock = 1000 + t
+            sample = { mapID = from.mapID, x = from.x + t * 0.001, y = from.y, now = clock, onTaxi = onTaxi }
+            Nav:Update(sample)
+            -- each second, a walk-price ask from a spot NEAR yards on: a new job, its answer handed to Ready
+            NG:WalkPrices(ctx, { id = "S" .. t, world = { continent = 2991, x = a.world.x + t * NG.NEAR, y = a.world.y } },
+                { b })
+            NG:Drain()
+            runTimers()
+        end
+        NG.manual, NG.sampleFn = nil, nil
+        NG:ResetJobs()
+        return replans, refines
+    end
+    -- On a flight the route has: nothing re-plans.
+    local flight = { steps = {
+        { method = "taxi", fromID = "TAXI_6", nodeID = "TAXI_16", seconds = 300, text = "Fly" },
+        { method = "walk", fromID = "TAXI_16", nodeID = "TAXI_4", seconds = 60, text = "Walk" },
+    } }
+    local r, n = simulate(flight, true, false)
+    check(#r == 0 and n == 0, ("a 60 s flight: no re-plans (%d: %s; %d refines)"):format(#r, table.concat(r, " "), n))
+    -- On a walk along its line, with the same way coming back: the trip is kept, never replaced.
+    local walk = { steps = { { method = "walk", fromID = "TAXI_6", nodeID = "TAXI_16", seconds = 300, text = "Walk" } } }
+    r, n = simulate(walk, false, true)
+    local replaced = 0
+    for _, e in ipairs(r) do if not e:find("kept") then replaced = replaced + 1 end end
+    check(replaced <= 1, ("a 60 s walk: at most one re-plan that replaces the trip (%d: %s)"):format(replaced, table.concat(r, " ")))
+    check(n <= 13, ("and refines held to one every %d s (%d)"):format(Nav.REPLAN_GAP_ANY, n))
+    -- Through a loading screen and just after: none.
+    Nav:ResetReplans()
+    Nav:Start({ name = "Sim" }, walk)
+    Nav:LoadingScreen(true, 2000)
+    check(not Nav:MayReplan({ now = 2001 }), "no re-plan during a loading screen")
+    Nav:LoadingScreen(false, 2002)
+    check(not Nav:MayReplan({ now = 2003 }) and Nav:MayReplan({ now = 2002 + Nav.LOAD_GRACE + 1 }),
+        "nor just after one; then again")
+    Nav:Stop()
+    Nav:ResetReplans()
+    Nav.onReplan, Navigator.Refine, Journey.PlanFromHere = nil, realRefine, realPlan
+    GetTime, C_Timer = realGetTime, realTimer
+end
+
 -- The route mode: the picker's Fastest wins over groundMode.
 addon.Options:Set("groundMode", "safest")
 check(NG:QueryOpts(ctx).mode == "safest", "groundMode is the mode")
