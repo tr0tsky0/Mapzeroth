@@ -22,7 +22,7 @@ addon.NavGround = NavGround
 local sbyte, floor, sqrt, abs, huge = string.byte, math.floor, math.sqrt, math.abs, math.huge
 local min, max, ceil = math.min, math.max, math.ceil
 
-NavGround.BUDGET_MS = 5           -- ms of work a frame, sliced
+NavGround.BUDGET_MS = 4           -- ms of work a frame, sliced (a slice may run a little past it: under 5)
 NavGround.SNAP = { 5, 10 }        -- yd: an end's polygon within this, nearest first
 NavGround.FAR_SNAP = 40           -- yd: else this far, flagged "far"
 NavGround.RUN = 7                 -- yd a second on foot (router.RUN): the time of a line
@@ -42,15 +42,22 @@ local NONE24, NONE32 = 16777215, 4294967295
 
 local clock = debugprofilestop or function() return os.clock() * 1000 end
 local sliceStart, slicing = 0, false
-local work = 0
-NavGround.work = 0
+local work, nextCheck = 0, 0
+local CHECK = 4                   -- Tick()s between looks at the clock
 
 -- Called often from the hot loops: inside a sliced run, yields when the frame's budget is spent.
+-- Phase times of the current query (ms), for profiling: NavGround.lastStats gets them.
+local phase = {}
+local function addPhase(k, t) phase[k] = (phase[k] or 0) + (clock() - t) end
+
 local function Tick()
     work = work + 1
-    if slicing and work % 64 == 0 and clock() - sliceStart > NavGround.BUDGET_MS then
-        coroutine.yield()
-        sliceStart = clock()
+    if slicing and work >= nextCheck then
+        nextCheck = work + CHECK
+        if NavGround.sliceProbe then NavGround.sliceProbe() end
+        if clock() - sliceStart > NavGround.BUDGET_MS then
+            coroutine.yield()
+        end
     end
 end
 NavGround.Tick = Tick
@@ -201,6 +208,7 @@ function NavGround:Continent(instance)
                 end
             end
         end
+        Tick()
     end
     continents[instance] = c
     return c
@@ -269,6 +277,7 @@ end
 local function region(c, r)
     local R = c.rcache[r]
     if R then return R end
+    local tdec = clock()
     local fine = c.N.fine
     local o = U32(c.N.ro, r * 4)
     local o1 = U32(c.N.ro, r * 4 + 4)
@@ -320,6 +329,7 @@ local function region(c, r)
                 ls[k * 5 + 1], ls[k * 5 + 2], ls[k * 5 + 3], ls[k * 5 + 4], ls[k * 5 + 5] = edge, nb, fl, bmin, bmax
             end
             R.pl[i] = ls
+            Tick()
         end
     end
     c.rcount = c.rcount + 1
@@ -328,6 +338,8 @@ local function region(c, r)
         c.rcount = 1
     end
     c.rcache[r] = R
+    phase.decodeMs = (phase.decodeMs or 0) + (clock() - tdec)
+    phase.decoded = (phase.decoded or 0) + 1
     Tick()
     return R
 end
@@ -759,6 +771,7 @@ local function legClasses(c, sp, a, b, into)
             local cl = polyClass(c, path[k])
             into[cl] = (into[cl] or 0) + (t1 - t0) * L
         end
+        Tick()
     end
     return true, path[#path]
 end
@@ -868,6 +881,7 @@ local function candidates(c, x, y, z, r)
             if d <= r and (z == nil or abs(h - z) <= 4) then
                 out[#out + 1] = { d, gz and abs(h - gz) or 0, p, h }
             end
+            Tick()
         end
     end
     if z then
@@ -1152,6 +1166,7 @@ local function inEdges(q, cc, extra)
             l[#l + 1] = u
             l[#l + 1] = j
         end
+        Tick()
     end
     return function(v) return ins[v] or {} end
 end
@@ -1234,6 +1249,7 @@ local function unpack(q, chain)
     end
     local out = {}
     for _, hop in ipairs(cells) do
+        Tick()
         if hop[3] == "e" then
             out[#out + 1] = { hop[1], hop[2], hop[4] }
         else
@@ -1339,6 +1355,7 @@ local function shortcuts(q, pts, pa, band)
         local sp = gi[i]
         local j, best = i + 1, legs[i]
         for jj = min(n, i + 1 + NavGround.WINDOW), i + 2, -1 do
+            Tick()
             local cls = {}
             local ok, last = legClasses(c, sp, pts[i], pts[jj], cls)
             if ok then
@@ -1367,15 +1384,25 @@ local function drawStretch(q, regs, pa, a, pb, b, band)
         local pts = { { a[1], a[2], a[3], pa }, { b[1], b[2], b[3] } }
         return pts, classify(c, pts, pa)
     end
+    local tps = clock()
     local polys = { [pa] = true, [pb] = true }
     for r in pairs(regs) do
         local R = region(c, r)
         for i = 0, R.np - 1 do polys[R.p0 + i] = true end
+        Tick()
     end
+    addPhase("polysetMs", tps)
+    local t1 = clock()
     local cor = dsearch(q, polys, pa, a, pb, b, band)
+    addPhase("dsearchMs", t1)
     if not cor then return nil end
+    t1 = clock()
     local pts = straight(c, cor, a[1], a[2], a[3], b[1], b[2], b[3])
-    return shortcuts(q, pts, pa, band)
+    addPhase("funnelMs", t1)
+    t1 = clock()
+    local o1, o2 = shortcuts(q, pts, pa, band)
+    addPhase("shortcutMs", t1)
+    return o1, o2
 end
 
 -- router.draw: the line of a route, each stretch between jumps drawn over the regions it crosses (and, if cheaper,
@@ -1441,7 +1468,10 @@ local function draw(q, hops, sp, spt, tp, tpt, rs, rt, onStretch)
     end
     local pts = {}
     for k, part in ipairs(parts) do
-        for _, p in ipairs(part) do pts[#pts + 1] = p end
+        for _, p in ipairs(part) do
+            pts[#pts + 1] = p
+            Tick()
+        end
         local jmp = jumps[k]
         if jmp then
             pts[#pts + 1] = { jmp[1][1], jmp[1][2], jmp[1][3] }
@@ -1468,6 +1498,8 @@ function NavGround:OneToMany(instance, a, targets, opts)
     end
     local q = newQuery(c, opts)
     local stats = q.stats
+    phase = {}
+    q.phase = phase
     local results = {}
     local sp, spt, sd = self:Snap(c, a[1], a[2], opts.z, opts.prefer)
     if not sp then
@@ -1487,6 +1519,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
             goals[i] = false
         end
     end
+    phase.locateMs = clock() - t0
     local cs, zs = { [regionCell(c, rs)] = true }, { [regionZone(c, rs)] = true }
     for i = 1, #targets do
         local gl = goals[i]
@@ -1548,6 +1581,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
                 end
                 nl[w] = m
                 if abs(m - lb[w]) > 1e-8 * max(1, abs(m)) then changed = true end
+                Tick()
             end
             lb = nl
             if not changed then break end
@@ -1606,6 +1640,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
                             local val = sdv + e * step
                             if val < (seeded[b] or huge) then seeded[b] = val end
                         end
+                        Tick()
                     end
                     stats.tableLookups = stats.tableLookups + k
                 end
@@ -1651,6 +1686,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
                                         if val < (vals[b] or huge) then vals[b] = val end
                                     end
                                 end
+                                Tick()
                             end
                             stats.tableLookups = stats.tableLookups + kg
                         end
@@ -1663,6 +1699,8 @@ function NavGround:OneToMany(instance, a, targets, opts)
             end
         end
     end
+    phase.preMs = clock() - t0 - phase.locateMs
+    local tsearch = clock()
     -- the search
     local settled, relaxed = 0, 0
     local open = 0
@@ -1698,6 +1736,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
             end
             local function relax(v, w, kind, ref)
                 relaxed = relaxed + 1
+                Tick()
                 local nd = d + w
                 if nd < (dist[v] or huge) then
                     dist[v] = nd
@@ -1730,6 +1769,8 @@ function NavGround:OneToMany(instance, a, targets, opts)
     end
     stats.settled, stats.relaxed = settled, relaxed + stats.tableLookups
     stats.searchMs = clock() - t0
+    phase.heapMs = clock() - tsearch
+    for k, v in pairs(phase) do stats[k] = v end
     self.lastStats = stats
     if opts.searchOnly then
         for i = 1, #targets do
@@ -1813,6 +1854,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
             results[i] = NavGround.Result(q, pts, cls, cost, hops, gl, sd, settled, jumps)
         end
     end
+    for k, v in pairs(phase) do stats[k] = v end
     return results
 end
 
@@ -1825,6 +1867,7 @@ function NavGround.Result(q, pts, cls, cost, hops, gl, sd, settled, jumps)
         if not last or sqrt((p[1] - last[1]) ^ 2 + (p[2] - last[2]) ^ 2) > 0.01 then
             out[#out + 1] = { p[1], p[2], p[3] }
         end
+        Tick()
     end
     local yards = 0
     for k = 2, #out do yards = yards + sqrt((out[k][1] - out[k - 1][1]) ^ 2 + (out[k][2] - out[k - 1][2]) ^ 2) end
@@ -1878,6 +1921,7 @@ function NavGround:HubPrices(c, level, mode, faction)
             if v ~= NONE24 then row[t] = v / c.scale end
         end
         out[h] = row
+        Tick()
     end
     c.hubCache = { key = ck, prices = out }
     return out
@@ -1895,56 +1939,78 @@ end
 
 -- ------------------------------------------------------------------------------------------------ sliced runs
 
+-- Jobs run one at a time, in order, each a coroutine resumed once a frame until its BUDGET_MS is spent (Tick yields).
+-- sliceStats: how many resumes, and the longest (ms), for the tests' check that no frame does more than its share.
 local runs = {}
 local driver
+NavGround.sliceStats = { n = 0, max = 0 }
 
 local function step()
     if #runs == 0 then
         if driver then driver:SetScript("OnUpdate", nil) end
-        return
+        return false
     end
     local run = runs[1]
     slicing = true
     sliceStart = clock()
+    nextCheck = work + CHECK
     local ok, err = coroutine.resume(run.co)
+    local took = clock() - sliceStart
     slicing = false
+    local st = NavGround.sliceStats
+    st.n = st.n + 1
+    if took > st.max then st.max, st.maxJob = took, run.name end
     if not ok then
         table.remove(runs, 1)
         if run.onError then run.onError(err) end
     elseif coroutine.status(run.co) == "dead" then
         table.remove(runs, 1)
     end
+    return true
 end
 
--- Runs fn() over frames (BUDGET_MS of work each), then calls done(results...). Without a frame to drive it (tests),
--- runs at once.
-function NavGround:Sliced(fn, done, onError)
+-- Runs fn() over frames (BUDGET_MS of work each), then calls done(results...). Without a frame to drive it, runs at
+-- once (tests), unless NavGround.manual is set: then the jobs wait for NavGround:Drain().
+function NavGround:Sliced(fn, done, onError, name)
     local co = coroutine.create(function() done(fn()) end)
-    if self.sync or not (CreateFrame and debugprofilestop) then
+    if self.sync or (not self.manual and not (CreateFrame and debugprofilestop)) then
         local ok, err = coroutine.resume(co)
         if not ok and onError then onError(err) end
         return
     end
-    runs[#runs + 1] = { co = co, onError = onError }
+    runs[#runs + 1] = { co = co, onError = onError, name = name }
+    if self.manual then return end
     if not driver then driver = CreateFrame("Frame") end
     if driver.SetScript then driver:SetScript("OnUpdate", step) end
 end
 
+-- For tests (NavGround.manual): runs the queued jobs to the end, a slice at a time as frames would.
+function NavGround:Drain()
+    while step() do end
+end
+
+-- Jobs still queued (tests).
+function NavGround:Pending() return #runs end
+
 -- A route over frames: done(result) when finished; opts.onStretch(i, points) as each stretch is drawn, so the first
 -- leg can show before the rest.
 function NavGround:RouteAsync(instance, a, b, opts, done)
-    self:Sliced(function() return self:Route(instance, a, b, opts) end, done)
+    self:Sliced(function() return self:Route(instance, a, b, opts) end, done, nil, "route")
 end
 
 -- ------------------------------------------------------------------------------------------------ in the addon
 
 -- Behind the development option groundRouter (Options.lua): TravelGraph prices walks with these, MapRoute and
--- Navigation draw and follow a walk step's line from StepLine. Every answer is nil where the ground router can't
--- give one (the option off, another client, a continent without data, an end off the mesh): the caller then does
--- what it did before.
+-- Navigation draw and follow a walk step's line from StepLine. Nothing here searches while the planner waits: every
+-- answer is what an earlier job worked out over frames, or nil (the option off, another client, a continent without
+-- data, an end off the mesh, or not worked out yet). On nil the caller does what it did before, and a job is queued;
+-- when a job that was missed finishes, the trip being followed is planned again (Ready).
 
 NavGround.REACH = 2000            -- yd: walks priced by a search only this far (pack.py's HUB_REACH)
 NavGround.OFF_LINE = 40           -- yd off a step's line before Navigation plans again
+NavGround.NEAR = 60               -- yd: walk prices worked out from a spot this close are used for another
+NavGround.PRICE_CACHE = 24        -- walk-price answers kept
+NavGround.REPLAN_GAP = 5          -- s: at most one re-plan for new ground answers this often
 
 function NavGround:Active()
     return addon.RULESET == "forever" and addon.Options ~= nil and addon.Options:Get("groundRouter") == true
@@ -1964,85 +2030,165 @@ local function worldOf(place)
     if TG and TG.WorldPosition then return TG.WorldPosition(place) end
 end
 
--- The continent's data for a place's world position, loaded if need be, with the player's faction's prices: c, x, y.
+-- A planner call that got nil because a job had to be queued: when one finishes, the trip is planned again with it.
+local missed = false
+local lastReady = -huge
+local function now() return (GetTime and GetTime()) or os.time() end
+
+function NavGround:Ready()
+    if not missed then return end
+    if now() - lastReady < self.REPLAN_GAP then
+        if C_Timer and C_Timer.After then C_Timer.After(self.REPLAN_GAP, function() NavGround:Ready() end) end
+        return
+    end
+    missed = false
+    lastReady = now()
+    if self.onReady then return self.onReady() end
+    local Nav, Navigator = addon.Navigation, addon.Navigator
+    if Nav and Navigator and Nav.IsActive and Nav:IsActive() and Navigator.Recalculate then Navigator:Recalculate() end
+end
+
+-- Loading a continent: its data addon (one call: the client reads the files) and then its own set-up over frames.
+local loading = {}
+function NavGround:Ensure(instance)
+    if continents[instance] or loading[instance] or not CONTINENTS[instance] then return continents[instance] end
+    loading[instance] = true
+    missed = true
+    self:Sliced(function() return self:Continent(instance) end, function()
+        loading[instance] = nil
+        self:Ready()
+    end, function() loading[instance] = nil end, "load")
+    return continents[instance]
+end
+
+-- The continent's data for a place's world position, with the player's faction's prices: c, x, y. Not loaded yet:
+-- nil, and the load is queued.
 local function continentAt(place, ctx)
     local x, y, inst = worldOf(place)
     if not (x and inst and CONTINENTS[inst]) then return nil end
-    local c = NavGround:Continent(inst)
+    local c = NavGround:Ensure(inst)
     if not (c and c.fac[factionLetter(ctx and ctx.faction)]) then return nil end
     return c, x, y
 end
 
 -- Walk prices (priced yards: the search's cost, the road preference in it) from place `from` to each of `places`
--- within REACH on its continent: { [index] = yards }, or nil when the ground router can't answer here.
+-- within REACH on its continent: { [index] = yards }, or nil when there's no answer (yet: the search is queued, and
+-- the trip planned again when it's done). An answer worked out from a spot within NEAR yards is used: the player
+-- moves while it's worked out.
+local priceCache, pricePending = {}, {}
 function NavGround:WalkPrices(ctx, from, places)
     if not self:Active() then return nil end
     local c, fx, fy = continentAt(from, ctx)
     if not c then return nil end
-    local targets, idx = {}, {}
+    local targets, ids = {}, {}
     local r2 = self.REACH * self.REACH
     for i, p in ipairs(places) do
         local x, y, inst = worldOf(p)
         if x and inst == c.instance and (x - fx) ^ 2 + (y - fy) ^ 2 <= r2 then
             targets[#targets + 1] = { x, y }
-            idx[#idx + 1] = i
+            ids[#ids + 1] = p.id or (x .. "," .. y)
         end
     end
     if #targets == 0 then return nil end
     local opts = self:QueryOpts(ctx)
-    opts.searchOnly = true
-    local ok, res = pcall(self.OneToMany, self, c, { fx, fy }, targets, opts)
-    if not ok then return nil end
-    local out, any = {}, false
-    for k, r in ipairs(res) do
-        if r.status == "ok" then
-            out[idx[k]] = r.cost
-            any = true
+    local _, bandKey = self:Bands(c, opts.level, opts.mode)
+    local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey .. "|" .. table.concat(ids, ",")
+    local near2 = self.NEAR * self.NEAR
+    for k = #priceCache, 1, -1 do
+        local e = priceCache[k]
+        if e.sig == sig and (e.x - fx) ^ 2 + (e.y - fy) ^ 2 <= near2 then
+            local out, any = {}, false
+            for i, p in ipairs(places) do
+                local x, y = worldOf(p)
+                local v = e.prices[p.id or (tostring(x) .. "," .. tostring(y))]
+                if v then out[i], any = v, true end
+            end
+            return any and out or nil
         end
     end
-    return any and out or nil
+    missed = true
+    for _, e in ipairs(pricePending) do
+        if e.sig == sig and (e.x - fx) ^ 2 + (e.y - fy) ^ 2 <= near2 then return nil end
+    end
+    local job = { sig = sig, x = fx, y = fy }
+    pricePending[#pricePending + 1] = job
+    opts.searchOnly = true
+    local function finish(res)
+        for k, e in ipairs(pricePending) do
+            if e == job then table.remove(pricePending, k) break end
+        end
+        if not res then return end
+        local prices = {}
+        for k, r in ipairs(res) do
+            if r.status == "ok" then prices[ids[k]] = r.cost end
+        end
+        priceCache[#priceCache + 1] = { sig = sig, x = fx, y = fy, prices = prices }
+        if #priceCache > self.PRICE_CACHE then table.remove(priceCache, 1) end
+        self:Ready()
+    end
+    self:Sliced(function() return self:OneToMany(c, { fx, fy }, targets, opts) end, finish,
+        function() finish(nil) end, "prices")
+    local e = priceCache[#priceCache]
+    if e and e.sig == sig and e.x == fx and e.y == fy then return self:WalkPrices(ctx, from, places) end
+    return nil                                  -- queued (worked out at once only where nothing drives frames)
 end
 
--- The player's continent, loaded (so the hub walks are there for the first route).
+-- The player's continent, its load queued (so the hub walks are there for the first route).
 function NavGround:LoadPlayerContinent()
     if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition and C_Map.GetWorldPosFromMapPos) then return end
     local mapID = C_Map.GetBestMapForUnit("player")
     local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
     if not pos then return end
     local ok, inst = pcall(C_Map.GetWorldPosFromMapPos, mapID, pos)
-    if ok and CONTINENTS[inst] then self:Continent(inst) end
+    if ok and CONTINENTS[inst] then self:Ensure(inst) end
 end
 
 -- Hub-to-hub walk prices on every continent loaded, for a character: { [fromID] = { [toID] = yards } } and a key that
--- changes when they do (TravelGraph's edge cache), or nil.
-local hubWalks = {}
+-- changes when they do (TravelGraph's edge cache), or nil. A new key's prices are decoded over frames (nil till then).
+local hubWalks, hubPending = {}, nil
 function NavGround:HubWalks(ctx)
     if not self:Active() then return nil end
     self:LoadPlayerContinent()
     local opts = self:QueryOpts(ctx)
-    local keys = {}
+    local f = factionLetter(opts.faction)
+    local keys, list = {}, {}
     for inst, c in pairs(continents) do
-        local _, k = self:Bands(c, opts.level, opts.mode)
-        keys[#keys + 1] = inst .. ":" .. factionLetter(opts.faction) .. k
+        if c.fac[f] then
+            local _, k = self:Bands(c, opts.level, opts.mode)
+            keys[#keys + 1] = inst .. ":" .. f .. k
+            list[#list + 1] = c
+        end
     end
     if #keys == 0 then return nil end
     table.sort(keys)
     local key = table.concat(keys, ",")
     if hubWalks.key == key then return hubWalks.walks, key end
-    local out = {}
-    for _, c in pairs(continents) do
-        local prices = c.fac[factionLetter(opts.faction)] and self:HubPrices(c, opts.level, opts.mode, opts.faction)
-        if prices then
-            local hubs = c.N.hubs
-            for h, row in pairs(prices) do
-                local m = out[hubs[h + 1]] or {}
-                for t, v in pairs(row) do m[hubs[t + 1]] = v end
-                out[hubs[h + 1]] = m
+    missed = true
+    if hubPending ~= key then
+        hubPending = key
+        self:Sliced(function()
+            local out = {}
+            for _, c in ipairs(list) do
+                local prices = self:HubPrices(c, opts.level, opts.mode, opts.faction)
+                if prices then
+                    local hubs = c.N.hubs
+                    for h, row in pairs(prices) do
+                        local m = out[hubs[h + 1]] or {}
+                        for t, v in pairs(row) do m[hubs[t + 1]] = v end
+                        out[hubs[h + 1]] = m
+                        Tick()
+                    end
+                end
             end
-        end
+            return out
+        end, function(out)
+            if hubPending == key then hubPending = nil end
+            hubWalks = { key = key, walks = out }
+            self:Ready()
+        end, function() if hubPending == key then hubPending = nil end end, "hubs")
     end
-    hubWalks = { key = key, walks = out }
-    return out, key
+    if hubWalks.key == key then return hubWalks.walks, key end
+    return nil
 end
 
 -- A walk step's line on the ground: its points { world = { continent, x, y }, drop = true at a drop's edge }, its
@@ -2056,17 +2202,14 @@ function NavGround:StepLine(step, ctx, onDrawn)
     local key = ("%s|%s|%s|%d"):format(tostring(opts.level), opts.mode, tostring(opts.faction), #step.path)
     local g = step.ground
     if g and g.key == key then return g.done and g or nil end
-    g = { key = key }
-    step.ground = g
     local parts = {}
     for i = 1, #step.path do
         local c, x, y = continentAt(step.path[i], ctx)
-        if not c then
-            g.failed = true
-            return nil
-        end
+        if not c then return nil end            -- no data here, or its load is queued: asked again on the next draw
         parts[i] = { c, x, y }
     end
+    g = { key = key }
+    step.ground = g
     self:Sliced(function()
         local pts, seconds, cost = {}, 0, 0
         for i = 2, #parts do
@@ -2086,6 +2229,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
                         drop = drops[floor(p[1] * 10 + 0.5) .. ":" .. floor(p[2] * 10 + 0.5)] or nil,
                     }
                 end
+                Tick()
             end
             seconds = seconds + r.seconds
             cost = cost + r.cost
@@ -2101,7 +2245,15 @@ function NavGround:StepLine(step, ctx, onDrawn)
         if onDrawn then onDrawn(step) end
     end, function()
         g.failed = true
-    end)
+    end, "line")
     return g.done and g or nil
 end
 
+-- For tests: forget the walk-price answers, the hub walks and the queued jobs.
+function NavGround:ResetJobs()
+    for k in pairs(priceCache) do priceCache[k] = nil end
+    for k in pairs(pricePending) do pricePending[k] = nil end
+    for k in pairs(runs) do runs[k] = nil end
+    hubWalks, hubPending, missed, lastReady = {}, nil, false, -huge
+    for k in pairs(loading) do loading[k] = nil end
+end

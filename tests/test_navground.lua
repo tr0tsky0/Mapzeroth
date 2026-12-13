@@ -57,6 +57,28 @@ local first, last = line.points[1].world, line.points[#line.points].world
 check(math.abs(first.x - a.world.x) < 10.5 and math.abs(last.y - b.world.y) < 10.5, "the line runs from a to b")
 check(NG:StepLine(step, ctx) == line, "drawn once per step")
 
+-- In the game nothing is searched while the planner waits: the first ask is queued and answered nil, the job runs a
+-- slice at a time, and the trip is planned again when it's done (onReady stands in for Navigator:Recalculate).
+NG:ResetJobs()
+NG.manual = true
+local readies = 0
+NG.onReady = function() readies = readies + 1 end
+local far = { id = "C", world = { continent = 2991, x = a.world.x + 30, y = a.world.y } }
+check(NG:WalkPrices(ctx, far, { b }) == nil and NG:Pending() == 1, "queued, not searched: nil for now")
+check(NG:WalkPrices(ctx, far, { b }) == nil and NG:Pending() == 1, "asked again meanwhile: not queued twice")
+NG:Drain()
+check(readies == 1, "the trip is planned again once the answer is in")
+local p2 = NG:WalkPrices(ctx, far, { b })
+check(p2 and p2[1], "then answered from what the job worked out")
+local moved = { id = "D", world = { continent = 2991, x = far.world.x + 20, y = far.world.y } }
+check(NG:WalkPrices(ctx, moved, { b }) ~= nil and NG:Pending() == 0, "the player 20 yd on: the same answer, no new job")
+check(NG:HubWalks({ level = 30, faction = "Alliance" }) == nil and NG:Pending() == 1, "new hub walks: queued")
+NG:Drain()
+check(NG:HubWalks({ level = 30, faction = "Alliance" }) ~= nil, "then there")
+check(NG.sliceStats.n >= 2 and NG.sliceStats.max > 0, "jobs ran as slices")
+NG.manual, NG.onReady = nil, nil
+NG:ResetJobs()
+
 -- The route mode: the picker's Fastest wins over groundMode.
 addon.Options:Set("groundMode", "safest")
 check(NG:QueryOpts(ctx).mode == "safest", "groundMode is the mode")

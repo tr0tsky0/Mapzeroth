@@ -26,14 +26,24 @@ WOW_FACTOR = 7          # client Lua is about 7x slower than lupa (notes/wow-api
 REPORT = ROOT / "tools" / "navsim" / "stage3_parity.txt"
 
 STUBS = r"""
-debugprofilestop = function() return os.clock() * 1000 end
 function UnitFactionGroup() return NAV_FACTION or "Alliance" end
+-- A query run as the game runs it: queued, then a slice at a time; the slices' longest and count.
+function NAV_SLICED(NG, inst, a, b, opts)
+    local got
+    NG.sliceStats.n, NG.sliceStats.max = 0, 0
+    NG:Sliced(function() return NG:Route(inst, a, b, opts) end, function(r) got = r end, function(e) error(e) end, "query")
+    NG:Drain()
+    return got, NG.sliceStats.max, NG.sliceStats.n
+end
 """
+SLICE_MS = 5.0          # no slice over this much WoW-estimated work (harness ms x WOW_FACTOR)
 
 
 def runtime(instances, faction="Alliance", keep_both=True):
     lua = LuaRuntime(unpack_returned_tuples=True)
     lua.globals().NAV_FACTION = faction
+    perf = time.perf_counter
+    lua.globals().debugprofilestop = lambda: perf() * 1000.0    # the game's ms clock (os.clock ticks in whole ms)
     lua.execute(STUBS)
     addon = lua.eval("{}")
     loadstring = lua.eval("loadstring")
@@ -48,6 +58,8 @@ def runtime(instances, faction="Alliance", keep_both=True):
     NG = addon.NavGround
     NG.noLoad = True
     NG.keepFactions = keep_both
+    NG.manual = True
+    NG.BUDGET_MS = NG.BUDGET_MS / WOW_FACTOR     # the frame's budget, scaled to the harness's speed
     lua.globals().addon = addon
     gc = lua.eval("collectgarbage")
     gc("collect")
@@ -188,7 +200,8 @@ def main(argv):
     chosen = pick(qs, args.n)
     rows = []
     t_lua = []
-    clock = lua.eval("os.clock")
+    slices = []
+    sliced = lua.globals().NAV_SLICED
     nf = int(len(chosen) * args.fastest_share)
     jobs = [(q, "auto") for q in chosen] + [(q, "fastest") for q in chosen[::max(1, len(chosen) // max(1, nf))][:nf]]
     for q, mode in jobs:
@@ -198,13 +211,14 @@ def main(argv):
         inst = a[2]
         ref = R.route(a[:2], b[:2], inst, q["faction"], q["level"], free=(mode == "fastest"))
         opts = lua.table_from({"level": q["level"], "mode": mode, "faction": q["faction"]})
-        t0 = clock()
-        got = NG.Route(NG, inst, lua.table_from([a[0], a[1]]), lua.table_from([b[0], b[1]]), opts)
-        dt = (clock() - t0) * 1000
+        t0 = time.perf_counter()
+        got, smax, sn = sliced(NG, inst, lua.table_from([a[0], a[1]]), lua.table_from([b[0], b[1]]), opts)
+        dt = (time.perf_counter() - t0) * 1000
+        slices.append((smax * WOW_FACTOR, q["id"], mode, int(sn)))
         st = dict(NG.lastStats.items()) if NG.lastStats else {}
         row = dict(id=q["id"], kind=q["kind"], mode=mode, inst=inst, ref=ref["status"], lua=got["status"], ms=dt,
                    search=float(st.get("searchMs", 0) or 0), draw=float(st.get("drawMs", 0) or 0),
-                   unpack=float(st.get("unpackMs", 0) or 0))
+                   unpack=float(st.get("unpackMs", 0) or 0), slice=smax * WOW_FACTOR, frames=int(sn))
         if ref["status"] == "ok" and got["status"] == "ok":
             rc, lc = float(ref["cost"]), float(got["cost"])
             row["cost_ref"], row["cost_lua"] = rc, lc
@@ -224,10 +238,10 @@ def main(argv):
         else:
             row["ok"] = ref["status"] == got["status"] or (ref["status"] != "ok" and got["status"] != "ok")
         rows.append(row)
-        print("%-36s %-7s %-4s ref %-6s lua %-6s dcost %6s gap %6s  %7.0f ms %s" % (
+        print("%-36s %-7s %-4s ref %-6s lua %-6s dcost %6s gap %6s  %7.0f ms %4d fr %4.1f ms %s" % (
             row["id"], mode, "ok" if row["ok"] else "FAIL", ref["status"][:6], got["status"][:6],
             "%.3f%%" % (100 * row["dcost"]) if "dcost" in row else "-",
-            "%.1f" % row["gap"] if "gap" in row else "-", dt,
+            "%.1f" % row["gap"] if "gap" in row else "-", dt, row["frames"], row["slice"],
             "yd %.0f/%.0f off %.1f/%.1f" % (row["yards_ref"], row["yards_lua"], row["off_ref"], row["off_lua"])
             if "lp_ref" in row else ""), flush=True)
 
@@ -268,6 +282,16 @@ def main(argv):
         for part in ("search", "unpack", "draw"):
             v = sorted(r[part] for r in both)
             out.append("  %-6s median %.0f ms, p95 %.0f ms" % (part, statistics.median(v), v[int(0.95 * (len(v) - 1))]))
+    over = [s for s in slices if s[0] > SLICE_MS]
+    if slices:
+        sl = sorted(s[0] for s in slices)
+        fr = sorted(s[3] for s in slices)
+        out.append("")
+        out.append("Frame slices (the game's budget %.0f ms a frame; harness slices x%d): longest %.2f ms (%s %s),"
+                   " p99 %.2f ms; %d of %d queries had a slice over %.0f ms; frames a query median %d, p95 %d" % (
+                       NG.BUDGET_MS * WOW_FACTOR, WOW_FACTOR, sl[-1], max(slices)[1], max(slices)[2],
+                       sl[int(0.99 * (len(sl) - 1))], len(over), len(slices), SLICE_MS,
+                       statistics.median(fr), fr[int(0.95 * (len(fr) - 1))]))
     fails = [r for r in rows if not r["ok"]]
     if fails:
         out.append("")
@@ -280,7 +304,12 @@ def main(argv):
                        if "dcost" in r else ""))
     REPORT.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(out))
-    return 0 if npass == len(rows) else 1
+    if over:
+        out.append("Slices over %.0f ms:" % SLICE_MS)
+        for s in sorted(over, reverse=True)[:20]:
+            out.append("  %s %s: %.2f ms" % (s[1], s[2], s[0]))
+        print("\n".join(out[-min(len(over), 20) - 1:]))
+    return 0 if npass == len(rows) and not over else 1
 
 
 if __name__ == "__main__":
