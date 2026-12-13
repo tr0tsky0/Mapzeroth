@@ -28,6 +28,19 @@ by default; with it off nothing changes.
 - The arrow follows that line, and if you are more than 40 yd off it for 3 s it plans again from where you are (not
   more than once every 15 s).
 
+## Road preference (decided 2026-12-13)
+
+- The band's off-road multiplier (1.0 / 1.67 / 2.33 / 3.0 by level band) applies only within about 100 yd of a road.
+  Farther out every band prices plain distance: the preference steers you onto a road you are near, never across a
+  zone to reach one. `navgraph.py` classes ground more than 100 yd from any road as road (`NAVSIM_ROAD_REACH`).
+- Detour cap: a banded walk never costs more than 1.5x the free (fastest) walk between the same two points. Hub
+  tables are capped when packed; at run time a target whose banded cost passes 1.5x its straight distance is
+  searched again free and the free walk taken if the banded one is over 1.5x it (`NavGround.DETOUR_CAP`,
+  `router.py`'s `DETOUR_CAP`). Chosen over a per-query free search because most walks never reach the cap.
+- Hostile penalties (x10) are unchanged and not capped.
+- Between two rides a plan has one walk step, searched once; borders, trainers and other places it passes are
+  waypoints of the plan only.
+
 ## Routes to try
 
 For each: plan it, look at the line on the map and minimap, walk the start of it, then `/mzr ground`.
@@ -62,11 +75,19 @@ For each: plan it, look at the line on the map and minimap, walk the start of it
     with Safest off). Look for: the drop marker on the map and the arrow pointing at the edge.
 12. **Off the line**: on any walk, leave the line by 50+ yd for a few seconds. Look for: one re-plan from where you
     are, the new line drawn from you.
+13. **Ironforge to central Hyjal** (level 40 Alliance, waypoint near 60, 50). Look for: after the last flight, one
+    walk step from Everlook / Talonbranch in through Darkwhisper Gorge, one line, no out and back across
+    Felwood / Winterspring.
+14. **A flight**: take any taxi with a route set, then `/mzr ground trace`. Look for: no re-plan in the air (the
+    trace lists each re-plan's source and why the guard held one back).
 
 ## Reading memory and timing
 
 - `/mzr ground` after a fresh `/reload` and one route on each continent gives the memory with all three loaded.
-  The headless estimate (tests/navground.py, see stage3_parity.txt) is the number to compare against: 85 MB for
-  one faction since Stage 3b (no end tables; 114 MB before).
-- The times printed are wall time; a sliced draw spans frames, so a drawn walk's time includes the frames between.
-  Everything is sliced (about 4 ms of work a frame), so planning shouldn't hitch: note any hitch and the route.
+  The data addons hold the packed strings (about 85 MB for one faction, tests/navground.py). Mapzeroth-Dev itself
+  should stay under about 40 MB: decoded regions are capped at about 10 MB a continent and dropped when no job is
+  left, and no RoadNet graphs are built on a continent the ground data covers. `/mzr ground` prints the regions
+  decoded with their estimated MB, the RoadNet graphs built and the planner's edge caches.
+- Per phase (search, unpack, draw) it prints the CPU ms summed over slices, the frames it took and the largest
+  slice. Everything is sliced (about 4 ms of work a frame), so planning shouldn't hitch: note any hitch and the route.
+- The last 5 drawn lines are kept in `MapzerothRebuildDB.groundLines` (in `Mapzeroth-Dev.lua` after a `/reload`).
