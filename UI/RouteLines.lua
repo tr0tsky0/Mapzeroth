@@ -349,13 +349,15 @@ end
 
 -- A plan's pieces on a map, worked out once: the trip's redraws as the player moves (twice a second) and a zoom's
 -- (every frame of it) draw the same ones. Worked out again for another plan or map, or another road setting, or
--- when OpenMap starts or stops stitching.
+-- when OpenMap starts or stops stitching, or a ground line lands (MapRoute.lineGen).
 local pieceCache = {}
 local function piecesFor(plan, mapID)
     local c, k = pieceCache, addon.RoadNet and addon.RoadNet:Offroad()
     local stitched = openMap() ~= nil
-    if not (c.plan == plan and c.mapID == mapID and c.k == k and c.steps == #plan.steps and c.stitched == stitched) then
-        c.plan, c.mapID, c.k, c.steps, c.stitched = plan, mapID, k, #plan.steps, stitched
+    local gen = MapRoute.lineGen
+    if not (c.plan == plan and c.mapID == mapID and c.k == k and c.steps == #plan.steps and c.stitched == stitched
+            and c.gen == gen) then
+        c.plan, c.mapID, c.k, c.steps, c.stitched, c.gen = plan, mapID, k, #plan.steps, stitched, gen
         c.pieces, c.markers = MapRoute:Pieces(plan, mapID, stitched and stitchedPoint or nil)
     end
     return c.pieces, c.markers

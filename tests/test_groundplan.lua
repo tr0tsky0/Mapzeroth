@@ -144,6 +144,30 @@ walks = checkPlan("Ironforge to Hyjal, no northern flights", p)
 check(#walks >= 1, "it walks somewhere")
 check(#failures == 0, table.concat(failures, "; "))
 
+-- A line still being drawn (Stage 3 in-game test, Hyjal): the map shows nothing for its step meanwhile, not a straight
+-- line over the mountains, and when it lands the open map draws it at once (it stayed on the stand-in until the map
+-- was closed and opened again: RouteLines kept the pieces it had worked out).
+do
+    NG.sync = nil
+    local session = addon.Journey:Build(ctx, { id = "YOU_TEST", mapID = 1440, x = 0.45, y = 0.50 },
+        { { id = "WAYPOINT_TEST", mapID = 2482, x = 0.60, y = 0.50 } })
+    local fresh = session and addon.Journey:Plan(session, "WAYPOINT_TEST")
+    local last = fresh and fresh.steps[#fresh.steps]
+    check(last and last.method == "walk", "Ashenvale to Hyjal ends with a walk")
+    local seconds = last.seconds
+    NG.manual = true                    -- jobs wait for Drain, as for frames in game
+    check(#MapRoute:DrawnPath(last) == 0, "nothing drawn while the line is pending")
+    local gen, redraws = MapRoute.lineGen, 0
+    MapRoute.onLinesChanged = function() redraws = redraws + 1 end
+    NG:Drain()
+    local drawn = MapRoute:DrawnPath(last)
+    check(last.ground and last.ground.done and drawn == last.ground.points and #drawn > 2, "the ground line once drawn")
+    check(redraws >= 1 and MapRoute.lineGen > gen, "the map was told to draw again: " .. redraws)
+    check(last.seconds ~= seconds, "the step timed by its line")
+    MapRoute.onLinesChanged = nil
+    NG.manual, NG.sync = nil, true
+end
+
 NG.sync, NG.faction, NG.noLoad = nil, nil, nil
 addon.Options:Set("groundRouter", false)
 NG:Reset()

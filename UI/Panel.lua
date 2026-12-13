@@ -1015,6 +1015,38 @@ local function alreadyThere(plan)
 end
 Panel.AlreadyThere = alreadyThere
 
+-- The route's total line: its time (a round trip's both ways, a tour's stop count), and its fares, except with legs,
+-- whose line is long enough already (they head the notes below, for all of them).
+function Panel.TotalText(plan, legs)
+    local total = alreadyThere(plan) and L["ROUTE_ALREADY"] or L["ROUTE_TOTAL"]:format(Journey:FormatTime(plan.cost))
+    if legs then
+        if plan.back then
+            total = L["ROUTE_ROUND_TOTAL"]:format(Journey:FormatTime(plan.cost), Journey:FormatTime(plan.back.cost),
+                Journey:FormatTime(plan.cost + plan.back.cost))
+        elseif #legs > 1 then                         -- a tour of one stop (another addon's single point) keeps the plain total
+            total = L["ROUTE_TOUR_TOTAL"]:format(#legs, Journey:FormatTime(plan.cost))
+        end
+    end
+    local fare = (plan.fare or 0) + (plan.back and plan.back.fare or 0)
+    if fare > 0 and not legs then total = total .. " - " .. L["ROUTE_FARES"]:format(Journey:FormatMoney(fare)) end
+    return total
+end
+
+-- A walk step was timed again by its drawn line (MapRoute.GroundDrawn), `delta` seconds: the route shown, if the step
+-- is one of its own, takes the new total.
+function Panel:StepRetimed(step, delta)
+    local plan = state.plan
+    if state.view ~= "route" or not plan or not ui or not ui.routeTotal then return end
+    for _, own in ipairs(plan.steps) do
+        if own == step then
+            plan.cost = plan.cost + delta
+            ui.routeTotal:SetText(Panel.TotalText(plan, Journey:Legs(plan)))
+            self:RenderSteps()
+            return
+        end
+    end
+end
+
 function Panel:DisplayPlan(entry, plan)
     state.view, state.entry, state.plan, state.stepOffset = "route", entry, plan, 0
     state.followedRow = nil                       -- shown afresh: the current step is scrolled to
@@ -1023,19 +1055,13 @@ function Panel:DisplayPlan(entry, plan)
     showTripChoice()
     setStatus(nil)
     ui.routeTitle:SetText(entry.name)
-    local total = alreadyThere(plan) and L["ROUTE_ALREADY"] or L["ROUTE_TOTAL"]:format(Journey:FormatTime(plan.cost))
     -- A plan with legs (a round trip's way there and back, a tour's stops: Journey:Legs) lists each leg under its
     -- heading, if it has one (the navigator follows them all: Navigation:Start). rowOf maps the navigator's step number
     -- to its row in that list.
     plan.shown, plan.rowOf = nil, nil
     local legs = Journey:Legs(plan)
+    ui.routeTotal:SetText(Panel.TotalText(plan, legs))
     if legs then
-        if plan.back then
-            total = L["ROUTE_ROUND_TOTAL"]:format(Journey:FormatTime(plan.cost), Journey:FormatTime(plan.back.cost),
-                Journey:FormatTime(plan.cost + plan.back.cost))
-        elseif #legs > 1 then                         -- a tour of one stop (another addon's single point) keeps the plain total
-            total = L["ROUTE_TOUR_TOTAL"]:format(#legs, Journey:FormatTime(plan.cost))
-        end
         plan.shown, plan.rowOf = {}, {}
         local index = 0
         for _, leg in ipairs(legs) do
@@ -1051,11 +1077,8 @@ function Panel:DisplayPlan(entry, plan)
             end
         end
     end
-    -- Fares go on the total's line, except with legs, whose line is long enough already: they head the notes below, for all of them.
     local fare = (plan.fare or 0) + (plan.back and plan.back.fare or 0)
     local fareNote = fare > 0 and L["ROUTE_FARES"]:format(Journey:FormatMoney(fare)) or nil
-    if fareNote and not legs then total = total .. " - " .. fareNote end
-    ui.routeTotal:SetText(total)
     ui.split:SetParts(Panel.SplitShares(plan))
     -- Each may be nil, so not ipairs over one table (it would stop at the first nil: a route with no fare note lost
     -- its flight hint that way).
