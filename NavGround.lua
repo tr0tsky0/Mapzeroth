@@ -308,6 +308,7 @@ local function region(c, r)
             Y[i] = (y0 + b1 + b2 * 256) / sc
             Z[i] = (z0 + c1 + c2 * 256) / sc
             o = o + 6
+            if i % 32 == 0 then Tick() end
         end
         local wide = nc >= 256
         R.np = np
@@ -352,8 +353,20 @@ local function region(c, r)
         c.rcount = 1
     end
     c.rcache[r] = R
+    -- polygon -> region, in tables of 256 polygons: one table of a million entries would be marked by the garbage
+    -- collector in one go (Lua 5.1 traverses a table atomically), a frame's worth of time on its own
     local p2r, p0 = c.p2r, R.p0
-    for i = 0, R.np - 1 do p2r[p0 + i] = R end
+    for i = 0, R.np - 1 do
+        local p = p0 + i
+        local k = (p - p % 256) / 256
+        local B = p2r[k]
+        if not B then
+            B = {}
+            p2r[k] = B
+        end
+        B[p % 256] = R
+        if i % 64 == 63 then Tick() end
+    end
     phase.decodeMs = (phase.decodeMs or 0) + (clock() - tdec)
     phase.decoded = (phase.decoded or 0) + 1
     Tick()
@@ -363,14 +376,16 @@ NavGround.Region = region
 
 -- Polygon p's region record and local index.
 local function poly(c, p)
-    local R = c.p2r[p]
+    local B = c.p2r[(p - p % 256) / 256]
+    local R = B and B[p % 256]
     if not R then R = region(c, polyRegion(c, p)) end
     return R, p - R.p0 + 1
 end
 
 -- Polygon p's corner coordinates: xs, ys, zs arrays, kept with its region (callers only read them).
 local function polyVerts(c, p)
-    local R = c.p2r[p]
+    local B = c.p2r[(p - p % 256) / 256]
+    local R = B and B[p % 256]
     if not R then R = region(c, polyRegion(c, p)) end
     local i = p - R.p0 + 1
     local xs = R.px[i]
@@ -389,7 +404,8 @@ end
 
 -- The region of polygon p, without decoding it.
 local function regionOf(c, p)
-    local R = c.p2r[p]
+    local B = c.p2r[(p - p % 256) / 256]
+    local R = B and B[p % 256]
     if R then return R.r end
     return polyRegion(c, p)
 end
@@ -1752,7 +1768,10 @@ function NavGround:OneToMany(instance, a, targets, opts)
         hc[v] = d
         return d
     end
-    local dist, prev = {}, {}
+    -- how each vertex was reached: prev[v] the vertex before (false: a start; "table": through the start cell's
+    -- table), pk[v] how ("e" an edge, "c"/"z" a cell or zone overlay), pj[v] which. Numbers and strings only: a table
+    -- per vertex was garbage the collector then spent whole frames on.
+    local dist, prev, pk, pj = {}, {}, {}, {}
     local H = newHeap()
     for v, w in pairs(satt) do
         local d = price(w[2], rsZone)
@@ -1912,7 +1931,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
                             relaxed = relaxed + 1
                             if nd < (dist[v] or huge) then
                                 dist[v] = nd
-                                prev[v] = { u, lvl, gu }
+                                prev[v], pk[v], pj[v] = u, lvl, gu
                                 H:push(nd + h(v), nd, v)
                             end
                             if e % 8 == 7 then Tick() end
@@ -1934,7 +1953,7 @@ function NavGround:OneToMany(instance, a, targets, opts)
                     relaxed = relaxed + 1
                     if nd < (dist[v] or huge) then
                         dist[v] = nd
-                        prev[v] = { u, "e", j }
+                        prev[v], pk[v], pj[v] = u, "e", j
                         H:push(nd + h(v), nd, v)
                     end
                 end
@@ -1986,8 +2005,8 @@ function NavGround:OneToMany(instance, a, targets, opts)
                         first = seq[#seq]
                         break
                     end
-                    chain[#chain + 1] = { p[1], v, p[2], p[3] }
-                    v = p[1]
+                    chain[#chain + 1] = { p, v, pk[v], pj[v] }
+                    v = p
                 end
                 local ordered = {}
                 for k = #chain, 1, -1 do ordered[#ordered + 1] = chain[k] end
