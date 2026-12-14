@@ -272,6 +272,8 @@ addon:RegisterLocale("koKR", {
     TIP_TOUR_TOMTOM   = "TomTom 웨이포인트를 가장 빠른 순서로 방문합니다. 건너뛸 곳은 체크를 해제하세요.",
     TIP_TOUR_PASTE    = "/way 좌표를 붙여 넣으면 Mapzeroth가 가장 빠른 순서로 모두 방문합니다.",
     CMD_HELP          = "Mapzeroth: /mapzeroth는 창을 표시하거나 숨기고, /mapzeroth find [장소]는 빠른 검색을 열고, /mapzeroth settings는 설정을 열고, /mapzeroth tour는 둘러보기를 시작합니다.",
+    REPORT_TITLE      = "경로 보고서",
+    REPORT_COPY       = "Ctrl+C로 보고서를 복사한 뒤 경로를 제보하는 곳에 붙여넣으세요.",
     MINIMAP_TIP_TOGGLE   = "왼쪽 클릭: 창 표시/숨기기",
     MINIMAP_TIP_SETTINGS = "오른쪽 클릭: 설정",
     MINIMAP_TIP_DRAG     = "끌기: 이 버튼을 미니맵 둘레로 이동",

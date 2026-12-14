@@ -272,6 +272,8 @@ addon:RegisterLocale("frFR", {
     TIP_TOUR_TOMTOM   = "Visite vos points TomTom dans l'ordre le plus rapide. Décochez ceux à laisser de côté.",
     TIP_TOUR_PASTE    = "Collez des coordonnées /way et Mapzeroth les visite toutes dans l'ordre le plus rapide.",
     CMD_HELP          = "Mapzeroth : /mapzeroth affiche ou masque la fenêtre, /mapzeroth find [lieu] ouvre la recherche rapide, /mapzeroth settings ouvre les options, /mapzeroth tour lance la visite guidée.",
+    REPORT_TITLE      = "Rapport d'itinéraire",
+    REPORT_COPY       = "Appuyez sur Ctrl+C pour copier le rapport, puis collez-le là où vous signalez l'itinéraire.",
     MINIMAP_TIP_TOGGLE   = "Clic gauche : afficher ou masquer la fenêtre",
     MINIMAP_TIP_SETTINGS = "Clic droit : options",
     MINIMAP_TIP_DRAG     = "Glisser : déplacer ce bouton autour de la minicarte",

@@ -296,6 +296,8 @@ addon:RegisterLocale("enUS", {
     TIP_TOUR_TOMTOM   = "Visits your TomTom waypoints in the quickest order. Untick any you want to leave out.",
     TIP_TOUR_PASTE    = "Paste /way coordinates and Mapzeroth visits them all, in the quickest order.",
     CMD_HELP          = "Mapzeroth: /mapzeroth shows or hides the window, /mapzeroth find [place] opens the quick search, /mapzeroth settings opens the settings, /mapzeroth tour runs the guided tour.",
+    REPORT_TITLE      = "Route report",
+    REPORT_COPY       = "Press Ctrl+C to copy this, then paste it where you are reporting the route.",
     MINIMAP_TIP_TOGGLE   = "Left-click: show or hide the window",
     MINIMAP_TIP_SETTINGS = "Right-click: settings",
     MINIMAP_TIP_DRAG     = "Drag: move this button around the minimap",

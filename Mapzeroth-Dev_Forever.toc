@@ -92,6 +92,7 @@ UI\RouteLines.lua
 UI\TaxiMark.lua
 UI\MinimapLines.lua
 UI\LinkPopup.lua
+Report.lua
 AboutPage.lua
 UI\Panel.lua
 UI\QuickSearch.lua
