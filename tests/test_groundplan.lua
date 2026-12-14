@@ -142,6 +142,16 @@ p = plan({ 1455, 0.555, 0.477 }, { 2482, 0.60, 0.50 })
 if verbose then print("Ironforge to Hyjal, no northern flights:") end
 walks = checkPlan("Ironforge to Hyjal, no northern flights", p)
 check(#walks >= 1, "it walks somewhere")
+
+-- Over a zone border, the walk straight from the start to the waypoint is priced by the start's own ground search, not
+-- through the border points (corpus cross_1419_03, Blasted Lands to Deadwind Pass: walked to Nethergarde's flight
+-- master and flew, 937 s, where walking straight is 150 s: tools/corpus/walkprice.py, 2026-12-14).
+setFlights(ctx, function() return true end)
+p = plan({ 1419, 0.3733, 0.5408 }, { 1430, 0.6998, 0.868 })
+if verbose then print("Blasted Lands to Deadwind Pass:") end
+walks = checkPlan("Blasted Lands to Deadwind Pass", p)
+check(#p.steps == 1 and p.steps[1].method == "walk" and #p.steps[1].path == 2,
+    "over the border: one walk straight there, " .. #p.steps .. " steps")
 check(#failures == 0, table.concat(failures, "; "))
 
 -- A line still being drawn (Stage 3 in-game test, Hyjal): the map shows nothing for its step meanwhile, not a straight

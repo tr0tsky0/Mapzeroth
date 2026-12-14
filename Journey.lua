@@ -30,7 +30,9 @@ end
 function Journey:Build(ctx, start, extras)
     local graph = addon.TravelGraph:Build(ctx)
     graph.phase = addon.World:LivePhases(ctx.mapArtID, ctx.questCompleted)
+    graph.walkAlso = extras            -- the start's ground search prices the walks straight to them too (departure)
     if not addon.TravelGraph:AddStart(graph, ctx, start) then return nil, "nowhere" end
+    graph.walkAlso = nil
     local linked = { start }                     -- the places a tour's stops are joined to directly
     for _, dest in ipairs(extras or {}) do
         if dest.leave then linked[#linked + 1] = dest end

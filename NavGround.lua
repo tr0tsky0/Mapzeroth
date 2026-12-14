@@ -2157,8 +2157,28 @@ oneToMany = function(self, instance, a, targets, opts)
     for i = 1, #targets do if goals[i] then open = open + 1 end end
     local nbest = 0
     for _ in pairs(best) do nbest = nbest + 1 end
+    -- opts.caps[i]: target i isn't wanted at more than this (WalkPrices): once the search is past every unreached
+    -- target's cap, it stops
+    local caps = opts.caps
+    local capLimit = huge
+    local function capsLeft()
+        local m = -huge
+        for i = 1, #targets do
+            if goals[i] and not best[i] then
+                local cp = caps[i] or huge
+                if cp > m then m = cp end
+            end
+        end
+        for _, bb in pairs(best) do if bb[1] > m then m = bb[1] end end
+        return m
+    end
+    if caps then capLimit = capsLeft() end
     while H.n > 0 do
         local key, d, u = H:pop()
+        if caps and key > capLimit then
+            capLimit = capsLeft()
+            if key > capLimit then break end
+        end
         if d <= distOf(u) then
             if nbest > 0 and nbest >= open then
                 local mx = 0
@@ -2538,6 +2558,7 @@ end
 -- data, an end off the mesh, or not worked out yet). On nil the caller does what it did before, and a job is queued;
 -- when a job that was missed finishes, the trip being followed is planned again (Ready).
 
+NavGround.WALK_DETOUR = 1.5          -- a walk over a zone border (WalkPrices' capFrom) is priced up to this times its straight yards
 NavGround.REACH = 2000            -- yd: walks priced by a search only this far (pack.py's HUB_REACH)
 NavGround.OFF_LINE = 40           -- yd off a step's line before Navigation plans again
 NavGround.NEAR = 60               -- yd: walk prices worked out from a spot this close are used for another
@@ -2692,30 +2713,46 @@ end
 -- Walk prices (priced yards: the search's cost, the road preference in it) from place `from` to each of `places`
 -- within REACH on its continent: { [index] = yards }, or nil when there's no answer (yet: the search is queued, and
 -- the trip planned again when it's done). An answer worked out from a spot within NEAR yards is used: the player
--- moves while it's worked out.
+-- moves while it's worked out. A search asked for more places answers for any of them: the start's search takes the
+-- destinations along (TravelGraph departure), so the walk straight from the start to one costs no search of its own.
 local priceCache, pricePending = {}, {}
+local function covers(e, ids)
+    for _, id in ipairs(ids) do
+        if not e.asked[id] then return false end
+    end
+    return true
+end
 function NavGround:WalkPrices(ctx, from, places)
     if not self:Active() then return nil end
     local c, fx, fy = continentAt(from, ctx)
     if not c then return nil end
     local targets, ids = {}, {}
     local r2 = self.REACH * self.REACH
+    -- places.capFrom: the places from this index on (destinations over a zone border, TravelGraph departure) are
+    -- priced only up to WALK_DETOUR times their straight distance: one over a ridge, reached only the long way round,
+    -- would keep the search going over half the zone; the trip goes through the nodes between instead
+    local caps, anyCap = {}, false
     for i, p in ipairs(places) do
         local x, y, inst = worldOf(p)
         if x and inst == c.instance then x, y = hubSpot(c, p, x, y) end
-        if x and inst == c.instance and (x - fx) ^ 2 + (y - fy) ^ 2 <= r2 then
+        local d2 = x and inst == c.instance and (x - fx) ^ 2 + (y - fy) ^ 2
+        if d2 and d2 <= r2 then
             targets[#targets + 1] = { x, y }
             ids[#ids + 1] = p.id or (x .. "," .. y)
+            if places.capFrom and i >= places.capFrom then
+                caps[#targets] = self.WALK_DETOUR * math.max(sqrt(d2), self.NEAR)
+                anyCap = true
+            end
         end
     end
     if #targets == 0 then return nil end
     local opts = self:QueryOpts(ctx)
     local _, bandKey = self:Bands(c, opts.level, opts.mode)
-    local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey .. "|" .. table.concat(ids, ",")
+    local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey
     local near2 = self.NEAR * self.NEAR
     for k = #priceCache, 1, -1 do
         local e = priceCache[k]
-        if e.sig == sig and (e.x - fx) ^ 2 + (e.y - fy) ^ 2 <= near2 then
+        if e.sig == sig and (e.x - fx) ^ 2 + (e.y - fy) ^ 2 <= near2 and covers(e, ids) then
             local out, any = {}, false
             for i, p in ipairs(places) do
                 local x, y = worldOf(p)
@@ -2727,11 +2764,14 @@ function NavGround:WalkPrices(ctx, from, places)
     end
     missed = true
     for _, e in ipairs(pricePending) do
-        if e.sig == sig and (e.x - fx) ^ 2 + (e.y - fy) ^ 2 <= near2 then return nil end
+        if e.sig == sig and (e.x - fx) ^ 2 + (e.y - fy) ^ 2 <= near2 and covers(e, ids) then return nil end
     end
-    local job = { sig = sig, x = fx, y = fy }
+    local asked = {}
+    for _, id in ipairs(ids) do asked[id] = true end
+    local job = { sig = sig, x = fx, y = fy, asked = asked }
     pricePending[#pricePending + 1] = job
     opts.searchOnly = true
+    if anyCap then opts.caps = caps end
     local function finish(res)
         for k, e in ipairs(pricePending) do
             if e == job then table.remove(pricePending, k) break end
@@ -2741,7 +2781,7 @@ function NavGround:WalkPrices(ctx, from, places)
         for k, r in ipairs(res) do
             if r.status == "ok" then prices[ids[k]] = r.cost end
         end
-        priceCache[#priceCache + 1] = { sig = sig, x = fx, y = fy, prices = prices }
+        priceCache[#priceCache + 1] = { sig = sig, x = fx, y = fy, prices = prices, asked = asked }
         if #priceCache > self.PRICE_CACHE then table.remove(priceCache, 1) end
         self:Ready()
     end

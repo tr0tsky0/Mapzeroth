@@ -542,6 +542,16 @@ TravelGraph.ROUND_FOUND = 3
 TravelGraph.ROUND_TRIES = 6
 TravelGraph.ROUND_SAME = 150
 
+-- With the ground router: whether a spot's walks over a zone border are priced by it (within NavGround.REACH): the
+-- start's walk straight to a destination in another zone, priced in the start's own search (departure), not as a run
+-- through the border points between (Durotar to Ashenvale was priced 2.7x its line: tools/corpus/walkprice.py,
+-- 2026-12-14). The nodes of the zones over the border aren't asked too: each is a goal the search must reach, and
+-- with goals all round it searches the whole circle (two of them made the price searches 11-22% slower).
+local function acrossBorders(spot, ctx)
+    local NG = addon.NavGround
+    return ctx ~= nil and NG ~= nil and NG.Active ~= nil and NG:Active() and NG:Covers(spot) and true or false
+end
+
 local function spotWalks(spot, nodes, fromSpot, ctx)
     -- The ground router (development option groundRouter, NavGround.lua), where it can answer: one search to every
     -- node within its reach. Walks to the spot are priced from it (the search runs one way; drops are the difference).
@@ -906,12 +916,13 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
 
     if not container then return flew end
     local speed, icon = addon:GetGroundSpeed(container, ctx)
-    local function walk(from)
+    local function walk(from, groundOnly)
         local ground = addon.NavGround and addon.NavGround:WalkPrices(ctx, from, { dest })
         if ground and ground[1] then
             add(from, ground[1] / speed, "walk", icon, ground[1])
             return
         end
+        if groundOnly then return end
         local dist = TravelGraph.DistanceProvider(from, dest)
         local yards = dist and spotWalkYards(from, dest, dist)
         if yards then add(from, yards / speed, "walk", icon, yards) end
@@ -920,13 +931,21 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
     for _, node in ipairs(container.nodes) do
         if insideCity(node) == insideCity(dest) and node.id ~= dest.id then nodes[#nodes + 1] = node end
     end
+    local across = acrossBorders(dest, ctx)
     for _, w in ipairs(spotWalks(dest, nodes, false, ctx)) do add(w[1], w[2] / speed, "walk", icon, w[2]) end
+    -- true: in the destination's container; "ground": over a zone border, priced only by the ground router (within its
+    -- reach: WalkPrices answers nil beyond)
     local function nearby(place)
-        return place.id ~= dest.id and World:GetContainerForMap(place.mapID, graph.phase, place.x, place.y) == container and insideCity(place) == insideCity(dest)
+        if place.id == dest.id or insideCity(place) ~= insideCity(dest) then return false end
+        if World:GetContainerForMap(place.mapID, graph.phase, place.x, place.y) == container then return true end
+        return across and "ground"
     end
-    if start and nearby(start) then walk(start) end
+    -- from the start over a border: priced in the start's own search (departure); a tour's other stops keep to their
+    -- own zone (each would be a search of its own)
+    local near = start and nearby(start)
+    if near then walk(start, near == "ground") end
     for _, place in ipairs(others or {}) do
-        if place ~= start and nearby(place) then walk(place) end
+        if place ~= start and nearby(place) == true then walk(place) end
     end
     return true
 end
@@ -938,12 +957,14 @@ function TravelGraph:AddStart(graph, ctx, start)
     local container = pin and pin.container or start.floorContainer      -- the level the player is on (Floor.lua)
         or addon.World:GetContainerForMap(start.mapID, graph.phase, start.x, start.y)
     if not container then return false end
-    return departure(graph.adjacency, ctx, start, container)
+    return departure(graph.adjacency, ctx, start, container, graph.phase, graph.walkAlso)
 end
 
 -- Every way out of a place a trip leaves from (the player's spot, or the inn the hearthstone lands at): a walk
 -- to each node of its container, and in the open where flying is allowed a flight to any outdoor node in range.
-departure = function(adjacency, ctx, start, container)
+-- also: places (a trip's destinations, Journey:Build) the ground router's search from here prices along, for
+-- AddDestination's walk straight there; no edge to them is made here.
+departure = function(adjacency, ctx, start, container, phases, also)
     local speed, icon = addon:GetGroundSpeed(container, ctx)
     local list = adjacency[start.id]
     if not list then list = {}; adjacency[start.id] = list end
@@ -951,11 +972,30 @@ departure = function(adjacency, ctx, start, container)
     for _, node in ipairs(container.nodes) do
         if node.id ~= start.id and insideCity(node) == insideCity(start) then nodes[#nodes + 1] = node end
     end
+    local only = {}
+    if acrossBorders(start, ctx) then
+        -- the destinations in this container are priced in full, as their nodes are (one search for both, where
+        -- AddDestination's walk from the start was a search of its own); the rest, over a zone border, only up to a
+        -- detour (NavGround:WalkPrices capFrom)
+        local World, beyond = addon.World, {}
+        for _, place in ipairs(also or {}) do
+            if place.id ~= start.id then
+                only[place] = true
+                if World:GetContainerForMap(place.mapID, phases, place.x, place.y) == container then
+                    nodes[#nodes + 1] = place
+                else
+                    beyond[#beyond + 1] = place
+                end
+            end
+        end
+        nodes.capFrom = #nodes + 1
+        for _, place in ipairs(beyond) do nodes[#nodes + 1] = place end
+    end
     for _, w in ipairs(spotWalks(start, nodes, true, ctx)) do
-        list[#list + 1] = {
+        if not only[w[1]] then list[#list + 1] = {
             from = start.id, to = w[1].id, method = "walk",
             cost = w[2] / speed, iconSource = icon, yards = w[2],
-        }
+        } end
     end
 
     -- In the open where flying is allowed the player can also mount up and fly to any outdoor node in range, the

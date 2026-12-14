@@ -1,0 +1,5 @@
+walkprice 'short_before': 940 queries, 940 planned, 99 with a multi-leg walk
+priced / line cost, per query: median 0.904, p90 1.000, max 1.449; total 0.792
+plan ms: median 2.0, p90 5.0, total 2901
+first plan ms (its ground searches): median 11.5, p90 142.0, total 45668
+draw ms (multi-leg lines): median 23.0, total 2695
