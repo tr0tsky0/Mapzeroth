@@ -69,9 +69,10 @@ local function build()
 end
 
 -- Open the window with `url` selected. title: its heading. dismiss: if given, a button ("Don't show this
--- again") runs it and closes the window.
-function LinkPopup:Show(title, url, dismiss)
+-- again") runs it and closes the window. prompt: the line above the box (default: copy the link).
+function LinkPopup:Show(title, url, dismiss, prompt)
     if not ui then build() end
+    ui.prompt:SetText(prompt or L["SLLCM_COPY"])
     ui.url, onDismiss = url, dismiss
     ui.title:SetText(title)
     ui.box:SetText(url)

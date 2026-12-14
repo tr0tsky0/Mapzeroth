@@ -277,6 +277,8 @@ addon:RegisterLocale("deDE", {
     TIP_TOUR_TOMTOM   = "Besucht Eure TomTom-Wegpunkte in der schnellsten Reihenfolge. Entfernt den Haken bei denen, die Ihr auslassen wollt.",
     TIP_TOUR_PASTE    = "Fügt /way-Koordinaten ein, und Mapzeroth besucht sie alle in der schnellsten Reihenfolge.",
     CMD_HELP          = "Mapzeroth: /mapzeroth blendet das Fenster ein oder aus, /mapzeroth find [Ort] öffnet die Schnellsuche, /mapzeroth settings öffnet die Einstellungen, /mapzeroth tour startet die geführte Tour.",
+    REPORT_TITLE      = "Routenbericht",
+    REPORT_COPY       = "Drückt Strg+C, um den Bericht zu kopieren, und fügt ihn dort ein, wo Ihr die Route meldet.",
     MINIMAP_TIP_TOGGLE   = "Linksklick: Fenster ein- oder ausblenden",
     MINIMAP_TIP_SETTINGS = "Rechtsklick: Einstellungen",
     MINIMAP_TIP_DRAG     = "Ziehen: Knopf um die Minikarte bewegen",

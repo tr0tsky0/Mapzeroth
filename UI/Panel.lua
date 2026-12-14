@@ -1920,6 +1920,11 @@ function Panel:OnMapShown()
     if not state.dockedHidden then self:ShowContent() end
 end
 
+-- The plan on show (or being followed) and its entry, for the report (Report.lua).
+function Panel:ShownPlan()
+    return state.plan, state.entry
+end
+
 -- The window's on/off: /mz and the minimap button. Our code never opens or closes the map: from addon code that
 -- taints it, and the game then blocks its own later calls (the map key in combat). So, docked with the map open,
 -- it shows or hides the panel beside the map; docked with the map closed, the panel stands on its own (at

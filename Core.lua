@@ -132,6 +132,8 @@ SlashCmdList["MAPZEROTH"] = function(msg)
         addon.Guide:StartTour()                 -- from where a fight paused it, else from the start
     elseif cmd == "news" then
         addon.Guide:ShowNews()
+    elseif cmd == "report" then
+        addon.Report:Open()                     -- not in CMD_HELP: given out by hand when someone meets a strange route
     elseif cmd == nil or cmd == "ui" then
         addon.Panel:Toggle()
     else

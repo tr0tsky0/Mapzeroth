@@ -277,6 +277,8 @@ addon:RegisterLocale("ruRU", {
     TIP_TOUR_TOMTOM   = "Посещает ваши точки TomTom в самом быстром порядке. Снимите отметку с тех, что хотите пропустить.",
     TIP_TOUR_PASTE    = "Вставьте координаты /way, и Mapzeroth посетит их все в самом быстром порядке.",
     CMD_HELP          = "Mapzeroth: /mapzeroth показывает или скрывает окно, /mapzeroth find [место] открывает быстрый поиск, /mapzeroth settings открывает настройки, /mapzeroth tour запускает обзор.",
+    REPORT_TITLE      = "Отчёт о маршруте",
+    REPORT_COPY       = "Нажмите Ctrl+C, чтобы скопировать отчёт, и вставьте его туда, где сообщаете о маршруте.",
     MINIMAP_TIP_TOGGLE   = "Левый клик: показать или скрыть окно",
     MINIMAP_TIP_SETTINGS = "Правый клик: настройки",
     MINIMAP_TIP_DRAG     = "Перетаскивание: двигать кнопку вокруг миникарты",

@@ -275,6 +275,8 @@ addon:RegisterLocale("zhTW", {
     TIP_TOUR_TOMTOM   = "以最快的順序造訪你的 TomTom 路徑點。取消勾選要跳過的點。",
     TIP_TOUR_PASTE    = "貼上 /way 座標，Mapzeroth 會以最快的順序全部造訪。",
     CMD_HELP          = "Mapzeroth：/mapzeroth 顯示或隱藏視窗，/mapzeroth find [地點] 開啟快速搜尋，/mapzeroth settings 開啟設定，/mapzeroth tour 開始導覽。",
+    REPORT_TITLE      = "路線報告",
+    REPORT_COPY       = "按 Ctrl+C 複製報告，然後貼到你回報路線的地方。",
     MINIMAP_TIP_TOGGLE   = "左鍵點擊：顯示或隱藏視窗",
     MINIMAP_TIP_SETTINGS = "右鍵點擊：設定",
     MINIMAP_TIP_DRAG     = "拖曳：沿小地圖移動此按鈕",
