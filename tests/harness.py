@@ -9,6 +9,8 @@ runtime (lupa) with just enough WoW API stubbed, then runs Lua test files.
                                                   # python tests/harness.py --modern modern_smoke modern_picker).
                                                   # `--toc <any>_Mainline.toc` means --modern with that TOC.
     python tests/harness.py --toc <name>.toc t1 t2   # run named files against a different TOC
+    Add --verbose (anywhere) for a PASS/FAIL line per test and the tests' print output. By default a passing run
+    prints one summary line ("N/N passed"); only failures print their name, error and captured print output.
     python tests/harness.py --navground [--n 100]    # NavGround.lua against tools/navsim/router.py: parity, memory,
                                                      # time per query (tests/navground.py; needs the navsim cache
                                                      # and the data addons from tools/navsim/pack.py)
@@ -212,15 +214,25 @@ def new_runtime(toc=None, modern=False):
     return lua
 
 
-def run_test(name, toc=None, modern=False):
+def run_test(name, toc=None, modern=False, verbose=False):
     lua = new_runtime(toc, modern)
     path = ROOT / "tests" / f"{name}.lua"
     lua.execute(PRELUDE)
+    printed = []
+    if verbose:
+        printed = None
+    else:
+        lua.globals().print = lambda *a: printed.append("\t".join(str(x) for x in a))
     chunk = compile_chunk(lua.eval("loadstring"), path.read_text(encoding="utf-8"), path.name)
     outcome = lua.eval("pcall")(chunk)
     # pcall gives a bare true on success, (false, message) on failure.
     ok, result = outcome if isinstance(outcome, tuple) else (outcome, None)
-    print(f"{'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f": {result}"))
+    if verbose:
+        print(f"{'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f": {result}"))
+    elif not ok:
+        print(f"FAIL {name}: {result}")
+        for line in printed[-40:]:
+            print(f"  | {line}")
     return bool(ok)
 
 
@@ -230,6 +242,8 @@ def main():
         sys.path.insert(0, str(ROOT / "tests"))
         import navground
         raise SystemExit(navground.main(args[1:]))
+    verbose = "--verbose" in args
+    args = [a for a in args if a != "--verbose"]
     toc, modern = None, False
     if args[:1] == ["--modern"]:
         modern, args = True, args[1:]
@@ -240,7 +254,9 @@ def main():
             toc = ROOT / args[1]
         args = args[2:]
     names = args or sorted(p.stem for p in (ROOT / "tests").glob("test_*.lua"))
-    results = [run_test(n, toc, modern) for n in names]
+    results = [run_test(n, toc, modern, verbose) for n in names]
+    if not verbose:
+        print(f"{sum(results)}/{len(results)} passed")
     raise SystemExit(0 if all(results) else 1)
 
 
