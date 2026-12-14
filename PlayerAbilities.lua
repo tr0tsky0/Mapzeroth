@@ -295,6 +295,8 @@ function addon:GetPlayerContext()
         loadingScreenTax = addon.Options:Get("loadingScreenTax"),
         maxCooldown = addon:MaxCooldownSeconds(),                        -- nil: no limit
         reagentSaving = addon.Options:Get("reagentSaving"),              -- seconds a reagent spent must save
+        cooldownSaving = addon.Options:Get("cooldownSaving"),            -- seconds a real cooldown spent must save
+        avoidTram = addon.Options:Get("avoidTram"),                      -- no Deeprun Tram (TravelGraph:Build)
         money = GetMoney and GetMoney() or nil,                          -- copper, for what flights cost
         fareFactor = function(nodeID) return addon.FlightKnowledge:FareFactor(nodeID) end,   -- what they pay, per flight master
         -- Released and running back: a ghost only walks (TravelGraph:Build), at its own run speed.
@@ -358,6 +360,10 @@ function addon:GetKnownTeleports(ctx)
         local bias = addon:AbilityBias(ability)
         if ability.reagent and not ctx.reagentFree then
             bias = bias + (ctx.reagentSaving or addon.DEFAULT_REAGENT_SAVING or 0)   -- spending a reagent has to be worth it
+        end
+        -- So does a real cooldown (nil in the context: no minimum, as in the test harness unless a test sets one).
+        if (ability.cooldown or 0) >= (addon.COOLDOWN_SAVING_FROM or math.huge) then
+            bias = bias + (ctx.cooldownSaving or 0)
         end
         if wait then
             source = {}

@@ -229,3 +229,45 @@ do
         check(name and name ~= item.to, "landing has a name: " .. item.to .. " = " .. tostring(name))
     end
 end
+
+-- 10. A long cooldown (the hearthstone, a transporter) is only spent when it saves the cooldownSaving setting over the
+-- best route without it: from the Cathedral to the auction house, a short walk, the hearthstone to the Trade District
+-- inn next door isn't worth an hour's cooldown. A short cooldown (a class teleport) is left alone. The route's time is
+-- the real one either way.
+do
+    local function plan(from, to, extra)
+        local o = { faction = "Alliance", items = { 6948 }, hearthNode = "INN_6740" }
+        for k, v in pairs(extra or {}) do o[k] = v end
+        return route(makeCtx(o), from, to)
+    end
+    local MIN = addon.DEFAULT_COOLDOWN_SAVING
+    check(MIN and MIN > 0 and addon.Options:Get("cooldownSaving") == MIN, "a long cooldown has a minimum saving by default")
+    check(addon.COOLDOWN_SAVING_FROM > 60 and addon.COOLDOWN_SAVING_FROM <= 3600,
+        "the hearthstone's cooldown counts as long, a class teleport's minute doesn't")
+
+    local walk = route(makeCtx({ faction = "Alliance" }), "TRAINER_PRIEST_376", "AUCTION_8670")
+    local hearth = 10 + 15
+    check(walk and walk.cost > hearth + 1 and walk.cost < hearth + MIN,
+        "the Cathedral walk is between the hearthstone and the minimum saving: " .. tostring(walk and walk.cost))
+    local none = plan("TRAINER_PRIEST_376", "AUCTION_8670")
+    check(none and none.steps[1].method == "hearthstone", "with no minimum (0) the quicker hearthstone wins: " .. (none and methods(none) or "nil"))
+    local r = plan("TRAINER_PRIEST_376", "AUCTION_8670", { cooldownSaving = MIN })
+    check(r and r.steps[1].method ~= "hearthstone", "with the default the walk wins: " .. (r and methods(r) or "nil"))
+    check(r and math.abs(r.cost - walk.cost) < 1e-6, "and its time is the walk's: " .. tostring(r and r.cost))
+
+    -- From far away the hearthstone saves far more than the minimum, and the time shown has no minimum in it.
+    local far = plan("TAXI_23", "INN_6740", { cooldownSaving = MIN })
+    check(far and far.steps[1].method == "hearthstone", "from far off it's still the hearthstone: " .. (far and methods(far) or "nil"))
+    check(far and far.cost < hearth + 1, "the time shown is the hearthstone's own: " .. tostring(far and far.cost))
+
+    -- The minimum is a bias on long cooldowns only.
+    local function biasOf(ctx, match)
+        for _, entry in ipairs(addon:GetKnownTeleports(ctx)) do
+            if match(entry.ability) then return entry.bias end
+        end
+    end
+    local hb = biasOf(makeCtx({ items = { 6948 }, hearthNode = "INN_6740", cooldownSaving = 60 }), function(a) return a.itemID == 6948 end)
+    check(hb and hb >= 60 and hb < 61, "the hearthstone carries the minimum: " .. tostring(hb))
+    local db = biasOf(makeCtx({ class = "DRUID", spells = { 18960 }, cooldownSaving = 60 }), function(a) return a.spellID == 18960 end)
+    check(db and db < 1, "Teleport: Moonglade (no cooldown) doesn't: " .. tostring(db))
+end

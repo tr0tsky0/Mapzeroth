@@ -1445,7 +1445,7 @@ do
     sc.bar.SetMinMaxValues = function(_, a, b) lo, hi = a, b end
     sc.fit()
     check(lo == 0 and hi and hi > 0 and sc.bar._shown, "a short window gets a scroll bar: " .. tostring(hi))
-    sc.frame.GetHeight = function() return 2000 end
+    sc.frame.GetHeight = function() return 4000 end
     sc.fit()
     check(hi == 0 and not sc.bar._shown, "a tall one doesn't")
     check(pw.stepMarkers.menu._shown == false, "and the dropdown lists start closed")

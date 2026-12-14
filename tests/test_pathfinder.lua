@@ -372,3 +372,12 @@ do
     local recall = route(shaman, "TAXI_2", "CITY_ORGRIMMAR")
     check(recall and recall.steps[1].method == "hearthstone", "Astral Recall goes to the bound inn: " .. (recall and methods(recall) or "nil"))
 end
+
+-- The avoidTram setting: the Deeprun Tram is left out, so Stormwind to Ironforge goes another way.
+do
+    local tram = route(makeCtx({ faction = "Alliance" }), "TRAM_STORMWIND", "TRAM_IRONFORGE")
+    check(tram and methods(tram):find("tram"), "tram entrance to tram entrance takes the tram: " .. (tram and methods(tram) or "nil"))
+    local avoid = route(makeCtx({ faction = "Alliance", avoidTram = true }), "TRAM_STORMWIND", "TRAM_IRONFORGE")
+    check(avoid and not methods(avoid):find("tram"), "with avoidTram it doesn't: " .. (avoid and methods(avoid) or "nil"))
+    check(avoid and avoid.cost > tram.cost, "and takes longer")
+end

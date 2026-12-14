@@ -83,6 +83,8 @@ function makeCtx(overrides)
         reagentFree = overrides.reagentFree,       -- the Reagent Economy perk: spells need no reagents
         reagentSaving = overrides.reagentSaving,   -- seconds a reagent spent must save; nil: the default
         maxCooldown = overrides.maxCooldown,                 -- seconds; nil is no limit
+        cooldownSaving = overrides.cooldownSaving, -- seconds a long cooldown spent must save; nil: none (not the game's default)
+        avoidTram = overrides.avoidTram,           -- the Deeprun Tram left out of routes
         mapArtID = function(id) return (overrides.mapArt or {})[id] end,     -- which side of Zidormi's zones
     }
     setFlights(ctx, overrides.flights or "all", overrides.assumeFlights)

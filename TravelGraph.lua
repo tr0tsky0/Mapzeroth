@@ -775,7 +775,8 @@ function TravelGraph:Build(ctx)
     -- A ghost walks: no flights, ships, portals, teleports or hearthstone, and no mount (GetGroundSpeed).
     local ghost = ctx.ghost
     for _, edge in ipairs(addon.Edges or {}) do
-        if (not ghost or edge.method == "walk") and addon:MeetsRequirements(edge.requirements, ctx) and not hostile(edge) then
+        if (not ghost or edge.method == "walk") and not (ctx.avoidTram and edge.method == "tram")
+                and addon:MeetsRequirements(edge.requirements, ctx) and not hostile(edge) then
             local a, b = World:GetNode(edge.from), World:GetNode(edge.to)
             local cost, icon, yards = edge.cost, nil, nil
             if cost == 0 and edge.method == "walk" then yards = 0 end   -- a border's crossing: no ground of its own

@@ -64,6 +64,14 @@ addon.DEFAULT_EQUIP_SECONDS = 0
 -- The player can change it (Options.lua: reagentSaving); this is the default.
 addon.DEFAULT_REAGENT_SAVING = 120
 
+-- An ability with a real cooldown (a hearthstone, an engineering transporter: COOLDOWN_SAVING_FROM seconds or
+-- more) is only taken when it saves at least this many seconds over the best route without it: no hearthstone
+-- from Stormwind Keep to the Trade District inn for the auction house, a short walk, leaving it on cooldown for
+-- when it matters. Short cooldowns (class teleports, a minute) are left alone. Rides on the ability's bias like
+-- the reagent saving, so the route's time stays true. The player can change it (Options.lua: cooldownSaving).
+addon.DEFAULT_COOLDOWN_SAVING = 180
+addon.COOLDOWN_SAVING_FROM = 600
+
 -- What an authored walk edge with no cost of its own takes when the distance between its ends can't be
 -- measured (two maps the client won't project onto one another: Oribos and its Ring). The edge says the
 -- walk exists, so it is kept at a plausible price, not dropped and the places beyond it cut off.

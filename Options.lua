@@ -25,6 +25,10 @@ local definitions = {
     maxCooldown = { default = 8, min = 1, max = 8, step = 1 },          -- hours: a longer cooldown isn't routed through; the top (8+) is no limit
     -- seconds a route must save to spend a reagent on a spell (Forever's mage teleports use up a rune)
     reagentSaving = { default = addon.DEFAULT_REAGENT_SAVING, min = 1, max = 300, step = 1 },
+    -- seconds a route must save to spend a real cooldown (hearthstone, transporters: Constants.lua); 0 is any saving
+    cooldownSaving = { default = addon.DEFAULT_COOLDOWN_SAVING, min = 0, max = 600, step = 15 },
+    -- The Deeprun Tram is left out of routes: Stormwind to Ironforge by flight or on foot instead.
+    avoidTram = { default = false, boolean = true },
     scale = { default = 1, min = 0.7, max = 1.5, step = 0.05 },           -- size of our windows
     -- Walks (Forever, RoadNet.MODES): "safest" keeps to roads, "fastest" goes as straight as blocked ground allows. The
     -- route picker's choice beside One way / Round trip (UI/Panel.lua). Replaced the five-step "roadPreference" slider.

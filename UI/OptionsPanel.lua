@@ -365,6 +365,18 @@ function OptionsPanel:Build()
                 return SLIDER_ROW
             end,
             function(y)
+                widgets.cooldownSaving = sliderRow(box, y, "cooldownSaving", L["OPT_COOLDOWN_SAVING"], L["OPT_COOLDOWN_SAVING_DESC"],
+                    function(v)
+                        if v < 60 then return L["OPT_SECONDS"]:format(v) end
+                        return L["TIME_MINUTES"]:format(math.floor(v / 60), v % 60)
+                    end)
+                return SLIDER_ROW
+            end,
+            function(y)
+                widgets.avoidTram = toggleRow(box, y, "avoidTram", L["OPT_AVOID_TRAM"], L["OPT_AVOID_TRAM_DESC"])
+                return TOGGLE_ROW
+            end,
+            function(y)
                 widgets.assumeFlights = toggleRow(box, y, "assumeFlightsFound", L["OPT_ASSUME_FLIGHTS"], L["OPT_ASSUME_FLIGHTS_DESC"])
                 return TOGGLE_ROW
             end,
@@ -480,6 +492,9 @@ function OptionsPanel:Sync()
     widgets.theme:SetValue(Theme:Current() and Theme:Current().id or Options:Get("theme"))
     widgets.routeMap:SetValue(Options:Get("showRouteOnMap"))
     widgets.routeMinimap:SetValue(Options:Get("showRouteOnMinimap"))
+    widgets.cooldownSaving.slider:SetValue(Options:Get("cooldownSaving"))
+    widgets.cooldownSaving.value:SetText(widgets.cooldownSaving.format(Options:Get("cooldownSaving")))
+    widgets.avoidTram:SetValue(Options:Get("avoidTram"))
     widgets.assumeFlights:SetValue(Options:Get("assumeFlightsFound"))
     widgets.stepMarkers:SetValue(Options:Get("stepMarkers"))
     widgets.units:SetValue(Options:Get("units"))
