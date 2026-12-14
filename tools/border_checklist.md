@@ -17,11 +17,11 @@ Each row is one guessed crossing point, seen from both sides.
 | Ashenvale | 28.0, 12.8 | Darkshore | 43.6, 95.1 | east road; was paired with the west crossing's Darkshore end (2026-11-18)
 | Ashenvale | 20.6, 18.4 | Darkshore | 37.1, 100.0 | west, by the Zoram Strand
 | Ashenvale | 55.73, 28.76 | Felwood | 54.87, 93.02 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 55.9, 26.8 / 57.0, 98.5, each on the other zone's ground
-| Ashenvale | 94.5, 47.4 | Azshara | 10.4, 74.5 |
+| Ashenvale | 94.14, 55.89 | Azshara | 9.00, 83.05 | where the walkable way crosses the zone line on the navmesh (its zone tags are the client's area ids; tools/navsim, 2026-12-14); was 94.5, 47.4 / 10.4, 74.5, 62 yd apart with a cliff between, 2.1 km of walking
 | Felwood | 65.4, 6.9 | Winterspring | 30.5, 35.4 | via Timbermaw Hold tunnel (not zero travel)
 | Felwood | 65.4, 6.9 | Moonglade | 35.4, 73.6 | via Timbermaw Hold tunnel (not zero travel)
 | Winterspring | 30.5, 35.4 | Moonglade | 35.4, 73.6 | via Timbermaw Hold tunnel (not zero travel)
-| Winterspring | 51.0, 91.3 | Mount Hyjal | 87.9, 37.0 | sides 1237 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
+| Winterspring | 50.61, 83.45 | Mount Hyjal | 85.65, 74.03 | where the walkable way crosses the zone line on the navmesh (its zone tags are the client's area ids; tools/navsim, 2026-12-14); was 51.0, 91.3 / 87.9, 37.0, the Hyjal side on a ledge 6.8 km of walking from the Winterspring side
 | Stonetalon Mountains | 29.55, 78.31 | Desolace | 54.06, 2.85 | on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 29.0, 80.9 / 53.4, 5.7, the Stonetalon side on Desolace ground
 | Desolace | 42.8, 97.9 | Feralas | 46.1, 4.0 |
 | Desolace | 68.0, 88.1 | Shen'dralas | 33.9, 7.6 | sides 241 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
@@ -43,7 +43,7 @@ Each row is one guessed crossing point, seen from both sides.
 | Burning Steppes | 29.4, 38.5 | Searing Gorge | 34.9, 87.0 | via Blackrock Mountain (not zero travel) [areaA=254]
 | Searing Gorge | 77.6, 60.1 | Badlands | 8.7, 68.0 | sides 242 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
 | Badlands | 46.7, 3.6 | Loch Modan | 47.2, 85.4 |
-| Badlands | 62.5, 84.1 | Riverglades | 31.7, 25.0 | sides 205 yd apart in the game's map data, walked (not zero travel; 2026-11-19)
+| Badlands | 55.50, 92.21 | Riverglades | 32.47, 29.67 | where the walkable way crosses the zone line on the navmesh (its zone tags are the client's area ids; tools/navsim, 2026-12-14); was 62.5, 84.1 / 31.7, 25.0, the Badlands side off the walkable ground and the Riverglades side on Badlands ground
 | Riverglades | 16.01, 68.62 | Redridge Mountains | 45.36, 7.92 | captured on both sides; Riverglades' western highlands, cut off from the valley
 | Riverglades | 13.8, 64.8 | Burning Steppes | 94.5, 70.3 | sides 500 yd apart in the game's map data, walked (not zero travel; 2026-11-19); Riverglades' western highlands
 | Riverglades | 36.9, 91.9 | Swamp of Sorrows | 65.3, 10.6 | sides 347 yd apart in the game's map data, walked (not zero travel; 2026-11-19); Riverglades' western highlands

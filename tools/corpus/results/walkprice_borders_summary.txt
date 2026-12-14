@@ -1,0 +1,5 @@
+walkprice 'borders': 262 queries, 262 planned, 88 with a multi-leg walk
+priced / line cost, per query: median 0.995, p90 1.219, max 2.677; total 1.036
+plan ms: median 7.0, p90 19.0, total 2529
+first plan ms (its ground searches): median 50.5, p90 167.9, total 18976
+draw ms (multi-leg lines): median 43.5, total 4143

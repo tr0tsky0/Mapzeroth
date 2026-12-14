@@ -1123,6 +1123,12 @@ function NavGround:Snap(c, x, y, z, prefer, far)
     return nil
 end
 
+-- The zone (uiMapID) the ground at a spot is tagged with, or nil off the mesh (tools: where a walk crosses a border).
+function NavGround:ZoneAt(c, x, y, z)
+    local p = self:Snap(c, x, y, z)
+    return p and c.zones[regionZone(c, regionOf(c, p)) + 1]
+end
+
 -- ------------------------------------------------------------------------------------------------ walks in a region
 
 -- graph.py's centre-to-portal-to-centre weight of the pair p-q (swum halves at 1.5).
@@ -2698,6 +2704,8 @@ local function hubSpot(c, place, x, y)
     end
     return x, y
 end
+
+NavGround.HubSpot = hubSpot          -- tools: where the pack put a border point
 
 local function continentAt(place, ctx)
     local x, y, inst = worldOf(place)

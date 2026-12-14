@@ -77,7 +77,7 @@ Every node and crossing written:
   crossing BORDER_ASHENVALE_TO_FELWOOD -> BORDER_FELWOOD_TO_ASHENVALE: Ashenvale <-> Felwood (on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 55.9, 26.8 / 57.0, 98.5, each on the other zone's ground)
   BORDER_ASHENVALE_TO_AZSHARA: Ashenvale side of the Ashenvale/Azshara crossing
   BORDER_AZSHARA_TO_ASHENVALE: Azshara side of the Azshara/Ashenvale crossing
-  crossing BORDER_ASHENVALE_TO_AZSHARA -> BORDER_AZSHARA_TO_ASHENVALE: Ashenvale <-> Azshara
+  crossing BORDER_ASHENVALE_TO_AZSHARA -> BORDER_AZSHARA_TO_ASHENVALE: Ashenvale <-> Azshara (where the walkable way crosses the zone line on the navmesh (its zone tags are the client's area ids; tools/navsim, 2026-12-14); was 94.5, 47.4 / 10.4, 74.5, 62 yd apart with a cliff between, 2.1 km of walking)
   BORDER_FELWOOD_TO_WINTERSPRING: Felwood side of the Felwood/Winterspring crossing
   BORDER_WINTERSPRING_TO_FELWOOD: Winterspring side of the Winterspring/Felwood crossing
   crossing BORDER_FELWOOD_TO_WINTERSPRING -> BORDER_WINTERSPRING_TO_FELWOOD: Felwood <-> Winterspring (via Timbermaw Hold tunnel (not zero travel))
@@ -89,7 +89,7 @@ Every node and crossing written:
   crossing BORDER_WINTERSPRING_TO_MOONGLADE -> BORDER_MOONGLADE_TO_WINTERSPRING: Winterspring <-> Moonglade (via Timbermaw Hold tunnel (not zero travel))
   BORDER_WINTERSPRING_TO_MOUNT_HYJAL: Winterspring side of the Winterspring/Mount Hyjal crossing
   BORDER_MOUNT_HYJAL_TO_WINTERSPRING: Mount Hyjal side of the Mount Hyjal/Winterspring crossing
-  crossing BORDER_WINTERSPRING_TO_MOUNT_HYJAL -> BORDER_MOUNT_HYJAL_TO_WINTERSPRING: Winterspring <-> Mount Hyjal (sides 1237 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
+  crossing BORDER_WINTERSPRING_TO_MOUNT_HYJAL -> BORDER_MOUNT_HYJAL_TO_WINTERSPRING: Winterspring <-> Mount Hyjal (where the walkable way crosses the zone line on the navmesh (its zone tags are the client's area ids; tools/navsim, 2026-12-14); was 51.0, 91.3 / 87.9, 37.0, the Hyjal side on a ledge 6.8 km of walking from the Winterspring side)
   BORDER_STONETALON_MOUNTAINS_TO_DESOLACE: Stonetalon Mountains side of the Stonetalon Mountains/Desolace crossing
   BORDER_DESOLACE_TO_STONETALON_MOUNTAINS: Desolace side of the Desolace/Stonetalon Mountains crossing
   crossing BORDER_STONETALON_MOUNTAINS_TO_DESOLACE -> BORDER_DESOLACE_TO_STONETALON_MOUNTAINS: Stonetalon Mountains <-> Desolace (on the road where it crosses the zone line in the client's terrain (chunk area ids, 2026-11-30); was 29.0, 80.9 / 53.4, 5.7, the Stonetalon side on Desolace ground)
@@ -152,7 +152,7 @@ Every node and crossing written:
   crossing BORDER_BADLANDS_TO_LOCH_MODAN -> BORDER_LOCH_MODAN_TO_BADLANDS: Badlands <-> Loch Modan
   BORDER_BADLANDS_TO_RIVERGLADES: Badlands side of the Badlands/Riverglades crossing
   BORDER_RIVERGLADES_TO_BADLANDS: Riverglades side of the Riverglades/Badlands crossing
-  crossing BORDER_BADLANDS_TO_RIVERGLADES -> BORDER_RIVERGLADES_TO_BADLANDS: Badlands <-> Riverglades (sides 205 yd apart in the game's map data, walked (not zero travel; 2026-11-19))
+  crossing BORDER_BADLANDS_TO_RIVERGLADES -> BORDER_RIVERGLADES_TO_BADLANDS: Badlands <-> Riverglades (where the walkable way crosses the zone line on the navmesh (its zone tags are the client's area ids; tools/navsim, 2026-12-14); was 62.5, 84.1 / 31.7, 25.0, the Badlands side off the walkable ground and the Riverglades side on Badlands ground)
   BORDER_RIVERGLADES_TO_REDRIDGE_MOUNTAINS: Riverglades side of the Riverglades/Redridge Mountains crossing
   BORDER_REDRIDGE_MOUNTAINS_TO_RIVERGLADES: Redridge Mountains side of the Redridge Mountains/Riverglades crossing
   crossing BORDER_RIVERGLADES_TO_REDRIDGE_MOUNTAINS -> BORDER_REDRIDGE_MOUNTAINS_TO_RIVERGLADES: Riverglades <-> Redridge Mountains (captured on both sides; Riverglades' western highlands, cut off from the valley)
