@@ -22,6 +22,13 @@ checkers = {
         return reaction ~= nil and reaction >= value[2]
     end,
 
+    -- minSkill = { "ENGINEERING", 300 }: at least that many points in the profession (addon.Professions token). Not
+    -- having it, or the client not saying, fails.
+    minSkill = function(value, ctx)
+        local skill = ctx.professionSkill and ctx.professionSkill(value[1])
+        return skill ~= nil and skill >= value[2]
+    end,
+
     -- anyQuest = { 50769, 47098 }: true if any one of these quests is done (unlike `quest`,
     -- which needs a specific one; a Zidormi phase-switch that several different quest
     -- chains can unlock is the first real use of this).

@@ -87,6 +87,18 @@ local function hasItem(itemID)
     return (GetItemCount and (GetItemCount(itemID) or 0) > 0) or false
 end
 
+-- Does the player carry this item with a charge left? (Forever's field transporters: 3 charges, kept when empty.)
+-- GetItemCount's includeUses counts charges instead of items.
+local function hasCharge(itemID)
+    local count
+    if C_Item and C_Item.GetItemCount then
+        count = C_Item.GetItemCount(itemID, false, true)
+    elseif GetItemCount then
+        count = GetItemCount(itemID, false, true)
+    end
+    return (count or 0) > 0
+end
+
 -- Is this toy usable by the player? A toy sits in the toy box, not the bags, so an item count can't
 -- see it (Personal Key to the Arcantina and most of Modern's teleport toys).
 local function hasToy(itemID)
@@ -249,6 +261,7 @@ function addon:GetPlayerContext()
         professionSkill = professionSkill,    -- current skill points, nil if unknown (no gate then)
         talentRank = talentRank,
         hasItem = hasItem,
+        hasCharge = hasCharge,
         hasToy = hasToy,
         reagentFree = knowsAny(addon.REAGENT_ECONOMY),     -- Forever's Reagent Economy perk: no reagents needed
         cooldownRemaining = cooldownRemaining,
@@ -390,6 +403,8 @@ function addon:GetKnownTeleports(ctx)
     end
     for _, ability in ipairs(abilities.Items or {}) do
         local owns = ability.toy and ctx.hasToy and ctx.hasToy(ability.itemID) or ctx.hasItem(ability.itemID)
+        -- An item with charges (`charges`) needs one left; a context without the check takes owning it as enough.
+        if owns and ability.charges and ctx.hasCharge then owns = ctx.hasCharge(ability.itemID) end
         if ability.itemID and factionOk(ability) and addon:MeetsRequirements(ability.requirements, ctx)
                 and owns and itemReady(ability) then
             addAll(ability, ability.to)

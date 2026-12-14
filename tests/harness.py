@@ -68,6 +68,7 @@ function makeCtx(overrides)
         talentRank = function(id) return (overrides.talents or {})[id] or 0 end,   -- talents = { [spellID] = points }
         hasItem = function(id) return items[id] or false end,
         hasToy = function(id) return toys[id] or false end,
+        hasCharge = function(id) return ((overrides.charges or {})[id] or 0) > 0 end,   -- charges = { [itemID] = n }
         isEquippable = function(id) return equippable[id] or false end,
         isEquipped = function(id) return equipped[id] or false end,
         cooldownRemaining = function(id) return (overrides.cooldowns or {})[id] or 0 end,

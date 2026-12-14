@@ -209,3 +209,23 @@ do
     local alive = route(makeCtx({ faction = "Horde", items = { 6948 }, hearthNode = "INN_295" }), "TAXI_23", "INN_295")
     check(alive and alive.steps[1].method == "hearthstone", "alive again, the hearthstone is back (no stale cache)")
 end
+
+-- Engineering transporters (Forever's Abilities.Items): a field transporter needs a charge left, and the
+-- Dimensional Transporter needs Engineering 300.
+do
+    local function lands(ctx, itemID)
+        for _, entry in ipairs(addon:GetKnownTeleports(ctx)) do
+            if entry.ability.itemID == itemID then return entry.to end
+        end
+    end
+    check(lands(makeCtx({ items = { 260819 }, charges = { [260819] = 2 } }), 260819) == "TRANSPORTER_GADGETZAN",
+        "a field transporter with charges goes to Gadgetzan")
+    check(lands(makeCtx({ items = { 260819 } }), 260819) == nil, "an empty one isn't offered")
+    check(lands(makeCtx({ items = { 260823 }, skills = { ENGINEERING = 300 } }), 260823) == "TRANSPORTER_HYJAL",
+        "the Dimensional Transporter goes to Mount Hyjal with Engineering 300")
+    check(lands(makeCtx({ items = { 260823 }, skills = { ENGINEERING = 299 } }), 260823) == nil, "not below it")
+    for _, item in ipairs(addon.Abilities.Items) do
+        local name = addon:GetNodeName(item.to)
+        check(name and name ~= item.to, "landing has a name: " .. item.to .. " = " .. tostring(name))
+    end
+end

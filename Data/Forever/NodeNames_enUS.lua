@@ -27,6 +27,9 @@ addon:RegisterLocale("enUS", {
     NODE_PORTAL_DARNASSUS_RUTTHERAN = "Gate to Rut'theran Village",
     NODE_PORTAL_RUTTHERAN_DARNASSUS = "Gate to Darnassus",
     NODE_TELEPORT_MOONGLADE        = "Moonglade Teleport Landing",
+    NODE_TRANSPORTER_GADGETZAN     = "Gadgetzan Transporter Landing",
+    NODE_TRANSPORTER_EVERLOOK      = "Everlook Transporter Landing",
+    NODE_TRANSPORTER_HYJAL         = "Kaylaena's Workshop",
     NODE_ZEPPELIN_ORGRIMMAR_GROMGOL  = "Orgrimmar Zeppelin Tower (Grom'gol)",
     NODE_ZEPPELIN_ORGRIMMAR_TIRISFAL = "Orgrimmar Zeppelin Tower (Undercity)",
 

@@ -98,6 +98,11 @@ addon.Nodes.Kalimdor = {
     { id = "PORTAL_RUTTHERAN_DARNASSUS", container = "kalimdor.teldrassil",   mapID = 1438, x = 0.5592, y = 0.8969 }, -- Rut'theran Village portal to Darnassus
     { id = "PORTAL_DARNASSUS_RUTTHERAN", container = "kalimdor.teldrassil",   mapID = 1457, x = 0.3032, y = 0.4136 }, -- Darnassus portal to Rut'theran Village (city has no flight master of its own; mapID is Darnassus's own map, container is Teldrassil)
     { id = "TELEPORT_MOONGLADE", container = "kalimdor.moonglade",          mapID = 1450, x = 0.5627, y = 0.3241 }, -- Druid Teleport: Moonglade landing spot (captured live). Ability data (spell ID, cast time, cooldown) still to come
+    -- Engineering transporter landings (Abilities.Items). PROVISIONAL: Gadgetzan and Everlook are the Retail
+    -- landings, Mount Hyjal is Kaylaena Springwhisper's workshop as a quest site lists it; capture with `/mzdump here`.
+    { id = "TRANSPORTER_GADGETZAN", container = "kalimdor.tanaris",         mapID = 1446, x = 0.5200, y = 0.2700 }, -- Gadgetzan
+    { id = "TRANSPORTER_EVERLOOK",  container = "kalimdor.winterspring",    mapID = 1452, x = 0.6100, y = 0.3900 }, -- Everlook
+    { id = "TRANSPORTER_HYJAL",     container = "kalimdor.mount_hyjal",     mapID = 2482, x = 0.6010, y = 0.6120 }, -- Kaylaena's Workshop
     { id = "DOCK_SKYWATCHER",   container = "kalimdor.mulgore",              mapID = 1412, x = 0.3430, y = 0.2576 }, -- Skywatcher Plateau (ship to/from Zephras Isle)
 
     -- An easter egg: Mankrik's wife (NPC 10668, "Beaten Corpse"; Wowhead Forever). No kind, so the picker files her

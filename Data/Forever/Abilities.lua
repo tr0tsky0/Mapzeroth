@@ -73,3 +73,18 @@ addon.Abilities.Hearthstones = {
     -- Classic's values; routing reads the live cooldown anyway). A spell, so no itemID: knowing it is the check.
     { spellID = 556, cost = 10, cooldown = 900, method = "hearthstone" },
 }
+
+-- Engineering transporters: trinkets to a fixed landing (an unworn one gets an equip step). Forever renamed them
+-- and gave them new item ids; ids, spells and cooldowns are from Forever's ItemSparse / ItemEffect (2026-12-14).
+-- All share one 4 h cooldown (spell category 68003). The crafted field transporters hold 3 charges (`charges`:
+-- offered only with one left; an Ultrasafe Rechargeable Battery refills them). Dimensional Transporter - Mt. Hyjal
+-- needs Engineering 300, and the Classic pair (18984, 18986, still in the game data) 260; the Classic pair's
+-- specialisation isn't checked.
+addon.Abilities.Items = {
+    { itemID = 260819, to = "TRANSPORTER_GADGETZAN", cost = 10, cooldown = 14400, charges = true }, -- EZ-Thro Field Transporter: Gadgetzan
+    { itemID = 260820, to = "TRANSPORTER_EVERLOOK", cost = 10, cooldown = 14400, charges = true },  -- SAF-T Emergency Ripper: Everlook
+    { itemID = 260821, to = "TRANSPORTER_HYJAL", cost = 10, cooldown = 14400, charges = true },     -- EZ and SAF Field Transporter: Mt. Hyjal
+    { itemID = 260823, to = "TRANSPORTER_HYJAL", cost = 10, cooldown = 14400, requirements = { minSkill = { "ENGINEERING", 300 } } }, -- Dimensional Transporter - Mt. Hyjal
+    { itemID = 18986, to = "TRANSPORTER_GADGETZAN", cost = 10, cooldown = 14400, requirements = { minSkill = { "ENGINEERING", 260 } } }, -- Ultrasafe Transporter: Gadgetzan
+    { itemID = 18984, to = "TRANSPORTER_EVERLOOK", cost = 10, cooldown = 14400, requirements = { minSkill = { "ENGINEERING", 260 } } }, -- Dimensional Ripper - Everlook
+}
