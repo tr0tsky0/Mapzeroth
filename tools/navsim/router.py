@@ -211,6 +211,7 @@ class Continent:
         self.mesh.lib.ng_tables(rg.V, N.LL(st), N.I(N.i32(to)), N.F(w), N.I(rg.vcell.astype(np.int32)), rg.C,
                                 N.I(N.i32(cvs)), N.I(N.i32(o)), N.I(N.i32(L["bstart"])), N.I(N.i32(L["bv"])),
                                 N.LL(toff), N.F(out), N.THREADS)
+        out[out >= RG.BIG / 2] = -1.0                  # only by a drop over the configuration's tier: none
         return out, toff, vc, k, o, cvs
 
     def table_max(self, band, f):
@@ -380,6 +381,7 @@ class Router:
         self.bounds = bounds or graph.map_bounds()
         self.nodes = nodes_mod.load(self.bounds)
         self.levels = RG.zone_levels()
+        self.drop_tier = None       # the drop tier every zone takes (0-2, NavGround's groundDrops setting); None: by level
         self.cont = {}
 
     def continent(self, instance):
@@ -392,8 +394,8 @@ class Router:
     def zone_bands(self, c, level, free):
         zones = set(c.rg.zone_ids)
         if free:
-            return {z: 0 for z in zones}
-        return {z: RG.band_for(level, self.levels.get(z)) for z in zones}
+            return {z: RG.cfg_for(level, self.levels.get(z), "fastest", self.drop_tier) for z in zones}
+        return {z: RG.cfg_for(level, self.levels.get(z), "auto", self.drop_tier) for z in zones}
 
     def _prices(self, c, faction, bands):
         key = (faction, tuple(sorted(bands.items())))
@@ -401,7 +403,7 @@ class Router:
             c.price_cache.clear()
             f = RG.FACTIONS.index(faction)
             W = c.rg.weights(bands, faction)
-            prices = np.array([RG.class_price(b, faction) for b in range(len(RG.BANDS))])
+            prices = np.array([RG.class_price(b, faction) for b in range(RG.NCFG)])
             c.price_cache[key] = (f, W, prices)
         return c.price_cache[key]
 

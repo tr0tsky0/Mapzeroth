@@ -24,6 +24,8 @@ bytes; i24 is two's complement; coordinates and yards in eighths unless said oth
                                                                region's; a jump's: its source vertex's)
     ep_A / ep_H   E x [a u16][b u16]                          price in band k = a + OFFROAD[k] * b (eighths);
                                                                an annotation edge's fixed yards are its a
+    dt     D x [edge u32][tier u8]                             drops taller than a safe one: the least drop tier
+                                                               (routegraph.DROP_TIERS) that takes each
   Regions
     rz     R x u8 zone index;  rc  R x u16 cell;  rp  (R + 1) x u24 first fine polygon
     rvs    (R + 1) x u24 into rv;  rv  [vertex u24][polygon u24] the region's vertices and their polygons
@@ -36,7 +38,8 @@ bytes; i24 is two's complement; coordinates and yards in eighths unless said oth
            tile: a link over a tile border (Detour's side != 0xff); partial: one covering part of the edge.
   Overlays, per level ("c" cell, "z" zone)
     <l>bs  (n + 1) x u16 into <l>bv;  <l>bv  u24 boundary vertices
-    <l>ix_A / _H  (n x 4 bands) x u32 offset into <l>pool_A / _H (0xFFFFFFFF none)
+    <l>ix_A / _H  (n x ncfg) x u32 offset into <l>pool_A / _H (0xFFFFFFFF none); configuration k = band + 4 x drop
+                  tier (routegraph.cfg_for), ncfg 12 (4 before drop tiers)
     <l>pool_*  blocks: (k + 1) x u24 row starts (entries), then entries [column u16][price u24]  (pruned, 2%)
   End tables (cells)
     cvs    (C + 1) x u24 into cv;  cv  u24 the cell's vertices in local order
@@ -46,7 +49,7 @@ bytes; i24 is two's complement; coordinates and yards in eighths unless said oth
   Hubs (the planner's transport points and towns: hub to hub walks priced offline)
     hubs   list of node ids;  hx  H x [x i24][y i24]
     hps    (H + 1) x u16 into hpt;  hpt  u16 targets (hub indexes within HUB_REACH yd)
-    cfg    list of band configurations ("0123..." a zone index's band); hp_A / hp_H: one string per
+    cfg    list of configurations (a character per zone index: its band + 4 x drop tier, "0-9ab"); hp_A / hp_H: one per
            configuration, a u24 price (eighths) per (hub, target) pair in hps order, 0xFFFFFF none
   Locating
     tile   { size, x0, y0, nx, ny };  ts  (nx * ny + 1) x u24 into tl;  tl  u24 regions whose polygons touch
@@ -305,6 +308,9 @@ class Pack:
         self.put("es", u32(rg.start).tobytes(), "region graph")
         self.put("ed", rec(u24(rg.dst), u8(rg.ekind)), "region graph")
         self.put("ez", u8([rg.zone_ids[int(z)] for z in rg.ezone]).tobytes(), "region graph")
+        et = rg.edge_tier() if hasattr(rg, "efall") else np.zeros(rg.E, np.int8)
+        tall = np.nonzero(et > 0)[0]
+        self.put("dt", rec(u32(tall), u8(et[tall])) if len(tall) else b"", "region graph")
         cls = np.arange(16)
         road = (cls & N.C_ROAD) > 0
         for f, fac in enumerate(RG.FACTIONS):
@@ -358,7 +364,7 @@ class Pack:
                 size = 0
                 for gi in range(L["n"]):
                     k = int(L["cnt"][gi])
-                    for b in range(len(RG.BANDS)):
+                    for b in range(RG.NCFG):
                         if k == 0:
                             ix.append(NONE32)
                             continue
@@ -462,25 +468,27 @@ class Pack:
         self.put("hx", rec(i24(q(xy[:, 0])), i24(q(xy[:, 1]))) if H else b"", "hubs")
         self.put("hps", u16(hps).tobytes(), "hubs")
         self.put("hpt", u16([j for t in tg for j in t]).tobytes(), "hubs")
-        # band configurations: per level, and all free / all roads (the Fastest and Safest overrides)
+        # configurations: per level, mode (by level, Fastest, Safest) and drop tier (by level, or the one the player fixed)
         levels = RG.zone_levels()
         cfgs = []
         for lv in range(1, MAX_LEVEL + 1):
-            cfgs.append("".join(str(RG.band_for(lv, levels.get(int(z)))) for z in self.zones))
-        cfgs += ["0" * len(self.zones), "3" * len(self.zones)]
+            for mode in ("auto", "fastest", "safest"):
+                for tier in (None, 0, 1, 2):
+                    cfgs.append("".join(RG.CFG_DIGITS[RG.cfg_for(lv, levels.get(int(z)), mode, tier)] for z in self.zones))
+        cfgs += ["0" * len(self.zones)]
         cfgs = sorted(set(cfgs))
         self.out["cfg"] = cfgs
         xyv = N.f32(rg.vpt[:, :2])
         t0 = time.time()
         capped = 0
         for f, fac in enumerate(RG.FACTIONS):
-            pr = np.array([RG.class_price(b, fac) for b in range(len(RG.BANDS))])
+            pr = np.array([RG.class_price(b, fac) for b in range(RG.NCFG)])
             per = {}
             free_cfg = "0" * len(self.zones)
             free_vals = None
             # the free configuration first: every other one's pairs are capped by it (router.DETOUR_CAP)
             for cfg in [free_cfg] + [x for x in cfgs if x != free_cfg]:
-                bands = {z: int(ch) for z, ch in zip(self.zones, cfg)}
+                bands = {z: RG.CFG_DIGITS.index(ch) for z, ch in zip(self.zones, cfg)}
                 W = N.f32(rg.weights(bands, fac))
                 vals = []
                 for i in range(H):
@@ -501,7 +509,7 @@ class Pack:
                         zt = bands.get(int(rg.rzone[rt]), 0)
                         best = 1e30
                         for v, cls in ta.items():
-                            if dist[v] < 1e29:
+                            if dist[v] < RG.BIG / 2:
                                 best = min(best, float(dist[v]) + float(cls @ pr[zt]))
                         vals.append(NONE24 if best >= 1e29 else min(int(round(best * SCALE)), NONE24 - 1))
                 if cfg == free_cfg:
@@ -606,6 +614,8 @@ class Pack:
         self.out["instance"] = self.instance
         self.out["scale"] = SCALE
         self.out["offroad"] = list(RG.OFFROAD)
+        self.out["ncfg"] = RG.NCFG
+        self.out["dropTiers"] = list(RG.DROP_TIERS)
         self.out["swim"] = RG.SWIM
         self.out["hostile"] = RG.HOSTILE
         h = hashlib.sha1()

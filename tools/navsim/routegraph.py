@@ -13,6 +13,10 @@ Bands (one per zone and query): a yard of road costs 1, a yard off the road OFFR
 swum yard 1.5 times that, and a yard of hostile-town ground HOSTILE times all that. Lifts, drops and transitions cost
 their fixed yards in every band. Which band a zone gets comes from the character's level (band_for).
 
+Drop tiers: a drop taller than DROP_TIERS[tier] isn't taken (tier_for: by the level, as the bands; the player's setting
+can fix it). Every price below is per configuration k = band + 4 * tier (NCFG of them, cfg_for), so the overlays hold
+each tier's walks; a configuration's class prices are its band's (k % 4).
+
 Overlays (customizable route planning): each zone's regions are grown into cells of about CELL_POLYS polygons; a
 gate between two cells is split in two, one per side, joined by a free edge (the cut). For every cell and every
 (band, faction), the cheapest price between each pair of its boundary vertices; then the same per zone. A query
@@ -46,6 +50,9 @@ OFFROAD = (1.0, 1.67, 2.33, 3.0)       # off-road yard's price in each band (roa
 SWIM = 1.5
 HOSTILE = 10.0
 FACTIONS = ("Alliance", "Horde")
+DROP_TIERS = (15.0, 35.0, 55.0)        # yd: the tallest drop each tier takes (safe, some, trust me; gen_drops.TIERS)
+NCFG = len(BANDS) * len(DROP_TIERS)
+BIG = 1.0e7                            # a drop over the tier's height: priced out, and any price over BIG / 2 is none
 
 
 def zone_levels():
@@ -67,11 +74,37 @@ def band_for(level, lohi):
     return 2 if t < 0.5 else 1
 
 
+def tier_for(level, lohi):
+    """The drop tier for a character of `level` in a zone of level range lohi: under the range's middle safe (0), up to
+    its top some (1), at or over it trust me (2). A zone with no range: some; no level: safe. NavGround.TierFor."""
+    if level is None:
+        return 0
+    if lohi is None:
+        return 1
+    lo, hi = lohi
+    if level >= hi:
+        return 2
+    if level < (lo + hi) / 2.0:
+        return 0
+    return 1
+
+
+def cfg_for(level, lohi, mode="auto", tier=None):
+    """The configuration (band + 4 * tier) of a zone for a query: mode "auto" / "fastest" / "safest" as NavGround's,
+    tier the player's fixed drop tier (None: by level)."""
+    b = 0 if mode == "fastest" else 3 if mode == "safest" else band_for(level, lohi)
+    t = tier_for(level, lohi) if tier is None else tier
+    return b + len(BANDS) * t
+
+
+CFG_DIGITS = "0123456789ab"            # a configuration as one character of a hub configuration key
+
+
 def class_price(band, faction):
     """16-vector: the price of a yard of each polygon class (navgraph.C_* bits) in this band, for this faction."""
     out = np.zeros(16, np.float64)
     for c in range(16):
-        p = 1.0 if c & N.C_ROAD else OFFROAD[band]
+        p = 1.0 if c & N.C_ROAD else OFFROAD[band % len(BANDS)]
         if c & N.C_SWIM:
             p *= SWIM
         host = N.C_HOST_A if faction == "Alliance" else N.C_HOST_H
@@ -209,7 +242,7 @@ class RouteGraph:
                 cut_b += [v + 1, v]
         n_gate_v = len(vpt)
         # Annotation edges: a vertex at each end, in its region.
-        ann_a, ann_b, ann_w, ann_k, ann_name = [], [], [], [], []
+        ann_a, ann_b, ann_w, ann_k, ann_name, ann_fall = [], [], [], [], [], []
         for a_, b_, w_, k_, nm in zip(base.xa, base.xb, base.xw, base.xk, base.xname):
             va, vb = len(vpt), len(vpt) + 1
             for v, p in ((va, int(a_)), (vb, int(b_))):
@@ -222,6 +255,8 @@ class RouteGraph:
             ann_w.append(float(w_))
             ann_k.append(int(k_))
             ann_name.append(str(nm))
+            m_ = re.match(r"drop (\d+) yd", str(nm))
+            ann_fall.append(float(m_.group(1)) if m_ else 0.0)
         V = len(vpt)
         self.vpt = np.array(vpt, np.float64)
         self.vpoly = np.array(vpoly, np.int64)
@@ -279,10 +314,12 @@ class RouteGraph:
         ekind.append(np.array(ann_k, np.int8))
         ereg.append(np.full(na, -1))
         src, dst = np.concatenate(src), np.concatenate(dst)
+        efall = [np.zeros(len(src) - na), np.array(ann_fall, np.float64)]      # the annotation edges come last
         o = np.argsort(src, kind="stable")
         self.src, self.dst = src[o], dst[o].astype(np.int32)
         self.ecls = np.concatenate(ecls)[o]
         self.efix = np.concatenate(efix)[o].astype(np.float32)
+        self.efall = np.concatenate(efall)[o].astype(np.float32)      # a drop's fall in yards, 0 for every other edge
         self.ekind = np.concatenate(ekind)[o]
         self.ereg = np.concatenate(ereg)[o]
         self.ezone = np.where(self.ereg >= 0, rzone[np.maximum(self.ereg, 0)], self.vzone[self.src])
@@ -306,12 +343,23 @@ class RouteGraph:
 
     # ------------------------------------------------------------------ prices
 
+    def edge_tier(self):
+        """Each edge's drop tier: the least tier that takes it (0 for every edge that isn't a drop)."""
+        t = np.zeros(self.E, np.int8)
+        for k, h in enumerate(DROP_TIERS[:-1]):
+            t[self.efall > h] = k + 1
+        return t
+
     def costs(self):
-        """self.W[band, faction]: each edge's price."""
-        self.W = np.zeros((len(BANDS), 2, self.E), np.float32)
-        for b in range(len(BANDS)):
+        """self.W[configuration, faction]: each edge's price; BIG for a drop over the configuration's tier."""
+        if not hasattr(self, "efall"):
+            self.efall = np.zeros(self.E, np.float32)
+        self.W = np.zeros((NCFG, 2, self.E), np.float32)
+        et = self.edge_tier()
+        for b in range(NCFG):
+            out = (et > b // len(BANDS)).astype(np.float32) * BIG
             for f, fac in enumerate(FACTIONS):
-                self.W[b, f] = self.ecls @ class_price(b, fac).astype(np.float32) + self.efix
+                self.W[b, f] = self.ecls @ class_price(b, fac).astype(np.float32) + self.efix + out
 
     def weights(self, zone_band, faction):
         """Per-edge prices for a query: each edge in its zone's band (zone_band: dict zone -> band, default free)."""
@@ -361,13 +409,15 @@ class RouteGraph:
             boff = np.concatenate([[0], np.cumsum(cnt ** 2)[:-1]]).astype(np.int64)
             tot = int((cnt ** 2).sum())
             mats, hops = {}, {}
-            for b in range(len(BANDS)):
+            for b in range(NCFG):
                 for f in range(2):
                     out = np.zeros(tot, np.float32)
                     hp = np.zeros(tot, np.int32)
                     w = np.ascontiguousarray(self.W[b, f])
                     lib.ng_cliques(V, N.LL(self.start), N.I(self.dst), N.F(w), N.I(lab), n_, N.I(bstart),
                                    N.I(N.i32(bv)), N.LL(boff), N.F(out), N.I(hp), N.THREADS)
+                    hp[out >= BIG / 2] = 0
+                    out[out >= BIG / 2] = -1.0            # only by a drop over the tier: none
                     mats[(b, f)] = out
                     hops[(b, f)] = hp
             self.levels[name] = dict(lab=lab, bv=bv, bstart=bstart, boff=boff, cnt=cnt, mats=mats, hops=hops, n=n_)
@@ -426,7 +476,7 @@ class RouteGraph:
             uniq = 0
             seen = set()
             for f in range(2):
-                for b in range(len(BANDS)):
+                for b in range(NCFG):
                     m = L["mats"][(b, f)]
                     for c in range(L["n"]):
                         k = int(L["cnt"][c])
@@ -437,10 +487,10 @@ class RouteGraph:
                         if h not in seen:
                             seen.add(h)
                             uniq += k * k
-            hop = sum(int(L["hops"][(b, f)].sum()) for b in range(len(BANDS)) for f in range(2))
-            out["%s overlay, every band and faction" % name] = tot * len(BANDS) * 2 * 2
+            hop = sum(int(L["hops"][(b, f)].sum()) for b in range(NCFG) for f in range(2))
+            out["%s overlay, every band and faction" % name] = tot * NCFG * 2 * 2
             out["%s overlay, distinct matrices" % name] = uniq * 2
-            out["%s overlay, one faction" % name] = tot * len(BANDS) * 2
+            out["%s overlay, one faction" % name] = tot * NCFG * 2
             out["%s overlay corridors (3 B a hop), every band and faction" % name] = hop * 3
             out["%s boundary lists" % name] = len(L["bv"]) * 3
         return out

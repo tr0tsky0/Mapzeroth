@@ -226,6 +226,13 @@ function NavGround:Continent(instance)
     c.V, c.E, c.R, c.C = N.V, N.E, N.R, N.C
     c.cn, c.zn = N.cn, N.zn
     c.off = N.offroad
+    -- Drop tiers: overlays per configuration (band + 4 x tier), and the drops taller than a safe one (dt: [edge u32]
+    -- [tier u8]), which a query whose zone takes a lower tier leaves out. Packs from before them: 4, none.
+    c.ncfg = N.ncfg or 4
+    c.dropTier = {}
+    if c.ncfg > 4 and N.dt then
+        for k = 0, #N.dt / 5 - 1 do c.dropTier[U32(N.dt, k * 5)] = sbyte(N.dt, k * 5 + 5) end
+    end
     -- A* waypoints: fixed edges (drops, lifts, doors, transitions) that cover more ground than they cost. Packed (va:
     -- [ax i24][ay i24][bx i24][by i24][fix u24]), or found here in packs from before Stage 3b.
     c.viaA, c.viaB, c.viaC = {}, {}, {}
@@ -303,6 +310,8 @@ local function edgeKind(c, j) return sbyte(c.N.ed, j * 4 + 4) end
 
 -- The query's price of edge j: a + OFFROAD[band] * b, in the band of the edge's zone (ez).
 local function edgePrice(q, j, u)
+    local t = q.c.dropTier[j]
+    if t and t > q.tierOf[sbyte(q.ez, j + 1)] then return huge end     -- a drop taller than the zone's tier
     local s = q.ep
     local a1, a2, b1, b2 = sbyte(s, j * 4 + 1, j * 4 + 4)
     return ((a1 + a2 * 256) + q.offOf[sbyte(q.ez, j + 1)] * (b1 + b2 * 256)) / q.c.scale
@@ -1248,19 +1257,58 @@ function NavGround.BandFor(level, range)
     return t < 0.5 and 2 or 1
 end
 
--- Each zone index's band for a query: mode "auto" (by level), "fastest" (all free) or "safest" (all roads).
-function NavGround:Bands(c, level, mode)
-    local out, key = {}, {}
+-- Drop tiers (routegraph.DROP_TIERS): the tallest drop a walk takes in each. Safe drops do no harm; at about 65 yd a
+-- fall kills at full health.
+NavGround.DROP_TIERS = { 15, 35, 55 }
+NavGround.DROP_SETTING = { safe = 0, some = 1, trust = 2 }     -- the groundDrops option, bar "auto"
+NavGround.DROP_MARGIN = 0.1         -- of max health: a tier is taken only with its tallest fall's damage and this left
+
+-- routegraph.tier_for: under the zone's middle level safe (0), up to its top some (1), at or over it trust me (2).
+function NavGround.TierFor(level, range)
+    if not level then return 0 end
+    if not range then return 1 end
+    local lo, hi = range[1], range[2]
+    if level >= hi then return 2 end
+    if level < (lo + hi) / 2 then return 0 end
+    return 1
+end
+
+-- The share of max health a fall of `yards` takes (the emulators' formula: none under 14.57 yd, all by ~69 yd).
+function NavGround.FallDamage(yards)
+    if yards < 14.57 then return 0 end
+    return 0.018 * yards - 0.2426
+end
+
+-- The highest tier a character with this share of their health can take (2 when unknown).
+function NavGround.HealthTier(health)
+    if not health then return 2 end
+    for t = #NavGround.DROP_TIERS, 2, -1 do
+        if health >= NavGround.FallDamage(NavGround.DROP_TIERS[t]) + NavGround.DROP_MARGIN then return t - 1 end
+    end
+    return 0
+end
+
+local CFG_DIGITS = "0123456789ab"
+
+-- Each zone index's band for a query: mode "auto" (by level), "fastest" (all free) or "safest" (all roads); and its
+-- drop tier: `drops` { tier = the player's fixed tier (nil: by level), cap = the highest health allows }. Returns
+-- bands, the configuration key (a character per zone, pack.py's cfg), configurations (band + 4 x tier) and tiers.
+function NavGround:Bands(c, level, mode, drops)
+    local out, key, cfg, tiers = {}, {}, {}, {}
     local levels = addon.ZoneLevels or {}
+    local fixed, cap = drops and drops.tier, drops and drops.cap or 2
+    local tiered = (c.ncfg or 4) > 4
     for i, m in ipairs(c.zones) do
         local b
         if mode == "fastest" then b = 0
         elseif mode == "safest" then b = 3
         else b = NavGround.BandFor(level, levels[m]) end
-        out[i - 1] = b
-        key[i] = b
+        local t = 0
+        if tiered then t = math.min(fixed or NavGround.TierFor(level, levels[m]), cap) end
+        out[i - 1], cfg[i - 1], tiers[i - 1] = b, b + 4 * t, t
+        key[i] = CFG_DIGITS:sub(b + 4 * t + 1, b + 4 * t + 1)
     end
-    return out, table.concat(key)
+    return out, table.concat(key), cfg, tiers
 end
 
 -- ------------------------------------------------------------------------------------------------ the search
@@ -1271,19 +1319,21 @@ local function newQuery(c, opts)
     local f = opts.faction and factionLetter(opts.faction) or c.faction
     local F = c.fac[f]
     if not F then error("NavGround: no " .. f .. " prices loaded") end
-    local bands, key = NavGround:Bands(c, opts.level, opts.mode)
+    local bands, key, cfgs, tiers = NavGround:Bands(c, opts.level, opts.mode, opts.drops)
     local off = c.off or OFF_DEFAULT
     local offOf = {}
     for z, b in pairs(bands) do offOf[z] = off[b + 1] end
-    return { c = c, f = f, F = F, ep = F.ep, ez = c.N.ez, bandOf = bands, offOf = offOf, cfg = key, stats = {} }
+    return { c = c, f = f, F = F, ep = F.ep, ez = c.N.ez, bandOf = bands, offOf = offOf, cfgOf = cfgs, tierOf = tiers,
+             cfg = key, stats = {} }
 end
 
 NavGround.NewQuery, NavGround.PriceOf = newQuery, priceOf     -- for tests
 
--- An overlay row: (entries offset, count) of boundary vertex index bi in group g's block at level l ("c" / "z").
-local function overlayRow(q, l, g, band, bi)
+-- An overlay row: (entries offset, count) of boundary vertex index bi in group g's block at level l ("c" / "z"), in
+-- configuration cfg (band + 4 x drop tier).
+local function overlayRow(q, l, g, cfg, bi)
     local F, N = q.F, q.c.N
-    local po = U32(F[l .. "ix"], (g * 4 + band) * 4)
+    local po = U32(F[l .. "ix"], (g * q.c.ncfg + cfg) * 4)
     if po == NONE32 then return nil end
     local bs = N[l .. "bs"]
     local k = U16(bs, g * 2 + 2) - U16(bs, g * 2)
@@ -1429,7 +1479,7 @@ local function unpack(q, chain)
                     local cx = vCell(c, x)
                     local bi = vIx(c, x, "c")
                     if bi >= 0 then
-                        local pool, o, cnt = overlayRow(q, "c", cx, q.bandOf[vZone(c, x)] or 0, bi)
+                        local pool, o, cnt = overlayRow(q, "c", cx, q.cfgOf[vZone(c, x)] or 0, bi)
                         if pool then
                             for e = 0, cnt - 1 do
                                 local col = U16(pool, o + e * 5)
@@ -2158,6 +2208,7 @@ oneToMany = function(self, instance, a, targets, opts)
     local tsearch = clock()
     -- the search (relaxations written out: this loop is most of a long walk's time)
     local N, vi, es, ed, ep, ez, offOf, scale = c.N, c.N.vi, c.N.es, c.N.ed, q.ep, q.ez, q.offOf, c.scale
+    local dropTier, tierOf = c.dropTier, q.tierOf
     local settled, relaxed = 0, 0
     local open = 0
     for i = 1, #targets do if goals[i] then open = open + 1 end end
@@ -2217,7 +2268,7 @@ oneToMany = function(self, instance, a, targets, opts)
                 gu = (lvl == "c") and cu or zu
                 local bi = U16(vi, vio + (lvl == "c" and 17 or 19))
                 if bi ~= 65535 then
-                    local pool, o, cnt = overlayRow(q, lvl, gu, band[zu] or 0, bi)
+                    local pool, o, cnt = overlayRow(q, lvl, gu, q.cfgOf[zu] or 0, bi)
                     if pool then
                         local bv = N[lvl .. "bv"]
                         local b0 = U16(N[lvl .. "bs"], gu * 2)
@@ -2251,6 +2302,8 @@ oneToMany = function(self, instance, a, targets, opts)
                 elseif lvl == "z" then
                     skip = sbyte(vi, v * VI + 3) == gu
                 end
+                local t = dropTier[j]
+                if t and t > tierOf[sbyte(ez, j + 1)] then skip = true end      -- a drop taller than the zone's tier
                 if not skip then
                     local a1, a2, b1, b2 = sbyte(ep, j * 4 + 1, j * 4 + 4)
                     local nd = d + ((a1 + a2 * 256) + offOf[sbyte(ez, j + 1)] * (b1 + b2 * 256)) / scale
@@ -2410,9 +2463,13 @@ end
 -- ------------------------------------------------------------------------------------------------ hubs
 
 -- The hub-to-hub walk prices for a band configuration: hub index -> { [target index] = cost }, decoded once per key.
-function NavGround:HubPrices(c, level, mode, faction)
+function NavGround:HubPrices(c, level, mode, faction, drops)
     local f = faction and factionLetter(faction) or c.faction
-    local _, key = self:Bands(c, level, mode)
+    local _, key = self:Bands(c, level, mode, drops)
+    if drops and drops.cap and not (c.fac[f] and c.fac[f].hp and c.fac[f].hp[key]) then
+        -- packed per level, mode and fixed tier, not per health: an estimate, the walk itself keeps to the cap
+        _, key = self:Bands(c, level, mode, { tier = drops.tier })
+    end
     c.hubCache = c.hubCache or {}
     local ck = f .. key
     if c.hubCache.key == ck then return c.hubCache.prices end
@@ -2594,7 +2651,20 @@ function NavGround:QueryOpts(ctx)
     -- A ghost takes no fall damage and nothing attacks it: no reason to keep to roads (Shaun, 2026-12-13). Enemy
     -- ground is still priced as the faction's (the packed tables carry it).
     if ctx and ctx.ghost then mode = "fastest" end
-    return { level = ctx and ctx.level, mode = mode, faction = ctx and ctx.faction }
+    -- The drop tier: each zone's by the level, or the one the player fixed (groundDrops); never one the character's
+    -- health can't stand right now (ctx.health, else the player's). A ghost takes no fall damage: every drop.
+    local drops = { tier = NavGround.DROP_SETTING[addon.Options:Get("groundDrops") or "auto"] }
+    if ctx and ctx.ghost then
+        drops.tier = 2
+    else
+        local health = ctx and ctx.health
+        if health == nil and UnitHealth and UnitHealthMax then
+            local hm = UnitHealthMax("player")
+            if hm and hm > 0 then health = UnitHealth("player") / hm end
+        end
+        drops.cap = NavGround.HealthTier(health)
+    end
+    return { level = ctx and ctx.level, mode = mode, faction = ctx and ctx.faction, drops = drops }
 end
 
 local function worldOf(place)
@@ -2755,7 +2825,7 @@ function NavGround:WalkPrices(ctx, from, places)
     end
     if #targets == 0 then return nil end
     local opts = self:QueryOpts(ctx)
-    local _, bandKey = self:Bands(c, opts.level, opts.mode)
+    local _, bandKey = self:Bands(c, opts.level, opts.mode, opts.drops)
     local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey
     local near2 = self.NEAR * self.NEAR
     for k = #priceCache, 1, -1 do
@@ -2851,7 +2921,7 @@ function NavGround:HubWalks(ctx)
     local keys, list = {}, {}
     for inst, c in pairs(continents) do
         if c.fac[f] then
-            local _, k = self:Bands(c, opts.level, opts.mode)
+            local _, k = self:Bands(c, opts.level, opts.mode, opts.drops)
             keys[#keys + 1] = inst .. ":" .. f .. k
             list[#list + 1] = c
         end
@@ -2866,7 +2936,7 @@ function NavGround:HubWalks(ctx)
         self:Sliced(function()
             local out = {}
             for _, c in ipairs(list) do
-                local prices = self:HubPrices(c, opts.level, opts.mode, opts.faction)
+                local prices = self:HubPrices(c, opts.level, opts.mode, opts.faction, opts.drops)
                 if prices then
                     local hubs = c.N.hubs
                     for h, row in pairs(prices) do
@@ -2906,7 +2976,9 @@ function NavGround:StepLine(step, ctx, onDrawn)
     ctx = ctx or { level = UnitLevel and UnitLevel("player"), faction = UnitFactionGroup and UnitFactionGroup("player"),
                    ghost = UnitIsGhost and UnitIsGhost("player") or nil }
     local opts = self:QueryOpts(ctx)
-    local key = ("%s|%s|%s|%d"):format(tostring(opts.level), opts.mode, tostring(opts.faction), #step.path)
+    -- (the drop setting, not the health cap: health comes and goes, and the line stays as it was drawn)
+    local key = ("%s|%s|%s|%s|%d"):format(tostring(opts.level), opts.mode, tostring(opts.faction),
+        tostring(opts.drops and opts.drops.tier), #step.path)
     local g = step.ground
     if g and g.key == key then return g.done and g or nil end
     -- One search from the step's first point to its last. The planner's nodes between them are only how its graph
