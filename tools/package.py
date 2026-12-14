@@ -174,7 +174,7 @@ def nav_addons(problems):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--forever", required=True, metavar="VERSION", help="Mapzeroth_Forever.toc's ## Version")
-    parser.add_argument("--modern", required=True, metavar="VERSION", help="Mapzeroth_Mainline.toc's ## Version")
+    parser.add_argument("--modern", metavar="VERSION", help="Mapzeroth_Mainline.toc's ## Version; left out, a Forever-only package (no Mainline toc)")
     parser.add_argument("--out", default=str(ROOT / "dist"), help="where the zip goes (default: dist/)")
     parser.add_argument("--nav", action="store_true", help="also ship the ground routing data addons (Forever)")
     args = parser.parse_args()
@@ -182,6 +182,8 @@ def main():
 
     problems, tocs, union, new_tags = [], {}, [], []
     for ruleset in RULESETS:
+        if versions[ruleset] is None:
+            continue
         header, files = read_dev_toc(ruleset)
         toc, shipped = build_toc(ruleset, versions[ruleset], header, files, problems)
         tocs[ruleset] = toc
@@ -201,7 +203,7 @@ def main():
 
     out_dir = pathlib.Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = out_dir / f"{NAME}-{args.modern}-forever-{args.forever}.zip"
+    zip_path = out_dir / (f"{NAME}-{args.modern}-forever-{args.forever}.zip" if args.modern else f"{NAME}-forever-{args.forever}.zip")
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
         for ruleset, toc in tocs.items():
             z.writestr(f"{NAME}/{NAME}_{RULESETS[ruleset]['suffix']}.toc", "\r\n".join(toc) + "\r\n")
@@ -217,6 +219,8 @@ def main():
     size = zip_path.stat().st_size
     print(f"wrote {zip_path} ({len(union) + len(tocs) + len(ASSETS) + len(UNLISTED)} files, {size / 1024:.0f} KB)")
     for ruleset, rules in RULESETS.items():
+        if ruleset not in tocs:
+            continue
         print(f"  {NAME}_{rules['suffix']}.toc: {NAME} {versions[ruleset]}, {tocs[ruleset][0][3:]}")
     head = git("rev-parse", "--short", "HEAD").stdout.strip()
     print(f"tag {head} with: " + ", ".join(new_tags))
