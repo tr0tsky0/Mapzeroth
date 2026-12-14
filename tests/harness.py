@@ -219,6 +219,9 @@ def run_test(name, toc=None, modern=False, verbose=False):
     lua = new_runtime(toc, modern)
     path = ROOT / "tests" / f"{name}.lua"
     lua.execute(PRELUDE)
+    # The ground router's default differs between builds (a beta ships it on); the road-router tests want it off,
+    # and the tests for the router itself switch it on.
+    lua.execute('addon.Options:Set("groundRouter", false)')
     printed = []
     if verbose:
         printed = None

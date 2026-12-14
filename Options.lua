@@ -73,7 +73,7 @@ local definitions = {
     -- ground router (NavGround.lua, Forever, with its Mapzeroth_Nav<Continent> data addons) instead of RoadNet.
     -- groundMode is its road preference unless the route picker says Fastest: "auto" picks each zone's from the
     -- character's level, "safest" keeps to roads everywhere, "fastest" goes straight everywhere.
-    groundRouter = { default = false, boolean = true },
+    groundRouter = { default = true, boolean = true },
     groundMode = { default = "auto", choices = { auto = true, safest = true, fastest = true } },
 }
 
