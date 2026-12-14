@@ -75,6 +75,10 @@ local definitions = {
     -- character's level, "safest" keeps to roads everywhere, "fastest" goes straight everywhere.
     groundRouter = { default = true, boolean = true },
     groundMode = { default = "auto", choices = { auto = true, safest = true, fastest = true } },
+    -- How tall a drop off a ledge the ground router's walks take (NavGround.DROP_TIERS): "auto" by the level in each
+    -- zone (Shaun, 2026-12-14), or fixed: "safe" (no damage, 15 yd), "some" (35 yd), "trust" (55 yd). Never more than
+    -- the character's health can stand at the time.
+    groundDrops = { default = "auto", choices = { auto = true, safe = true, some = true, trust = true } },
 }
 
 -- "showPick_<key>": whether the picker offers that pick (a top pick or one of Nearest's) (Sections.lua names the

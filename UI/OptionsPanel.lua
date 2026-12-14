@@ -365,6 +365,13 @@ function OptionsPanel:Build()
                 return SLIDER_ROW
             end,
             function(y)
+                if addon.RULESET ~= "forever" then return 0 end         -- drops off ledges: Forever's walk data
+                widgets.drops = dropdownRow(y, "groundDrops", L["OPT_DROPS"], L["OPT_DROPS_DESC"], {
+                    { id = "auto", label = L["OPT_DROPS_AUTO"] }, { id = "safe", label = L["OPT_DROPS_SAFE"] },
+                    { id = "some", label = L["OPT_DROPS_SOME"] }, { id = "trust", label = L["OPT_DROPS_TRUST"] } })
+                return TOGGLE_ROW
+            end,
+            function(y)
                 widgets.assumeFlights = toggleRow(box, y, "assumeFlightsFound", L["OPT_ASSUME_FLIGHTS"], L["OPT_ASSUME_FLIGHTS_DESC"])
                 return TOGGLE_ROW
             end,
@@ -480,6 +487,7 @@ function OptionsPanel:Sync()
     widgets.theme:SetValue(Theme:Current() and Theme:Current().id or Options:Get("theme"))
     widgets.routeMap:SetValue(Options:Get("showRouteOnMap"))
     widgets.routeMinimap:SetValue(Options:Get("showRouteOnMinimap"))
+    if widgets.drops then widgets.drops:SetValue(Options:Get("groundDrops")) end
     widgets.assumeFlights:SetValue(Options:Get("assumeFlightsFound"))
     widgets.stepMarkers:SetValue(Options:Get("stepMarkers"))
     widgets.units:SetValue(Options:Get("units"))

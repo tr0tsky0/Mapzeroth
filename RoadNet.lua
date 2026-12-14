@@ -24,7 +24,8 @@ local addonName, addon = ...
 -- Drops (addon.RoadDrops, Data/Forever/Drops.lua, tools/roads/gen_drops.py) are the one way down a wall: a short fall
 -- off a ledge, walked from its top to its foot and never back, so a walk's way and length can differ by direction.
 -- The top of a drop taken carries `drop` (the fall in yards) among the points to draw. RoadNet.noDrops (set by
--- dump_geometry's pricing, TravelGraph) finds the way as if there were none.
+-- dump_geometry's pricing, TravelGraph) finds the way as if there were none. Drops.lua also holds taller falls, for
+-- the ground router (NavGround, by the character's level); RoadNet takes only those up to MAX_FALL, which do no harm.
 --
 -- The player picks OFFROAD in the route picker ("routeMode", MODES below): Safest keeps to roads, Fastest goes as
 -- straight as the walls allow. Walk times shipped in Geometry.lua are worked out for both (dump_geometry).
@@ -39,6 +40,7 @@ addon.RoadNet = RoadNet
 -- walk on the road unless leaving it saves a good deal; 1.1 leaves it wherever that is shorter.
 RoadNet.MODES = { safest = 2.4, fastest = 1.1 }
 RoadNet.DEFAULT_MODE = "safest"
+RoadNet.MAX_FALL = 15       -- yards: taller drops in Drops.lua (NavGround's) are left out
 RoadNet.MIN_WALK = 60        -- yards: a shorter walk is a straight line
 RoadNet.MAX_SNAP = 600       -- yards: road farther than this from either end isn't joined
 -- Water: a big lake (addon.RoadWater, hand-drawn shores) is swum, not run across. In choosing the way a yard of it
@@ -178,7 +180,7 @@ local function build(key)
             local nums, k = numbers(str)
             local yards, up = nums[1], nums[2]
             local r, c = nums[3], nums[4]
-            local count = (k - 4) / 2 + 1
+            local count = yards <= RoadNet.MAX_FALL and (k - 4) / 2 + 1 or 0
             local prev, top
             for i = 1, count do
                 if i > 1 then
