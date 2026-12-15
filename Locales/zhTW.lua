@@ -117,8 +117,6 @@ addon:RegisterLocale("zhTW", {
     OPT_ROUTE_MAP_DESC = "在世界地圖上繪製路線：步行為點線，飛行為虛線，搭船為實線，並為每一步編號。",
     OPT_ROUTE_MINIMAP = "在小地圖上顯示路線",
     OPT_ROUTE_MINIMAP_DESC = "跟隨旅程時在小地圖上繪製路線。",
-    OPT_ROUTE_PIN = "標記前方道路",
-    OPT_ROUTE_PIN_DESC = "跟隨旅程時，將地圖路徑點保持在路線前方不遠處，讓遊戲世界中的標記引導你前進。旅程結束前它會取代你自己的路徑點和任務標記。",
     OPT_MINIMAP_UNAVAILABLE = "此用戶端的小地圖無法顯示路線。",
     OPT_HIDE_MINIMAP  = "隱藏小地圖按鈕",
     OPT_HIDE_MINIMAP_DESC = "隱藏小地圖上的 Mapzeroth 按鈕。仍可用 /mapzeroth 開啟視窗。",

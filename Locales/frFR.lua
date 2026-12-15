@@ -118,8 +118,6 @@ addon:RegisterLocale("frFR", {
     OPT_ROUTE_MAP_DESC = "Trace votre itinéraire sur la carte du monde : en pointillés à pied, en tirets pour les vols, en trait plein pour les bateaux, chaque étape numérotée.",
     OPT_ROUTE_MINIMAP = "Afficher l'itinéraire sur la minicarte",
     OPT_ROUTE_MINIMAP_DESC = "Trace l'itinéraire sur la minicarte pendant que vous suivez un trajet.",
-    OPT_ROUTE_PIN = "Baliser le chemin devant vous",
-    OPT_ROUTE_PIN_DESC = "Place le point de passage de la carte un peu plus loin sur l'itinéraire pendant que vous suivez un trajet, pour que le marqueur dans le monde vous guide. Il remplace votre propre point de passage et le marqueur de quête jusqu'à la fin du trajet.",
     OPT_MINIMAP_UNAVAILABLE = "La minicarte de ce client ne peut pas afficher l'itinéraire.",
     OPT_HIDE_MINIMAP  = "Masquer le bouton de la minicarte",
     OPT_HIDE_MINIMAP_DESC = "Masque le bouton Mapzeroth de la minicarte. /mapzeroth ouvre toujours la fenêtre.",

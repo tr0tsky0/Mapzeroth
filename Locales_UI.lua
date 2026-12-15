@@ -123,8 +123,6 @@ addon:RegisterLocale("enUS", {
     OPT_ROUTE_MAP_DESC = "Draws your route on the world map: dotted on foot, dashed for flights, solid for boats, with each step numbered.",
     OPT_ROUTE_MINIMAP = "Show route on the minimap",
     OPT_ROUTE_MINIMAP_DESC = "Draws the route on the minimap while you follow a trip.",
-    OPT_ROUTE_PIN = "Pin the way ahead",
-    OPT_ROUTE_PIN_DESC = "Keeps the map waypoint a little way ahead along the route while you follow a trip, so the in-world marker leads you along it. It replaces your own waypoint and quest marker until the trip ends.",
     OPT_MINIMAP_UNAVAILABLE = "This client's minimap can't show the route.",
     OPT_HIDE_MINIMAP  = "Hide minimap button",
     OPT_HIDE_MINIMAP_DESC = "Hides the Mapzeroth button on the minimap. /mapzeroth still opens the window.",

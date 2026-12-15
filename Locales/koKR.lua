@@ -118,8 +118,6 @@ addon:RegisterLocale("koKR", {
     OPT_ROUTE_MAP_DESC = "세계 지도에 경로를 그립니다: 도보는 점선, 비행은 파선, 배는 실선으로 표시하고 각 단계에 번호를 붙입니다.",
     OPT_ROUTE_MINIMAP = "미니맵에 경로 표시",
     OPT_ROUTE_MINIMAP_DESC = "여행을 따라가는 동안 미니맵에 경로를 그립니다.",
-    OPT_ROUTE_PIN = "앞길 표시",
-    OPT_ROUTE_PIN_DESC = "여행을 따라가는 동안 지도 경유지를 경로를 따라 조금 앞에 두어, 월드의 표시가 길을 안내하게 합니다. 여행이 끝날 때까지 내 경유지와 퀘스트 표시를 대신합니다.",
     OPT_MINIMAP_UNAVAILABLE = "이 클라이언트의 미니맵에는 경로를 표시할 수 없습니다.",
     OPT_HIDE_MINIMAP  = "미니맵 버튼 숨기기",
     OPT_HIDE_MINIMAP_DESC = "미니맵의 Mapzeroth 버튼을 숨깁니다. /mapzeroth로는 계속 창을 열 수 있습니다.",

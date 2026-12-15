@@ -117,8 +117,6 @@ addon:RegisterLocale("ptBR", {
     OPT_ROUTE_MAP_DESC = "Desenha sua rota no mapa-múndi: pontilhada a pé, tracejada em voos, contínua em barcos, com cada etapa numerada.",
     OPT_ROUTE_MINIMAP = "Mostrar rota no minimapa",
     OPT_ROUTE_MINIMAP_DESC = "Desenha a rota no minimapa enquanto você segue uma viagem.",
-    OPT_ROUTE_PIN = "Marcar o caminho à frente",
-    OPT_ROUTE_PIN_DESC = "Mantém o ponto de referência do mapa um pouco à frente na rota enquanto você segue uma viagem, para que o marcador no mundo o guie por ela. Ele substitui seu próprio ponto de referência e o marcador de missão até a viagem terminar.",
     OPT_MINIMAP_UNAVAILABLE = "O minimapa deste cliente não pode mostrar a rota.",
     OPT_HIDE_MINIMAP  = "Ocultar o botão do minimapa",
     OPT_HIDE_MINIMAP_DESC = "Oculta o botão do Mapzeroth no minimapa. /mapzeroth ainda abre a janela.",

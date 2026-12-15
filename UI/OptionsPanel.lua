@@ -432,10 +432,6 @@ function OptionsPanel:Build()
                 return TOGGLE_ROW
             end,
             function(y)
-                widgets.routePin = toggleRow(box, y, "routePin", L["OPT_ROUTE_PIN"], L["OPT_ROUTE_PIN_DESC"])
-                return TOGGLE_ROW
-            end,
-            function(y)
                 widgets.dropTomTom = toggleRow(box, y, "dropRemovedTomTom", L["OPT_DROP_TOMTOM"], L["OPT_DROP_TOMTOM_DESC"])
                 return TOGGLE_ROW
             end,
@@ -503,7 +499,6 @@ function OptionsPanel:Sync()
     widgets.theme:SetValue(Theme:Current() and Theme:Current().id or Options:Get("theme"))
     widgets.routeMap:SetValue(Options:Get("showRouteOnMap"))
     widgets.routeMinimap:SetValue(Options:Get("showRouteOnMinimap"))
-    widgets.routePin:SetValue(Options:Get("routePin"))
     widgets.cooldownSaving.slider:SetValue(Options:Get("cooldownSaving"))
     widgets.cooldownSaving.value:SetText(widgets.cooldownSaving.format(Options:Get("cooldownSaving")))
     widgets.avoidTram:SetValue(Options:Get("avoidTram"))

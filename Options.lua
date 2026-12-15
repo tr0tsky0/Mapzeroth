@@ -38,7 +38,7 @@ local definitions = {
     showRouteOnMap = { default = true, boolean = true },                  -- the route drawn on the world map
     showRouteOnMinimap = { default = true, boolean = true },              -- and on the minimap, while following a trip
     -- The game's map waypoint kept a little way ahead on the route while following a trip, so its in-world marker
-    -- leads the way (UI/RoutePin.lua). Off by default: it takes the place of the player's own waypoint and quest marker.
+    -- leads the way (UI/RoutePin.lua). Shelved (Shaun, 2026-12-15): off, and not on the options page.
     routePin = { default = false, boolean = true },
     -- A flight point Mapzeroth hasn't seen a flight master's window about counts as found (FlightKnowledge.lua). Off on
     -- Forever, where nearly everyone starts a fresh character and has found nothing yet.
