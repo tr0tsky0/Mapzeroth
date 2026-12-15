@@ -91,7 +91,7 @@ addon:RegisterLocale("deDE", {
     OPT_AVOID_TRAM = "Tiefenbahn meiden",
     OPT_AVOID_TRAM_DESC = "Die Tiefenbahn wird nicht verwendet: von Sturmwind nach Eisenschmiede per Flug oder zu Fuß.",
     OPT_DROPS = "Sprünge von Kanten",
-    OPT_DROPS_DESC = "Wie tief ein Fußweg von einer Kante springen darf. Automatisch richtet sich nach deiner Stufe in jedem Gebiet: nur kurze, harmlose Sprünge, solange du unter der Mitte seines Stufenbereichs bist, Stürze bis etwa 35 Yards in der oberen Hälfte und bis etwa 55 Yards, sobald du sein oberes Ende erreicht hast. Ein hoher Sprung wird nur genommen, wenn deine Gesundheit den Sturz verkraftet.",
+    OPT_DROPS_DESC = "Wie tief ein Fußweg von einer Kante springen darf. Automatisch richtet sich nach deiner Stufe in jedem Gebiet: nur kurze, harmlose Sprünge, solange du unter der Mitte seines Stufenbereichs bist, Stürze bis etwa 35 Yards in der oberen Hälfte und bis etwa 55 Yards, sobald du sein oberes Ende erreicht hast.",
     OPT_DROPS_AUTO = "Automatisch",
     OPT_DROPS_SAFE = "Sicher (kein Schaden)",
     OPT_DROPS_SOME = "Etwas Schaden",

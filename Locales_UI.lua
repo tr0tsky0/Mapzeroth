@@ -83,7 +83,7 @@ addon:RegisterLocale("enUS", {
     OPT_AVOID_TRAM = "Avoid the Deeprun Tram",
     OPT_AVOID_TRAM_DESC = "Leave the tram out of routes: Stormwind to Ironforge goes by flight or on foot instead.",
     OPT_DROPS = "Drops off ledges",
-    OPT_DROPS_DESC = "How far down a walk may drop off a ledge. Automatic goes by your level in each zone: only short drops that do no harm while you're below the middle of its level range, falls of up to about 35 yards in its upper half, and up to about 55 yards once you've reached its top. A tall drop is only taken when your health can stand the fall.",
+    OPT_DROPS_DESC = "How far down a walk may drop off a ledge. Automatic goes by your level in each zone: only short drops that do no harm while you're below the middle of its level range, falls of up to about 35 yards in its upper half, and up to about 55 yards once you've reached its top.",
     OPT_DROPS_AUTO = "Automatic",
     OPT_DROPS_SAFE = "Safe (no damage)",
     OPT_DROPS_SOME = "Some damage",
