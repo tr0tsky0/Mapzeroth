@@ -2659,8 +2659,10 @@ function NavGround:QueryOpts(ctx)
     else
         local health = ctx and ctx.health
         if health == nil and UnitHealth and UnitHealthMax then
-            local hm = UnitHealthMax("player")
-            if hm and hm > 0 then health = UnitHealth("player") / hm end
+            -- Health can be a secret number (seen on Forever, 2026-12-15): unknown then, so no cap.
+            local h, hm = UnitHealth("player"), UnitHealthMax("player")
+            local secret = issecretvalue and (issecretvalue(h) or issecretvalue(hm))
+            if not secret and type(h) == "number" and type(hm) == "number" and hm > 0 then health = h / hm end
         end
         drops.cap = NavGround.HealthTier(health)
     end
