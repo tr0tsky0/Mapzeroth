@@ -442,7 +442,10 @@ local function showTripChoice()
     ui.roundTrip:SetShown(shown)
     ui.oneWay:SetChecked(not round)
     ui.roundTrip:SetChecked(round)
-    local modes = state.view == "route" and not state.pinned and addon.RoadBlocked ~= nil
+    -- Fastest / Safest: the road router's (Blocked.lua) or the ground router's road preference (a release has only it)
+    local NG = addon.NavGround
+    local modes = state.view == "route" and not state.pinned
+        and (addon.RoadBlocked ~= nil or (NG ~= nil and NG:Active()))
     local fastest = addon.RoadNet:Mode() == "fastest"
     ui.safest:SetShown(modes)
     ui.fastest:SetShown(modes)

@@ -56,6 +56,11 @@ RULESETS = {
 ASSETS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "Media").glob("*.tga"))            # shipped as they are: pictures the Lua names, which the .toc does not list
 UNLISTED = ["Bindings.xml"]                                                                         # read by the client from the folder by itself: the .toc does not list it
 LEGACY_TAGS = {"forever": "0.8.2", "modern": "2.0.5"}                                               # each game's last release before per-game tags
+# The road router's data (RoadNet.lua): unread once the ground router answers for Forever's walks (NavGround:Covers),
+# so a Forever release, which ships the ground router (--nav), leaves it out: about 3.4 MB of Lua memory (2026-12-15).
+# The dev .toc keeps it for the road-router tests and tools/dump_geometry.py.
+ROAD_DATA = {"Data\\Forever\\Blocked.lua", "Data\\Forever\\Drops.lua", "Data\\Forever\\Roads.lua",
+             "Data\\Forever\\CityPaths.lua"}
 NAV_ADDONS = {"EasternKingdoms": "Eastern Kingdoms", "Kalimdor": "Kalimdor", "ZephrasIsle": "Zephras Isle"}   # --nav: folder suffix -> title
 NAV_SOURCE = ROOT / "navdata"
 
@@ -185,6 +190,10 @@ def main():
         if versions[ruleset] is None:
             continue
         header, files = read_dev_toc(ruleset)
+        if ruleset == "forever":
+            if not args.nav:
+                problems.append("a Forever release ships the ground router: add --nav")
+            files = [f for f in files if f not in ROAD_DATA]
         toc, shipped = build_toc(ruleset, versions[ruleset], header, files, problems)
         tocs[ruleset] = toc
         union += [f for f in shipped if f not in union]
