@@ -2501,12 +2501,22 @@ local function trimWhenIdle()
     NavGround.idleAt = GetTime and GetTime() or nil
     if not (C_Timer and C_Timer.After) then return NavGround:Trim() end
     local mark = idleSince
-    C_Timer.After(NavGround.IDLE_TRIM, function()
-        if mark == idleSince and #runs == 0 then
-            NavGround:Trim()
-            NavGround.trimmedAt = GetTime and GetTime() or nil
+    local function check()
+        if mark ~= idleSince or #runs ~= 0 then return end
+        -- While a trip is followed its re-plans read the same regions again (a cold one cost 40% more time and 2.5x
+        -- the garbage): kept, up to REGION_BYTES, until the trip ends
+        local Nav = addon.Navigation
+        if Nav and Nav.IsActive and Nav:IsActive() then
+            for _, c in pairs(continents) do
+                if (c.rbytes or 0) > NavGround.REGION_BYTES then NavGround.Evict(c, NavGround.REGION_BYTES, true) end
+            end
+            C_Timer.After(NavGround.IDLE_TRIM, check)
+            return
         end
-    end)
+        NavGround:Trim()
+        NavGround.trimmedAt = GetTime and GetTime() or nil
+    end
+    C_Timer.After(NavGround.IDLE_TRIM, check)
 end
 
 local function step()
@@ -2934,7 +2944,9 @@ end
 -- seconds at RUN and its priced cost; nil until drawn. The first call starts the drawing over frames (each part of
 -- the step's path in turn); onDrawn() is called when it's done. A step drawn again after the options change is
 -- drawn afresh (the key).
-local recentLines = {}       -- the last few lines drawn, newest first (StepLine's stand-ins)
+local recentLines = {}       -- the last few lines drawn, newest first (StepLine's stand-ins, and reused as they are)
+local RECENT = 8             -- lines kept: a trip's walks, with a few to spare
+local REUSE = 1              -- yd: a line between spots this close to a drawn one's ends is that line
 
 -- The points to draw for a walk step: its ground line once drawn, else the one standing in for it, else nil.
 function NavGround:LinePoints(step)
@@ -2971,6 +2983,21 @@ function NavGround:StepLine(step, ctx, onDrawn)
     -- the player walks on, and every new plan's steps are new: without this, the road's way (RoadNet, which knows
     -- nothing of hostile towns) was what showed most of the time (Camp Mojache, Stage 3 in-game test).
     local sx, sy, ex, ey = parts[1][2], parts[1][3], parts[#parts][2], parts[#parts][3]
+    -- A line already drawn between the same two spots, in the same settings, is this one: a re-plan makes new steps
+    -- for walks whose ends didn't move (every walk after the first), and each was searched and drawn again.
+    for _, old in ipairs(recentLines) do
+        if old.key == key and old.c == parts[1][1] and abs(old.sx - sx) < REUSE and abs(old.sy - sy) < REUSE
+            and abs(old.ex - ex) < REUSE and abs(old.ey - ey) < REUSE then
+            g.points, g.seconds, g.cost, g.done = old.points, old.seconds, old.cost, true
+            NavGround.Trace("reused", step.text)
+            if onDrawn then
+                if C_Timer and C_Timer.After then C_Timer.After(0, function()
+                    if step.ground == g then onDrawn(step) end
+                end) else onDrawn(step) end
+            end
+            return g
+        end
+    end
     for _, old in ipairs(recentLines) do
         if old.key == key and old.c == parts[1][1] and abs(old.ex - ex) < 5 and abs(old.ey - ey) < 5
             and (old.sx - sx) ^ 2 + (old.sy - sy) ^ 2 <= NavGround.KEEP_LINE ^ 2 then
@@ -3031,8 +3058,9 @@ function NavGround:StepLine(step, ctx, onDrawn)
             })
             log[6] = nil
         end
-        tinsert(recentLines, 1, { key = key, c = parts[1][1], sx = sx, sy = sy, ex = ex, ey = ey, points = pts })
-        recentLines[5] = nil
+        tinsert(recentLines, 1, { key = key, c = parts[1][1], sx = sx, sy = sy, ex = ex, ey = ey, points = pts,
+            seconds = seconds, cost = cost })
+        recentLines[RECENT + 1] = nil
         if onDrawn then onDrawn(step) end
     end, function(err)
         g.failed = true

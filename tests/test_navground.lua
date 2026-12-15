@@ -96,6 +96,17 @@ check(names[1] == "line" and names[2] == "line" and names[3] ~= "line", "lines f
 
 NG:Drain()
 check(step2.ground.done and NG:LinePoints(step2) == step2.ground.points, "then its own line")
+-- A re-plan's step between the same two spots: that line, at once, with no job (and the step timed by it).
+local again = { method = "walk", path = { walked, b } }
+local retimed
+local reused = NG:StepLine(again, ctx, function(s) retimed = s end)
+check(reused and reused.done and reused.points == step2.ground.points and reused.cost == step2.ground.cost
+    and NG:Pending() == 0, "a line with the same ends is reused, not searched again")
+check(retimed == again, "and its step is timed by it")
+local other = { method = "walk", path = { { id = "G", world = { continent = 2991, x = walked.world.x + 5,
+    y = walked.world.y } }, b } }
+check(NG:StepLine(other, ctx) == nil and NG:Pending() == 1, "5 yd from its start: drawn afresh")
+NG:Drain()
 NG.manual = nil
 NG:ResetJobs()
 
