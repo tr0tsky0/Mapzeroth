@@ -282,7 +282,11 @@ local function draw(frame)
             if i == first and cut then p = cut end
             local ax, ay = toPixels(p.x, p.y)
             local bx, by = toPixels(q.x, q.y)
-            if bx ~= ax or by ~= ay then
+            -- A run with both ends past the same side of the minimap's square can't show: skipped before ClipShape,
+            -- which makes two tables a run (a ground line's hundreds of runs, ten times a second)
+            local off = (ax > radius and bx > radius) or (ax < -radius and bx < -radius)
+                or (ay > radius and by > radius) or (ay < -radius and by < -radius)
+            if not off and (bx ~= ax or by ~= ay) then
                 for _, part in ipairs(MapRoute.ClipShape(ax, ay, bx, by, radius, quarters)) do
                     -- Where the clipped run starts and ends along the line, in pixels, so the pattern stays on the ground.
                     local x1, y1, x2, y2 = part[1], part[2], part[3], part[4]
