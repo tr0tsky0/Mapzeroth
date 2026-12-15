@@ -76,8 +76,8 @@ local definitions = {
     groundRouter = { default = true, boolean = true },
     groundMode = { default = "auto", choices = { auto = true, safest = true, fastest = true } },
     -- How tall a drop off a ledge the ground router's walks take (NavGround.DROP_TIERS): "auto" by the level in each
-    -- zone (Shaun, 2026-12-14), or fixed: "safe" (no damage, 15 yd), "some" (35 yd), "trust" (55 yd). Never more than
-    -- the character's health can stand at the time.
+    -- zone (Shaun, 2026-12-14), or fixed: "safe" (no damage, 15 yd), "some" (35 yd), "trust" (55 yd). Health isn't
+    -- checked (Forever's is a secret number).
     groundDrops = { default = "auto", choices = { auto = true, safe = true, some = true, trust = true } },
 }
 

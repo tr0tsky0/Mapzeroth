@@ -1258,10 +1258,10 @@ function NavGround.BandFor(level, range)
 end
 
 -- Drop tiers (routegraph.DROP_TIERS): the tallest drop a walk takes in each. Safe drops do no harm; at about 65 yd a
--- fall kills at full health.
+-- fall kills at full health. Health isn't checked: Forever's UnitHealth is always a secret number, and players
+-- should know better than to jump at low health (Shaun, 2026-12-15).
 NavGround.DROP_TIERS = { 15, 35, 55 }
 NavGround.DROP_SETTING = { safe = 0, some = 1, trust = 2 }     -- the groundDrops option, bar "auto"
-NavGround.DROP_MARGIN = 0.1         -- of max health: a tier is taken only with its tallest fall's damage and this left
 
 -- routegraph.tier_for: under the zone's middle level safe (0), up to its top some (1), at or over it trust me (2).
 function NavGround.TierFor(level, range)
@@ -1273,30 +1273,15 @@ function NavGround.TierFor(level, range)
     return 1
 end
 
--- The share of max health a fall of `yards` takes (the emulators' formula: none under 14.57 yd, all by ~69 yd).
-function NavGround.FallDamage(yards)
-    if yards < 14.57 then return 0 end
-    return 0.018 * yards - 0.2426
-end
-
--- The highest tier a character with this share of their health can take (2 when unknown).
-function NavGround.HealthTier(health)
-    if not health then return 2 end
-    for t = #NavGround.DROP_TIERS, 2, -1 do
-        if health >= NavGround.FallDamage(NavGround.DROP_TIERS[t]) + NavGround.DROP_MARGIN then return t - 1 end
-    end
-    return 0
-end
-
 local CFG_DIGITS = "0123456789ab"
 
 -- Each zone index's band for a query: mode "auto" (by level), "fastest" (all free) or "safest" (all roads); and its
--- drop tier: `drops` { tier = the player's fixed tier (nil: by level), cap = the highest health allows }. Returns
+-- drop tier: `drops` { tier = the player's fixed tier (nil: by level) }. Returns
 -- bands, the configuration key (a character per zone, pack.py's cfg), configurations (band + 4 x tier) and tiers.
 function NavGround:Bands(c, level, mode, drops)
     local out, key, cfg, tiers = {}, {}, {}, {}
     local levels = addon.ZoneLevels or {}
-    local fixed, cap = drops and drops.tier, drops and drops.cap or 2
+    local fixed = drops and drops.tier
     local tiered = (c.ncfg or 4) > 4
     for i, m in ipairs(c.zones) do
         local b
@@ -1304,7 +1289,7 @@ function NavGround:Bands(c, level, mode, drops)
         elseif mode == "safest" then b = 3
         else b = NavGround.BandFor(level, levels[m]) end
         local t = 0
-        if tiered then t = math.min(fixed or NavGround.TierFor(level, levels[m]), cap) end
+        if tiered then t = fixed or NavGround.TierFor(level, levels[m]) end
         out[i - 1], cfg[i - 1], tiers[i - 1] = b, b + 4 * t, t
         key[i] = CFG_DIGITS:sub(b + 4 * t + 1, b + 4 * t + 1)
     end
@@ -2466,10 +2451,6 @@ end
 function NavGround:HubPrices(c, level, mode, faction, drops)
     local f = faction and factionLetter(faction) or c.faction
     local _, key = self:Bands(c, level, mode, drops)
-    if drops and drops.cap and not (c.fac[f] and c.fac[f].hp and c.fac[f].hp[key]) then
-        -- packed per level, mode and fixed tier, not per health: an estimate, the walk itself keeps to the cap
-        _, key = self:Bands(c, level, mode, { tier = drops.tier })
-    end
     c.hubCache = c.hubCache or {}
     local ck = f .. key
     if c.hubCache.key == ck then return c.hubCache.prices end
@@ -2651,21 +2632,10 @@ function NavGround:QueryOpts(ctx)
     -- A ghost takes no fall damage and nothing attacks it: no reason to keep to roads (Shaun, 2026-12-13). Enemy
     -- ground is still priced as the faction's (the packed tables carry it).
     if ctx and ctx.ghost then mode = "fastest" end
-    -- The drop tier: each zone's by the level, or the one the player fixed (groundDrops); never one the character's
-    -- health can't stand right now (ctx.health, else the player's). A ghost takes no fall damage: every drop.
+    -- The drop tier: each zone's by the level, or the one the player fixed (groundDrops). A ghost takes no fall
+    -- damage: every drop.
     local drops = { tier = NavGround.DROP_SETTING[addon.Options:Get("groundDrops") or "auto"] }
-    if ctx and ctx.ghost then
-        drops.tier = 2
-    else
-        local health = ctx and ctx.health
-        if health == nil and UnitHealth and UnitHealthMax then
-            -- Health can be a secret number (seen on Forever, 2026-12-15): unknown then, so no cap.
-            local h, hm = UnitHealth("player"), UnitHealthMax("player")
-            local secret = issecretvalue and (issecretvalue(h) or issecretvalue(hm))
-            if not secret and type(h) == "number" and type(hm) == "number" and hm > 0 then health = h / hm end
-        end
-        drops.cap = NavGround.HealthTier(health)
-    end
+    if ctx and ctx.ghost then drops.tier = 2 end
     return { level = ctx and ctx.level, mode = mode, faction = ctx and ctx.faction, drops = drops }
 end
 
@@ -2978,7 +2948,6 @@ function NavGround:StepLine(step, ctx, onDrawn)
     ctx = ctx or { level = UnitLevel and UnitLevel("player"), faction = UnitFactionGroup and UnitFactionGroup("player"),
                    ghost = UnitIsGhost and UnitIsGhost("player") or nil }
     local opts = self:QueryOpts(ctx)
-    -- (the drop setting, not the health cap: health comes and goes, and the line stays as it was drawn)
     local key = ("%s|%s|%s|%s|%d"):format(tostring(opts.level), opts.mode, tostring(opts.faction),
         tostring(opts.drops and opts.drops.tier), #step.path)
     local g = step.ground

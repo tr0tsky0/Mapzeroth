@@ -85,7 +85,7 @@ addon:RegisterLocale("ptBR", {
     OPT_REAGENT_SAVING = "Economia mínima para gastar um reagente",
     OPT_REAGENT_SAVING_DESC = "Um feitiço que consome um reagente (a runa de um teleporte de mago) só é usado se economizar pelo menos esse tempo.",
     OPT_DROPS = "Saltos de beiradas",
-    OPT_DROPS_DESC = "De que altura uma caminhada pode pular de uma beirada. Automático depende do seu nível em cada zona: só saltos curtos sem dano enquanto você estiver abaixo do meio da faixa de níveis, quedas de até cerca de 35 jardas na metade superior e de até cerca de 55 jardas quando você atingir o topo. Um salto alto só é usado se sua vida aguentar a queda.",
+    OPT_DROPS_DESC = "De que altura uma caminhada pode pular de uma beirada. Automático depende do seu nível em cada zona: só saltos curtos sem dano enquanto você estiver abaixo do meio da faixa de níveis, quedas de até cerca de 35 jardas na metade superior e de até cerca de 55 jardas quando você atingir o topo.",
     OPT_DROPS_AUTO = "Automático",
     OPT_DROPS_SAFE = "Seguro (sem dano)",
     OPT_DROPS_SOME = "Algum dano",

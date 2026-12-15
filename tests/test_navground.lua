@@ -186,32 +186,18 @@ check(NG:QueryOpts(ctx).mode == "fastest", "the picker's Fastest overrides it")
 addon.Options:Set("routeMode", "safest")
 addon.Options:Set("groundMode", "auto")
 
--- Drop tiers (Shaun, 2026-12-14): how tall a drop a walk takes, by the level in each zone, or fixed by groundDrops;
--- never more than the health can stand.
+-- Drop tiers (Shaun, 2026-12-14): how tall a drop a walk takes, by the level in each zone, or fixed by groundDrops.
 check(NG.TierFor(10, { 20, 30 }) == 0 and NG.TierFor(26, { 20, 30 }) == 1 and NG.TierFor(30, { 20, 30 }) == 2
     and NG.TierFor(60, { 20, 30 }) == 2, "tiers: under the middle safe, the upper half some, at the top trust me")
 check(NG.TierFor(nil, { 20, 30 }) == 0 and NG.TierFor(30, nil) == 1, "no level: safe; a zone with no range: some")
-check(NG.FallDamage(14) == 0 and NG.FallDamage(69) > 0.99, "fall damage: none to ~14.6 yd, all by ~69 yd")
-check(NG.HealthTier(1) == 2 and NG.HealthTier(0.8) == 1 and NG.HealthTier(0.4) == 0 and NG.HealthTier(nil) == 2,
-    "health: full takes every tier, 80% up to some, 40% only safe drops")
-check(NG:QueryOpts({ level = 30, health = 1 }).drops.tier == nil, "auto: no fixed tier")
+check(NG:QueryOpts({ level = 30 }).drops.tier == nil, "auto: no fixed tier")
 addon.Options:Set("groundDrops", "some")
-local qo = NG:QueryOpts({ level = 30, health = 0.3 })
-check(qo.drops.tier == 1 and qo.drops.cap == 0, "a fixed tier, and the health's cap beside it")
+check(NG:QueryOpts({ level = 30 }).drops.tier == 1, "a fixed tier")
 check(NG:QueryOpts({ level = 30, ghost = true }).drops.tier == 2, "a ghost drops any height")
-do  -- the player's health a secret number (Forever, 2026-12-15): unknown, no cap, no error
-    local SECRET = {}
-    local rh, rm, rs = UnitHealth, UnitHealthMax, issecretvalue
-    UnitHealth, UnitHealthMax = function() return SECRET end, function() return 3568 end
-    issecretvalue = function(v) return v == SECRET end
-    local ok, got = pcall(NG.QueryOpts, NG, { level = 30 })
-    check(ok and got.drops.cap == 2, "secret health: no cap, no error: " .. tostring(ok and got.drops.cap or got))
-    UnitHealth, UnitHealthMax, issecretvalue = rh, rm, rs
-end
 addon.Options:Set("groundDrops", "auto")
 if c.ncfg > 4 then
-    local bands, key, cfgs, tiers = NG:Bands(c, 60, "auto", { tier = 2, cap = 1 })
-    check(tiers[0] == 1 and cfgs[0] == bands[0] + 4 and #key == #c.zones, "the cap wins over the fixed tier")
+    local bands, key, cfgs, tiers = NG:Bands(c, 60, "auto", { tier = 1 })
+    check(tiers[0] == 1 and cfgs[0] == bands[0] + 4 and #key == #c.zones, "the fixed tier in every zone")
     local _, k0 = NG:Bands(c, 60, "auto", { tier = 0 })
     local _, k2 = NG:Bands(c, 60, "auto", { tier = 2 })
     check(k0 ~= k2 and c.fac.A.hp[k0] and c.fac.A.hp[k2], "each tier its own hub prices")

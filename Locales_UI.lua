@@ -79,7 +79,7 @@ addon:RegisterLocale("enUS", {
     OPT_REAGENT_SAVING      = "Least time saved to spend a reagent",
     OPT_REAGENT_SAVING_DESC = "A spell that uses up a reagent (a mage teleport's rune) is only used when it saves at least this much time over going without it.",
     OPT_DROPS = "Drops off ledges",
-    OPT_DROPS_DESC = "How far down a walk may drop off a ledge. Automatic goes by your level in each zone: only short drops that do no harm while you're below the middle of its level range, falls of up to about 35 yards in its upper half, and up to about 55 yards once you've reached its top. A tall drop is only taken when your health can stand the fall.",
+    OPT_DROPS_DESC = "How far down a walk may drop off a ledge. Automatic goes by your level in each zone: only short drops that do no harm while you're below the middle of its level range, falls of up to about 35 yards in its upper half, and up to about 55 yards once you've reached its top.",
     OPT_DROPS_AUTO = "Automatic",
     OPT_DROPS_SAFE = "Safe (no damage)",
     OPT_DROPS_SOME = "Some damage",

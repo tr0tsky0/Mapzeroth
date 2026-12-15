@@ -86,7 +86,7 @@ addon:RegisterLocale("frFR", {
     OPT_REAGENT_SAVING = "Gain minimal pour dépenser un composant",
     OPT_REAGENT_SAVING_DESC = "Un sort qui consomme un composant (la rune d'une téléportation de mage) n'est utilisé que s'il fait gagner au moins ce temps.",
     OPT_DROPS = "Sauts depuis les corniches",
-    OPT_DROPS_DESC = "De quelle hauteur un trajet à pied peut sauter d'une corniche. Automatique dépend de votre niveau dans chaque zone : seulement de petits sauts sans dégâts tant que vous êtes sous le milieu de sa tranche de niveaux, des chutes jusqu'à environ 35 mètres dans sa moitié haute, et jusqu'à environ 55 mètres une fois son plafond atteint. Un grand saut n'est pris que si votre santé supporte la chute.",
+    OPT_DROPS_DESC = "De quelle hauteur un trajet à pied peut sauter d'une corniche. Automatique dépend de votre niveau dans chaque zone : seulement de petits sauts sans dégâts tant que vous êtes sous le milieu de sa tranche de niveaux, des chutes jusqu'à environ 35 mètres dans sa moitié haute, et jusqu'à environ 55 mètres une fois son plafond atteint.",
     OPT_DROPS_AUTO = "Automatique",
     OPT_DROPS_SAFE = "Sûr (sans dégâts)",
     OPT_DROPS_SOME = "Quelques dégâts",
