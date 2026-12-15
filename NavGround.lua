@@ -38,7 +38,8 @@ NavGround.STRIDE = 0              -- corners between far shortcuts tried after g
 NavGround.REGION_BYTES = 10 * 1024 * 1024   -- decoded regions kept up to about this much memory (least recently used
                                             -- go first), and none once no job is left (Trim)
 NavGround.QUERY_BYTES = 20 * 1024 * 1024    -- ... but a query keeps what it decoded (Evict) only up to this much
-NavGround.REGION_BYTE_SCALE = 1.64 -- the estimate against collectgarbage: 48 corpus routes held 29.4 MB where it said 17.9
+NavGround.REGION_BYTE_SCALE = 2.05 -- the estimate against collectgarbage: 3,001 Eastern Kingdoms regions held 35.9 MB
+                                   -- where 1.64 said 28.8 (flat arrays, 2026-12-15)
 
 local CONTINENTS = { [0] = "EasternKingdoms", [1] = "Kalimdor", [2991] = "ZephrasIsle" }
 NavGround.CONTINENTS = CONTINENTS
