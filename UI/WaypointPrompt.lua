@@ -220,6 +220,7 @@ function WaypointPrompt:OnWaypointChanged()
     local id = waypoint and waypoint.id
     if id == seen then return end
     seen = id
+    if addon.RoutePin and addon.RoutePin.quiet then return end     -- the player's own, put back as a route pin goes
     if waypointShown() then self:Hide() end
     local mode = addon.Options:Get("waypointRoute")
     if not (waypoint and ready) or mode == "off" then return end
@@ -235,7 +236,11 @@ end
 local function trackedQuest()
     local track = C_SuperTrack
     local id = track and track.GetSuperTrackedQuestID and track.GetSuperTrackedQuestID()
-    return id ~= 0 and id or nil
+    if id == 0 or id == nil then
+        -- Our route pin is tracked in its place (UI/RoutePin.lua): still the one followed.
+        return addon.RoutePin and addon.RoutePin:HeldQuest() or nil
+    end
+    return id
 end
 
 -- The quest followed changed (Core.lua, SUPER_TRACKING_CHANGED). A new one is routed to, or asked about, by the

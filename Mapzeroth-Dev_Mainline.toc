@@ -101,6 +101,7 @@ UI\QuickSearch.lua
 UI\MinimapButton.lua
 UI\MapButton.lua
 UI\Navigator.lua
+UI\RoutePin.lua
 UI\PinDistance.lua
 UI\WaypointPrompt.lua
 UI\Corpse.lua

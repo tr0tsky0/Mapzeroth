@@ -119,6 +119,8 @@ addon:RegisterLocale("deDE", {
     OPT_ROUTE_MAP_DESC = "Zeichnet Eure Route auf die Weltkarte: gepunktet zu Fuß, gestrichelt für Flüge, durchgezogen für Schiffe, jeder Schritt nummeriert.",
     OPT_ROUTE_MINIMAP = "Route auf der Minikarte anzeigen",
     OPT_ROUTE_MINIMAP_DESC = "Zeichnet die Route auf die Minikarte, während Ihr einer Reise folgt.",
+    OPT_ROUTE_PIN = "Den Weg voraus markieren",
+    OPT_ROUTE_PIN_DESC = "Setzt den Kartenwegpunkt während einer Reise immer ein Stück voraus auf die Route, sodass die Markierung in der Spielwelt Euch entlangführt. Er ersetzt Euren eigenen Wegpunkt und die Questmarkierung, bis die Reise endet.",
     OPT_MINIMAP_UNAVAILABLE = "Die Minikarte dieses Clients kann die Route nicht anzeigen.",
     OPT_HIDE_MINIMAP  = "Minikarten-Knopf verbergen",
     OPT_HIDE_MINIMAP_DESC = "Verbirgt den Mapzeroth-Knopf an der Minikarte. /mapzeroth öffnet das Fenster weiterhin.",

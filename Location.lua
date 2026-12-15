@@ -122,6 +122,7 @@ function addon:GetWaypoint()
     local x, y
     if position.GetXY then x, y = position:GetXY() else x, y = position.x, position.y end
     if not (x and y) then return nil end
+    if addon.RoutePin and addon.RoutePin:Owns(point.uiMapID, x, y) then return nil end     -- our pin on the route ahead
     return addon:PlaceAt(point.uiMapID, x, y, "WAYPOINT")
 end
 
@@ -161,6 +162,8 @@ function addon:GetQuestTarget(questID)
     if questID == nil then
         local track = C_SuperTrack
         questID = track and track.GetSuperTrackedQuestID and track.GetSuperTrackedQuestID()
+        -- Our route pin is tracked in its place (UI/RoutePin.lua): still the one followed.
+        if (not questID or questID == 0) and addon.RoutePin then questID = addon.RoutePin:HeldQuest() end
     end
     if not questID or questID == 0 then return nil end
     local mapID, x, y = questSpot(questID)

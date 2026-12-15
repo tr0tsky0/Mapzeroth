@@ -107,6 +107,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         addon.Panel:Init()
         addon.MinimapButton:Init()
         addon.MinimapButton:SyncCompartment()
+        addon.RoutePin:Init()
         -- Which flight was chosen: the navigator wants to know where it goes (a post-hook: it changes nothing).
         if type(TakeTaxiNode) == "function" and not addon.takeTaxiHooked then
             addon.takeTaxiHooked = true

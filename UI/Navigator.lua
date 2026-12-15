@@ -37,6 +37,7 @@ end
 -- Each update of the trip goes to the panel, and to the Daylight UI plugin when that is loaded (nil: no trip now).
 local function tripUpdate(model)
     addon.Panel:OnTripUpdate(model)
+    if addon.RoutePin then addon.RoutePin:OnTrip(model) end
     if addon.DaylightPlugin then addon.DaylightPlugin:OnTrip(model) end
 end
 

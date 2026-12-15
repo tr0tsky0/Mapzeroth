@@ -347,6 +347,46 @@ function Navigation:Pointer()
     return walkPointer(step, self:Sample())
 end
 
+-- Where the game's waypoint goes for the step being followed (UI/RoutePin.lua): mapID, x, y, and the step's number (a
+-- new number is a new step). A walk with a line to follow (road or ground router): the spot `ahead` yards on along it
+-- from the player, or a drop's edge if one comes first, never past the line's end; off the line, or with none, the
+-- walk's end. A portal, or a boat not yet underway: where it's boarded. Nothing for the rest (a flight, a hearthstone:
+-- the player is already where they start). On the player's map where the spot can be placed there, else the node's own.
+function Navigation:PinSpot(sample, ahead)
+    if not active or active.finished or active.offRoute then return nil end
+    local step = active.steps[active.index]
+    if not (step and sample and sample.mapID and sample.x) then return nil end
+    local kind, node = kindOf(step.method), nil
+    if kind == "walk" then
+        local line = roadLine(step, sample.mapID)
+        if line then
+            local xScale, yScale = yardsPerUnit(sample.mapID)
+            local px, py = sample.x * xScale, sample.y * yScale
+            local last = line.n - 1
+            local i, t, d = nearestOn(line, px, py, math.max(1, line.at - SEARCH_BACK), math.min(last, line.at + SEARCH_AHEAD))
+            if d > OFF_ROAD * OFF_ROAD then i, t, d = nearestOn(line, px, py, 1, last) end
+            if d <= OFF_ROAD * OFF_ROAD then
+                local s = line.along[i] + t * (line.along[i + 1] - line.along[i])
+                local tx, ty
+                for j = i, line.n do
+                    if line.along[j] > s + ahead then break end
+                    if line.drop[j] and line.along[j] >= s - DROP_PAST then tx, ty = line.x[j], line.y[j]; break end
+                end
+                if not tx then tx, ty = pointAlong(line, s + ahead, i) end
+                return sample.mapID, tx / xScale, ty / yScale, active.index
+            end
+        end
+        node = nodeOf(step.nodeID)
+    elseif kind == "portal" or (kind == "transport" and not (active.state and active.state.underway)) then
+        node = nodeOf(step.fromID)
+    end
+    if not node then return nil end
+    local x, y = Navigation.MapPoint(node, sample.mapID)
+    if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then return sample.mapID, x, y, active.index end
+    if node.mapID then return node.mapID, node.x, node.y, active.index end
+    return nil
+end
+
 -- Time aboard a boat or zeppelin, from leaving the dock: the edge's `ride` where it has one. The step's own time
 -- is the plan's, which also counts the average wait for it to come in.
 local function rideOf(step)

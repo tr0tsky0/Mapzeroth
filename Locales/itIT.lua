@@ -118,6 +118,8 @@ addon:RegisterLocale("itIT", {
     OPT_ROUTE_MAP_DESC = "Disegna il percorso sulla mappa del mondo: punteggiato a piedi, tratteggiato per i voli, continuo per le navi, con ogni passo numerato.",
     OPT_ROUTE_MINIMAP = "Mostra il percorso sulla minimappa",
     OPT_ROUTE_MINIMAP_DESC = "Disegna il percorso sulla minimappa mentre segui un viaggio.",
+    OPT_ROUTE_PIN = "Segna la strada davanti",
+    OPT_ROUTE_PIN_DESC = "Tiene il punto di riferimento della mappa un po' più avanti sul percorso mentre segui un viaggio, così l'indicatore nel mondo ti guida lungo di esso. Sostituisce il tuo punto di riferimento e l'indicatore della missione fino alla fine del viaggio.",
     OPT_MINIMAP_UNAVAILABLE = "La minimappa di questo client non può mostrare il percorso.",
     OPT_HIDE_MINIMAP  = "Nascondi il pulsante della minimappa",
     OPT_HIDE_MINIMAP_DESC = "Nasconde il pulsante di Mapzeroth sulla minimappa. /mapzeroth apre comunque la finestra.",
