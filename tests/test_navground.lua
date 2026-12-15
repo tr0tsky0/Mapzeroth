@@ -199,6 +199,15 @@ addon.Options:Set("groundDrops", "some")
 local qo = NG:QueryOpts({ level = 30, health = 0.3 })
 check(qo.drops.tier == 1 and qo.drops.cap == 0, "a fixed tier, and the health's cap beside it")
 check(NG:QueryOpts({ level = 30, ghost = true }).drops.tier == 2, "a ghost drops any height")
+do  -- the player's health a secret number (Forever, 2026-12-15): unknown, no cap, no error
+    local SECRET = {}
+    local rh, rm, rs = UnitHealth, UnitHealthMax, issecretvalue
+    UnitHealth, UnitHealthMax = function() return SECRET end, function() return 3568 end
+    issecretvalue = function(v) return v == SECRET end
+    local ok, got = pcall(NG.QueryOpts, NG, { level = 30 })
+    check(ok and got.drops.cap == 2, "secret health: no cap, no error: " .. tostring(ok and got.drops.cap or got))
+    UnitHealth, UnitHealthMax, issecretvalue = rh, rm, rs
+end
 addon.Options:Set("groundDrops", "auto")
 if c.ncfg > 4 then
     local bands, key, cfgs, tiers = NG:Bands(c, 60, "auto", { tier = 2, cap = 1 })
