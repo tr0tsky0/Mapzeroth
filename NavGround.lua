@@ -376,8 +376,10 @@ function NavGround:Trim()
     end
 end
 
--- A region's polygons, decoded: { p0, np, x, y, z (corner coordinates), pv[i] = { corner, ... },
--- pc[i] = class, pl[i] = { edge, neighbour, flags, bmin, bmax, ... } (5 per link) }, polygon p = p0 + i - 1.
+-- A region's polygons, decoded: { p0, np, x, y, z (corner coordinates), pc[i] = class, cv (every polygon's corners,
+-- in turn; polygon i's are cv[co[i] + 1 .. co[i + 1]]), ls (every polygon's links, 2 numbers each: the neighbour,
+-- then flags + 256 * bmin + 65536 * bmax, the flags byte as packed (its low 3 bits the edge); polygon i's are links
+-- lo[i] .. lo[i + 1] - 1, link k at ls[k * 2 + 1], ls[k * 2 + 2]) }, polygon p = p0 + i - 1.
 local function region(c, r)
     local R = c.rcache[r]
     if R then return R end
@@ -385,8 +387,8 @@ local function region(c, r)
     local fine = c.N.fine
     local o = U32(c.N.ro, r * 4)
     local o1 = U32(c.N.ro, r * 4 + 4)
-    R = { r = r, p0 = regionFirst(c, r), np = 0, x = {}, y = {}, z = {}, pv = {}, pc = {}, pl = {}, cen = {},
-        px = {}, py = {}, pz = {} }
+    R = { r = r, p0 = regionFirst(c, r), np = 0, x = {}, y = {}, z = {}, cv = {}, co = { 0 }, pc = {}, ls = {},
+        lo = { 0 }, cen = {}, px = {}, py = {}, pz = {} }
     if o1 > o then
         local sc = c.scale
         local nc, np = U16(fine, o), U16(fine, o + 2)
@@ -404,41 +406,43 @@ local function region(c, r)
         local wide = nc >= 256
         R.np = np
         local est = 400 + nc * 48
+        -- flat: a polygon's corners and links in one array each for the region, not a table per polygon (half the
+        -- garbage a drawn line made, 2026-12-15)
+        local CV, CO, LS, LO, PC = R.cv, R.co, R.ls, R.lo, R.pc
+        local nco, nlk = 0, 0
         for i = 1, np do
             local h = sbyte(fine, o + 1)
             o = o + 1
             local nv = h % 8
-            R.pc[i] = (h - nv) / 8
-            local vs
+            PC[i] = (h - nv) / 8
             if wide then
-                vs = {}
                 for k = 1, nv do
-                    vs[k] = U16(fine, o) + 1
+                    CV[nco + k] = U16(fine, o) + 1
                     o = o + 2
                 end
             else
-                vs = { sbyte(fine, o + 1, o + nv) }     -- one call for the polygon's corners
-                for k = 1, nv do vs[k] = vs[k] + 1 end
+                for k = 1, nv do CV[nco + k] = sbyte(fine, o + k) + 1 end
                 o = o + nv
             end
-            R.pv[i] = vs
+            nco = nco + nv
+            CO[i + 1] = nco
             local nl = sbyte(fine, o + 1)
             o = o + 1
-            local ls = {}
             for k = 0, nl - 1 do
                 local fl, n1, n2, n3 = sbyte(fine, o + 1, o + 4)
                 local nb = n1 + n2 * 256 + n3 * 65536
                 o = o + 4
-                local edge = fl % 8
                 local bmin, bmax = 0, 0
                 if fl >= 32 then
                     bmin, bmax = sbyte(fine, o + 1, o + 2)
                     o = o + 2
                 end
-                ls[k * 5 + 1], ls[k * 5 + 2], ls[k * 5 + 3], ls[k * 5 + 4], ls[k * 5 + 5] = edge, nb, fl, bmin, bmax
+                local b = (nlk + k) * 2
+                LS[b + 1], LS[b + 2] = nb, fl + 256 * bmin + 65536 * bmax
             end
-            R.pl[i] = ls
-            est = est + 144 + (nv + 5 * nl) * 16
+            nlk = nlk + nl
+            LO[i + 1] = nlk
+            est = est + 16 + (nv + 2 * nl) * 16
             Tick()
         end
         R.bytes = est * NavGround.REGION_BYTE_SCALE
@@ -495,15 +499,16 @@ local function polyVerts(c, p)
     R.used = useTick
     local xs = R.px[i]
     if xs then return xs, R.py[i], R.pz[i] end
-    local vs = R.pv[i]
-    local more = (192 + #vs * 48) * NavGround.REGION_BYTE_SCALE
+    local c0, CV = R.co[i], R.cv
+    local nv = R.co[i + 1] - c0
+    local more = (192 + nv * 48) * NavGround.REGION_BYTE_SCALE
     R.bytes = R.bytes + more
     c.rbytes = (c.rbytes or 0) + more
     local ys, zs = {}, {}
     xs = {}
     local X, Y, Z = R.x, R.y, R.z
-    for k = 1, #vs do
-        local v = vs[k]
+    for k = 1, nv do
+        local v = CV[c0 + k]
         xs[k], ys[k], zs[k] = X[v], Y[v], Z[v]
     end
     R.px[i], R.py[i], R.pz[i] = xs, ys, zs
@@ -527,34 +532,41 @@ local function polyCentre(c, p)
     local R, i = poly(c, p)
     local cen = R.cen[i]
     if not cen then
-        local vs = R.pv[i]
+        local c0, CV = R.co[i], R.cv
+        local nv = R.co[i + 1] - c0
         local sx, sy, sz = 0, 0, 0
-        for k = 1, #vs do
-            local v = vs[k]
+        for k = 1, nv do
+            local v = CV[c0 + k]
             sx, sy, sz = sx + R.x[v], sy + R.y[v], sz + R.z[v]
         end
-        cen = { sx / #vs, sy / #vs, sz / #vs }
+        cen = { sx / nv, sy / nv, sz / nv }
         R.cen[i] = cen
     end
     return cen
 end
 
--- Polygon p's links: the flat list { edge, neighbour, flags, bmin, bmax, ... }.
+-- Polygon p's links: its region's flat list (ls) and the range of its links, k0 .. k1 - 1 (link k: neighbour ls[k * 2 + 1], linkMeta ls[k * 2 + 2]).
 local function polyLinks(c, p)
     local R, i = poly(c, p)
-    return R.pl[i]
+    return R.ls, R.lo[i], R.lo[i + 1]
+end
+
+-- Polygon i's corners e and e + 1 (0-based, wrapping) in region R: corner indexes into R.x, R.y, R.z.
+local function edgeCorners(R, i, e)
+    local c0 = R.co[i]
+    local nv = R.co[i + 1] - c0
+    return R.cv[c0 + e + 1], R.cv[c0 + (e + 1) % nv + 1]
 end
 
 -- The portal of link k (0-based) of polygon p, as Detour's getPortalPoints gives it: left, right (x, y, z each).
 local function linkPortal(c, p, ls, k)
     local R, i = poly(c, p)
-    local vs = R.pv[i]
-    local e = ls[k * 5 + 1]
-    local va, vb = vs[e + 1], vs[(e + 1) % #vs + 1]
+    local e = ls[k * 2 + 2] % 8
+    local va, vb = edgeCorners(R, i, e)
     local ax, ay, az, bx, by, bz = R.x[va], R.y[va], R.z[va], R.x[vb], R.y[vb], R.z[vb]
-    local fl = ls[k * 5 + 3]
+    local fl = ls[k * 2 + 2] % 256
     if fl >= 32 then
-        local t0, t1 = ls[k * 5 + 4] / 255, ls[k * 5 + 5] / 255
+        local t0, t1 = floor(ls[k * 2 + 2] / 256) % 256 / 255, floor(ls[k * 2 + 2] / 65536) / 255
         return ax + (bx - ax) * t0, ay + (by - ay) * t0, az + (bz - az) * t0,
             ax + (bx - ax) * t1, ay + (by - ay) * t1, az + (bz - az) * t1
     end
@@ -563,9 +575,9 @@ end
 
 -- Detour's getPortalPoints(from, to): the first link of `from` to `to`.
 local function portal(c, from, to)
-    local ls = polyLinks(c, from)
-    for k = 0, #ls / 5 - 1 do
-        if ls[k * 5 + 2] == to then return linkPortal(c, from, ls, k) end
+    local ls, k0, k1 = polyLinks(c, from)
+    for k = k0, k1 - 1 do
+        if ls[k * 2 + 1] == to then return linkPortal(c, from, ls, k) end
     end
     return nil
 end
@@ -576,19 +588,17 @@ local function portalMid(c, p, q)
     for pass = 1, 2 do
         local a, b = p, q
         if pass == 2 then a, b = q, p end
-        local ls = polyLinks(c, a)
-        for k = 0, #ls / 5 - 1 do
-            local fl = ls[k * 5 + 3]
-            if ls[k * 5 + 2] == b and fl % 16 >= 8 then
+        local ls, k0, k1 = polyLinks(c, a)
+        for k = k0, k1 - 1 do
+            local fl = ls[k * 2 + 2] % 256
+            if ls[k * 2 + 1] == b and fl % 16 >= 8 then
                 local R, i = poly(c, a)
-                local vs = R.pv[i]
-                local e = ls[k * 5 + 1]
-                local va, vb = vs[e + 1], vs[(e + 1) % #vs + 1]
+                local va, vb = edgeCorners(R, i, ls[k * 2 + 2] % 8)
                 local t
                 if fl % 32 < 16 then
                     t = 0
                 elseif fl >= 32 then
-                    t = (ls[k * 5 + 4] + ls[k * 5 + 5]) / 510
+                    t = (floor(ls[k * 2 + 2] / 256) % 256 + floor(ls[k * 2 + 2] / 65536)) / 510
                 else
                     t = 0.5
                 end
@@ -861,20 +871,19 @@ end
 -- nil (a wall).
 local function rayNext(c, cur, ax, ay, bx, by, tmax, smax)
     do
-        local ls = polyLinks(c, cur)
+        local ls, k0, k1 = polyLinks(c, cur)
         local nxt
-        for k = 0, #ls / 5 - 1 do
-            if ls[k * 5 + 1] == smax then
-                local fl = ls[k * 5 + 3]
+        for k = k0, k1 - 1 do
+            if ls[k * 2 + 2] % 8 == smax then
+                local fl = ls[k * 2 + 2] % 256
                 if fl % 32 < 16 or fl < 32 then
-                    nxt = ls[k * 5 + 2]
+                    nxt = ls[k * 2 + 1]
                     break
                 end
                 -- a partial tile-border link: the hit must fall inside its part of the edge
                 local R, i = poly(c, cur)
-                local vs = R.pv[i]
-                local va, vb = vs[smax + 1], vs[(smax + 1) % #vs + 1]
-                local s0, s1 = ls[k * 5 + 4] / 255, ls[k * 5 + 5] / 255
+                local va, vb = edgeCorners(R, i, smax)
+                local s0, s1 = floor(ls[k * 2 + 2] / 256) % 256 / 255, floor(ls[k * 2 + 2] / 65536) / 255
                 local lx, ly, rx, ry = R.x[va], R.y[va], R.x[vb], R.y[vb]
                 local hx, hy = ax + (bx - ax) * tmax, ay + (by - ay) * tmax
                 -- Detour compares along the edge's axis (tile borders are axis-aligned)
@@ -886,7 +895,7 @@ local function rayNext(c, cur, ax, ay, bx, by, tmax, smax)
                 end
                 if lo > hi then lo, hi = hi, lo end
                 if h >= lo and h <= hi then
-                    nxt = ls[k * 5 + 2]
+                    nxt = ls[k * 2 + 1]
                     break
                 end
             end
@@ -960,9 +969,9 @@ end
 -- The polygons a corner lies in (2D, within 0.05 yd): polygon p and those of its neighbours under the point.
 local function ends(c, p, x, y)
     local set = { [p] = true }
-    local ls = polyLinks(c, p)
-    for k = 0, #ls / 5 - 1 do
-        local nb = ls[k * 5 + 2]
+    local ls, k0, k1 = polyLinks(c, p)
+    for k = k0, k1 - 1 do
+        local nb = ls[k * 2 + 1]
         if dist2d(c, nb, x, y) < 0.05 then set[nb] = true end
     end
     return set
@@ -1062,10 +1071,10 @@ local function candidates(c, x, y, z, r)
             B = {}
             local X, Y = R.x, R.y
             for i = 1, R.np do
-                local vs = R.pv[i]
+                local c0, CV = R.co[i], R.cv
                 local x0, x1, y0, y1 = huge, -huge, huge, -huge
-                for k = 1, #vs do
-                    local vx, vy = X[vs[k]], Y[vs[k]]
+                for k = c0 + 1, R.co[i + 1] do
+                    local vx, vy = X[CV[k]], Y[CV[k]]
                     if vx < x0 then x0 = vx end
                     if vx > x1 then x1 = vx end
                     if vy < y0 then y0 = vy end
@@ -1111,9 +1120,9 @@ function NavGround:Snap(c, x, y, z, prefer, far)
     if prefer then
         local d, h = dist2d(c, prefer, x, y)
         if d < 0.05 then return prefer, { x, y, h }, 0 end
-        local ls = polyLinks(c, prefer)
-        for k = 0, #ls / 5 - 1 do
-            local nb = ls[k * 5 + 2]
+        local ls, k0, k1 = polyLinks(c, prefer)
+        for k = k0, k1 - 1 do
+            local nb = ls[k * 2 + 1]
             local d2, h2 = dist2d(c, nb, x, y)
             if d2 < 0.05 then return nb, { x, y, h2 }, 0 end
         end
@@ -1164,9 +1173,9 @@ local function regionCorridor(c, r, s, t)
         local d, _, u = H:pop()
         if u == t then break end
         if d <= dist[u] then
-            local ls = polyLinks(c, u)
-            for k = 0, #ls / 5 - 1 do
-                local v = ls[k * 5 + 2]
+            local ls, k0, k1 = polyLinks(c, u)
+            for k = k0, k1 - 1 do
+                local v = ls[k * 2 + 1]
                 if v >= lo and v <= hi then
                     local w = c.fw and c.fw[u * 4194304 + v]
                     if not w then
@@ -1578,10 +1587,10 @@ local function dsearch(q, regs, pa, a, pb, b, band, guide)
             PU[ou + 6] = true
             settled = settled + 1
             if u == pb then break end
-            local ls = polyLinks(c, u)
+            local ls, k0, k1 = polyLinks(c, u)
             local ux, uy, uz, gu = PU[ou + 3], PU[ou + 4], PU[ou + 5], PU[ou + 1]
-            for k = 0, #ls / 5 - 1 do
-                local v = ls[k * 5 + 2]
+            for k = k0, k1 - 1 do
+                local v = ls[k * 2 + 1]
                 local PV, ov = slot(v)
                 if not PV[ov + 6] then
                     local inside = PV[ov + 7]

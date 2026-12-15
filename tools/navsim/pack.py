@@ -147,8 +147,18 @@ _SPECIAL = re.compile(rb'[\\"\n\r\x00\x1a]')
 
 def lua_bytes(b):
     """A Lua 5.1 string literal holding exactly these bytes: raw, but for the quote, backslash, line breaks, NUL and
-    ^Z, written as three-digit escapes."""
-    return b'"' + _SPECIAL.sub(lambda m: b"\\%03d" % m.group()[0], b) + b'"'
+    ^Z, written as decimal escapes. The shortest one ("\0" for a NUL) only where the next byte is ASCII and no digit:
+    Lua would read a following digit as part of the escape, and lupa's Lua 5.1 read a byte over 0x7F as one too
+    ("escape sequence too large"). The files come out a fifth smaller and load about 15% faster (2026-12-15)."""
+    n = len(b)
+
+    def esc(m):
+        v, at = m.group()[0], m.end()
+        nxt = b[at] if at < n else 0x22
+        if nxt < 0x80 and not (0x30 <= nxt <= 0x39):
+            return b"\\%d" % v
+        return b"\\%03d" % v
+    return b'"' + _SPECIAL.sub(esc, b) + b'"'
 
 
 def lua_value(v):
