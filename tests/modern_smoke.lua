@@ -182,7 +182,7 @@ do
         check(not (edge.requirements and edge.requirements.mapArtID), "no edge keeps a mapArtID requirement")
         if edge.inPhase then gated = gated + 1 end
     end
-    check(gated == 25, "25 edges are gated on a phase (18 from the old data, Azuremyst's portal to present Darkshore, the three portals to Undercity on each side of Tirisfal): " .. gated)
+    check(gated == 21, "21 edges are gated on a phase (18 from the old data, Azuremyst's portal to present Darkshore, Orgrimmar's portal to Undercity on each side of Tirisfal): " .. gated)
 end
 
 -- Abilities (Data/Modern/Abilities.lua): a real Mage teleport seeds the
@@ -1269,6 +1269,15 @@ do
     described = kinds(addon.Journey:Plan(addon.Journey:Build(mage, { id = "START_NAGRAND_UC2", mapID = 107, x = 0.5, y = 0.5 }), "UNDERCITY"))
     check(described:find("TIRISFAL_ZIDORMI_PRESENT", 1, true) and described:find("phaseswitch", 1, true),
         "and Teleport: Undercity then Zidormi, with the past known: " .. described)
+    -- Grom'gol's and Vengeance Landing's portals still land by present Zidormi from the past (rechecked 2026-12-16).
+    for _, from in ipairs({ "PORTAL_GROMGOL_UNDERCITY", "PORTAL_VENGEANCE_LANDING_UNDERCITY" }) do
+        local outs = {}
+        for _, e in ipairs(session.graph.adjacency[from] or {}) do
+            if e.method == "portal" then outs[#outs + 1] = e end
+        end
+        check(#outs == 1 and outs[1].to == "TIRISFAL_ZIDORMI_PRESENT" and outs[1].overridesPhase and not outs[1].inPhase,
+            from .. " lands only by present Zidormi, whatever your phase")
+    end
     local outbound = addon.Journey:Plan(addon.Journey:Build(horde, { id = "START_UC_ORG", mapID = 90, x = 0.66, y = 0.44 }), "ORGRIMMAR_PORTAL_ROOM_UPPER")
     described = kinds(outbound)
     check(described:find("portal>ORGRIMMAR_PORTAL_ROOM_UPPER", 1, true), "back by the tower's portal: " .. described)

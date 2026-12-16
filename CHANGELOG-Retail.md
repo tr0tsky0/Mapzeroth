@@ -1,5 +1,10 @@
 # Changelog: Mapzeroth for Retail
 
+## Unreleased
+
+### Fixed
+- **Portals to Undercity from Grom'gol and Vengeance Landing** land by Zidormi in present Tirisfal whatever side you're on, as they do in game. Only Orgrimmar's portal lands on your own side.
+
 ## 2.7.0
 
 ### Added
