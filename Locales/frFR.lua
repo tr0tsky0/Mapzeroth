@@ -384,6 +384,7 @@ addon:RegisterLocale("frFR", {
     NEWS_SHOW = "Montrez-moi",
     NEWS_OK = "Compris",
     NEWS_GUIDE = "Une visite guidée de Mapzeroth : la fenêtre, la fenêtre de trajet, les quêtes et les options, en une minute environ.",
+    NEWS_GROUND = "Les trajets à pied suivent le vrai terrain : ils contournent falaises, murs et montagnes, passent ponts et tunnels, et sont tracés là où vous marcherez.",
     OPT_ABOUT_TOUR = "Faire la visite",
     OPT_ABOUT_TOUR_HINT = "Commence à la fermeture des options.",
 })

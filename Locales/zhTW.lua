@@ -383,6 +383,7 @@ addon:RegisterLocale("zhTW", {
     NEWS_SHOW = "帶我看看",
     NEWS_OK = "知道了",
     NEWS_GUIDE = "Mapzeroth 導覽：主視窗、行程視窗、任務和設定，大約一分鐘。",
+    NEWS_GROUND = "步行路線沿真實地形規劃：繞開懸崖、城牆和山脈，走橋樑和隧道，依你實際要走的路繪製。",
     OPT_ABOUT_TOUR = "開始導覽",
     OPT_ABOUT_TOUR_HINT = "關閉設定後開始。",
 })

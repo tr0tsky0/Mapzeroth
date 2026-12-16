@@ -385,6 +385,7 @@ addon:RegisterLocale("deDE", {
     NEWS_SHOW = "Zeig es mir",
     NEWS_OK = "Verstanden",
     NEWS_GUIDE = "Eine geführte Tour durch Mapzeroth: das Fenster, das Reisefenster, Quests und die Einstellungen, in etwa einer Minute.",
+    NEWS_GROUND = "Laufwege folgen dem echten Gelände: um Klippen, Mauern und Berge herum, über Brücken und durch Tunnel, so gezeichnet, wie Ihr lauft.",
     OPT_ABOUT_TOUR = "Tour starten",
     OPT_ABOUT_TOUR_HINT = "Beginnt, wenn Ihr die Einstellungen schließt.",
 })

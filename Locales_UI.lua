@@ -380,6 +380,7 @@ addon:RegisterLocale("enUS", {
     NEWS_SHOW         = "Show me",
     NEWS_OK           = "Got it",
     NEWS_GUIDE        = "A guided tour of Mapzeroth: the window, the trip window, quests and the settings, in about a minute.",
+    NEWS_GROUND       = "Walking routes follow the real ground: round cliffs, walls and mountains, over bridges and through tunnels, drawn the way you'll walk.",
     OPT_ABOUT_TOUR    = "Take the tour",
     OPT_ABOUT_TOUR_HINT = "Starts when you close the settings.",
 }, true)

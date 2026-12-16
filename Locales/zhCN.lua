@@ -383,6 +383,7 @@ addon:RegisterLocale("zhCN", {
     NEWS_SHOW = "带我看看",
     NEWS_OK = "知道了",
     NEWS_GUIDE = "Mapzeroth 导览：主窗口、行程窗口、任务和设置，大约一分钟。",
+    NEWS_GROUND = "步行路线沿真实地形规划：绕开悬崖、城墙和山脉，走桥梁和隧道，按你实际要走的路绘制。",
     OPT_ABOUT_TOUR = "开始导览",
     OPT_ABOUT_TOUR_HINT = "关闭设置后开始。",
 })

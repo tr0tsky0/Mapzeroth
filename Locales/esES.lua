@@ -384,6 +384,7 @@ local strings = {
     NEWS_SHOW = "Muéstramelo",
     NEWS_OK = "Entendido",
     NEWS_GUIDE = "Un recorrido guiado por Mapzeroth: la ventana, la ventana de viaje, las misiones y la configuración, en un minuto.",
+    NEWS_GROUND = "Las rutas a pie siguen el terreno real: rodean acantilados, muros y montañas, cruzan puentes y túneles, y se dibujan por donde caminarás.",
     OPT_ABOUT_TOUR = "Hacer el recorrido",
     OPT_ABOUT_TOUR_HINT = "Empieza al cerrar la configuración.",
 }

@@ -384,6 +384,7 @@ addon:RegisterLocale("koKR", {
     NEWS_SHOW = "보여 주세요",
     NEWS_OK = "확인",
     NEWS_GUIDE = "Mapzeroth 둘러보기: 창, 이동 창, 퀘스트, 설정을 1분 정도에.",
+    NEWS_GROUND = "도보 경로가 실제 지형을 따릅니다: 절벽, 벽, 산을 돌아가고 다리와 터널을 지나며, 실제로 걸을 길로 그려집니다.",
     OPT_ABOUT_TOUR = "둘러보기",
     OPT_ABOUT_TOUR_HINT = "설정을 닫으면 시작합니다.",
 })

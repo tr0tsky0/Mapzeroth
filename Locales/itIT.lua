@@ -384,6 +384,7 @@ addon:RegisterLocale("itIT", {
     NEWS_SHOW = "Mostrami",
     NEWS_OK = "Capito",
     NEWS_GUIDE = "Un tour guidato di Mapzeroth: la finestra, la finestra di viaggio, le missioni e le impostazioni, in circa un minuto.",
+    NEWS_GROUND = "I percorsi a piedi seguono il terreno reale: aggirano scogliere, mura e montagne, passano su ponti e in gallerie, tracciati dove camminerai.",
     OPT_ABOUT_TOUR = "Fai il tour",
     OPT_ABOUT_TOUR_HINT = "Inizia quando chiudi le impostazioni.",
 })

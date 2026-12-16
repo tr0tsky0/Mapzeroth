@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.10.0 (Forever) and 2.7.0 (Retail)
+
+### Added
+- **Forever: walks on the real ground.** Walking routes are now found on the game's own walkable ground for Eastern Kingdoms, Kalimdor and Zephras Isle, so they go round cliffs, walls, ridges and buildings, over bridges and through tunnels, and the line on the map and minimap follows the way you'll actually walk. The ground data comes as three extra addons (Mapzeroth ground data: Eastern Kingdoms, Kalimdor and Zephras Isle) that load on their own for the continent you're on, after the loading screen. Leave them enabled.
+- **Forever: drops off ledges.** A walk can drop off a ledge where that's quicker. How far is set by your level in each zone: only harmless drops while you're below the middle of its level range, up to about 35 yards in its upper half, and up to about 55 yards at its top. A new Drops off ledges setting picks one for everywhere instead.
+- **Forever: engineering transporters.** Routes use the EZ-Thro, SAF-T and Field Transporters to Gadgetzan, Everlook and Mount Hyjal while they have a charge left, and the Dimensional Transporter to Mount Hyjal with Engineering.
+- **Retail: Winter Veil's sleigh.** While the Feast of Winter Veil is on, routes to the Greench daily in Hillsbrad Foothills can take Father Winter's Helper's sleigh from Ironforge or Orgrimmar (one way).
+- **A guided tour.** A one-minute tour that lights up one part of Mapzeroth at a time: the window, the trip window, quests and the settings. New players are offered it, and it's on the settings' About page any time. After an update with something worth knowing, a short What's New box says so once.
+- **Settings: cooldowns and the tram.** Set the least time a hearthstone, transporter or other long cooldown (10 minutes or more) must save before a route uses it (3 minutes by default), and leave the Deeprun Tram out of routes altogether.
+
+### Changed
+- **Forever: Safest keeps to roads only near them.** Away from roads (Mount Hyjal, say) it walks the straight way, and it never goes more than half as far again as Fastest to stay on a road. Both avoid the other faction's towns and capitals; neutral towns are fine.
+- **Forever: corpse runs** are drawn the fastest way.
+- **Taking a flight the route doesn't have** plans again as you take off, with that flight as the first step, and nothing re-plans while you're in the air.
+- **Forever: three zone crossings** moved to where the walkable way really crosses the zone line.
+- **Forever: less memory.** The old road data is no longer shipped.
+
+### Fixed
+- **Picker: book and rank quests** found by search say "Fishing Quest" or "Cooking Book" instead of an internal name.
+- **Guided tour with Daylight UI's quest tracker** says to right-click a quest there for Route with Mapzeroth.
 ## 1.9.0 (Forever) and 2.6.0 (Retail)
 
 ### Added

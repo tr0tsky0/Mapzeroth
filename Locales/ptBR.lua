@@ -383,6 +383,7 @@ addon:RegisterLocale("ptBR", {
     NEWS_SHOW = "Mostrar",
     NEWS_OK = "Entendi",
     NEWS_GUIDE = "Um tour guiado pelo Mapzeroth: a janela, a janela de viagem, as missões e as configurações, em cerca de um minuto.",
+    NEWS_GROUND = "As rotas a pé seguem o terreno real: contornam penhascos, muros e montanhas, passam por pontes e túneis, e são desenhadas por onde você vai andar.",
     OPT_ABOUT_TOUR = "Fazer o tour",
     OPT_ABOUT_TOUR_HINT = "Começa quando você fechar as configurações.",
 })
