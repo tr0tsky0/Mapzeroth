@@ -1,6 +1,11 @@
 """tools/package.py -- builds the release zip of the rebuild, as the addon "Mapzeroth", for both games at once.
 
-    python tools/package.py --forever 1.0.0 --modern 2.0.6 [--out dist]
+    python tools/package.py --forever 2.0.0 --nav          (Forever's zip)
+    python tools/package.py --modern 2.7.0                 (Retail's zip)
+    python tools/package.py --forever 1.0.0 --modern 2.0.6 (both games in one zip, as before 2026-12-16)
+
+Since Forever 2.0.0 / Retail 2.7.0 (2026-12-16) each game ships its own zip: Forever's ground data is ~75 MB that
+Retail never loads (and its .tocs, Interface 16001, would show in Retail's AddOns list as out of date). Shaun's call.
 
 The zip holds one folder, Mapzeroth/, with two .toc files, one per game, each listing only its own game's files:
 
@@ -18,7 +23,8 @@ and hearth binds: renaming it would wipe them.
 
 Checks before writing: every listed file exists, each .toc lists its own game's data, and neither lists the other
 game's (the data files carry no guard of their own: the .toc is the only thing keeping a game's data out of the other
-client). The zip goes to dist/ (ignored by git) as Mapzeroth-<modern>-forever-<forever>.zip.
+client). The zip goes to dist/ (ignored by git) as Mapzeroth-forever-<forever>.zip, Mapzeroth-retail-<modern>.zip, or
+Mapzeroth-<modern>-forever-<forever>.zip for both.
 
 Ground routing data (Forever only, Stage 3 of the navmesh routing spec): with --nav, the zip also holds one
 LoadOnDemand addon per continent, Mapzeroth_Nav<Continent>/ (NAV_ADDONS), made from the generated
@@ -31,7 +37,9 @@ Versions and tags: each game is tagged on its own, `forever-<version>` and `mode
 packaged; a release tags only the games whose version went up. Before the 2026-11-04 dual package the tags were bare
 versions, so LEGACY_TAGS names each game's last one. A game's version must go up whenever any file its .toc lists
 (or Media/) differs from its last tag, shared engine files included; the packager refuses otherwise, and prints the
-tags to make. Uncommitted changes to shipped files are refused too, so the tag matches what was packaged.
+tags to make. Uncommitted changes to shipped files are refused too, so the tag matches what was packaged. --rebuild
+packages a game again at the version already tagged, when none of its shipped files changed since that tag (a zip
+lost, or split out of a combined one); it makes no new tag.
 """
 import argparse
 import pathlib
@@ -178,11 +186,16 @@ def nav_addons(problems):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--forever", required=True, metavar="VERSION", help="Mapzeroth_Forever.toc's ## Version")
+    parser.add_argument("--forever", metavar="VERSION", help="Mapzeroth_Forever.toc's ## Version; left out, a Retail-only package")
     parser.add_argument("--modern", metavar="VERSION", help="Mapzeroth_Mainline.toc's ## Version; left out, a Forever-only package (no Mainline toc)")
+    parser.add_argument("--rebuild", action="store_true", help="package a game at its already-tagged version (unchanged since the tag); no new tag")
     parser.add_argument("--out", default=str(ROOT / "dist"), help="where the zip goes (default: dist/)")
     parser.add_argument("--nav", action="store_true", help="also ship the ground routing data addons (Forever)")
     args = parser.parse_args()
+    if not (args.forever or args.modern):
+        parser.error("give --forever, --modern or both")
+    if args.nav and not args.forever:
+        parser.error("--nav is Forever's ground data: it needs --forever")
     versions = {"forever": args.forever, "modern": args.modern}
 
     problems, tocs, union, new_tags = [], {}, [], []
@@ -204,15 +217,21 @@ def main():
     problems += [f"asset missing: {a}" for a in ASSETS + UNLISTED if not (ROOT / a).is_file()]
     dirty = git("status", "--porcelain", "--", *[f.replace("\\", "/") for f in union], "Media", *UNLISTED).stdout.splitlines()
     problems += [f"uncommitted: {line[3:]}" for line in dirty]
-    if not new_tags:
-        problems.append("neither version went up: nothing to release")
+    if not new_tags and not args.rebuild:
+        problems.append("no version went up: nothing to release (--rebuild to package a tagged version again)")
     navs = nav_addons(problems) if args.nav else []
     if problems:
         sys.exit("not packaged:\n  " + "\n  ".join(problems))
 
     out_dir = pathlib.Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = out_dir / (f"{NAME}-{args.modern}-forever-{args.forever}.zip" if args.modern else f"{NAME}-forever-{args.forever}.zip")
+    if args.forever and args.modern:
+        zip_name = f"{NAME}-{args.modern}-forever-{args.forever}.zip"
+    elif args.forever:
+        zip_name = f"{NAME}-forever-{args.forever}.zip"
+    else:
+        zip_name = f"{NAME}-retail-{args.modern}.zip"
+    zip_path = out_dir / zip_name
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
         for ruleset, toc in tocs.items():
             z.writestr(f"{NAME}/{NAME}_{RULESETS[ruleset]['suffix']}.toc", "\r\n".join(toc) + "\r\n")
@@ -232,7 +251,10 @@ def main():
             continue
         print(f"  {NAME}_{rules['suffix']}.toc: {NAME} {versions[ruleset]}, {tocs[ruleset][0][3:]}")
     head = git("rev-parse", "--short", "HEAD").stdout.strip()
-    print(f"tag {head} with: " + ", ".join(new_tags))
+    if new_tags:
+        print(f"tag {head} with: " + ", ".join(new_tags))
+    else:
+        print(f"no new tags: {head} repackages the tagged version(s)")
 
 
 if __name__ == "__main__":
