@@ -229,6 +229,7 @@ addon.Nodes.EK = {
     { id = "PORTAL_TIRISFAL_PAST_ORGRIMMAR", container = "ek_overworld.map18_art19", mapID = 18, x = 0.6077, y = 0.5874 }, -- Past Tirisfal: portal to Orgrimmar
     { id = "PORTAL_TIRISFAL_PAST_GROMGOL", container = "ek_overworld.map18_art19", mapID = 18, x = 0.6186, y = 0.5903 }, -- Past Tirisfal: portal to Grom'gol
     { id = "PORTAL_TIRISFAL_PAST_VENGEANCE_LANDING", container = "ek_overworld.map18_art19", mapID = 18, x = 0.5913, y = 0.5893 }, -- Past Tirisfal: portal to Vengeance Landing
+    { id = "TIRISFAL_PAST_PORTAL_LANDING", container = "ek_overworld.map18_art19", mapID = 18, x = 0.5959, y = 0.6743, area = 165 }, -- Past Tirisfal (Balnir Farmstead): where the portals to Undercity land in the past (Orgrimmar's and Grom'gol's, /mzdump 2026-12-16)
     { id = "PORTAL_GROMGOL_UNDERCITY", container = "ek_overworld.map50", mapID = 50, x = 0.3753, y = 0.5110, area = 117 }, -- Grom'gol: the portal to Undercity, and where the way from past Tirisfal lands (37.23 50.48)
     { id = "UNDERCITY_ELEVATOR_TOP_1", container = "ek_overworld.map90.ruins", mapID = 90, x = 0.6595, y = 0.5028, city = "undercity" }, -- Undercity: south elevator, top
     { id = "UNDERCITY_ELEVATOR_TOP_2", container = "ek_overworld.map90.ruins", mapID = 90, x = 0.7010, y = 0.4413, city = "undercity" }, -- Undercity: east elevator, top

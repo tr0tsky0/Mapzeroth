@@ -40,7 +40,7 @@ addon.World:ForEachNode(function(node)
     containers[c.path] = (containers[c.path] or 0) + 1
 end)
 local stables = #addon.Nodes.Stables
-check(total == 1856 + stables, "every node made it into the tree (1340 places + 24 city centres + 492 inns, a town is its inn; + "
+check(total == 1857 + stables, "every node made it into the tree (1341 places + 24 city centres + 492 inns, a town is its inn; + "
     .. stables .. " stables): " .. total)
 check(#addon.World:GetDuplicateNodeIDs() == 0, "no id collided going into the flat node table: "
     .. table.concat(addon.World:GetDuplicateNodeIDs(), ", "))
@@ -1253,13 +1253,13 @@ do
     for _, e in ipairs(session.graph.adjacency["PORTAL_ORGRIMMAR_UNDERCITY"] or {}) do
         if e.method == "portal" then landings[e.to] = e end
     end
-    local now, past = landings["TIRISFAL_ZIDORMI_PRESENT"], landings["PORTAL_TIRISFAL_PAST_ORGRIMMAR"]
+    local now, past = landings["TIRISFAL_ZIDORMI_PRESENT"], landings["TIRISFAL_PAST_PORTAL_LANDING"]
     check(now and not now.overridesPhase and now.inPhase and now.inPhase[2] == 1136
         and past and past.inPhase and past.inPhase[2] == 19,
         "Orgrimmar's portal lands by present Zidormi in the present, at the past tower in the past")
     -- From the past it now lands in the past, where the city is: no Zidormi needed.
     local described = kinds(addon.Journey:Plan(addon.Journey:Build(horde, { id = "START_ORG_UC", mapID = 85, x = 0.50, y = 0.60 }), "UNDERCITY"))
-    check(described:find("portal>PORTAL_TIRISFAL_PAST_", 1, true) and not described:find("phaseswitch", 1, true),
+    check(described:find("portal>TIRISFAL_PAST_PORTAL_LANDING", 1, true) and not described:find("phaseswitch", 1, true),
         "from the past, Orgrimmar's portal lands in the past: " .. described)
     -- From the present it lands by Zidormi, who takes you back to the past.
     described = kinds(addon.Journey:Plan(addon.Journey:Build(present, { id = "START_ORG_UC", mapID = 85, x = 0.50, y = 0.60 }), "UNDERCITY"))
