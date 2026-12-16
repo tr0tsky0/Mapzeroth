@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.10.0 (Forever) and 2.7.0 (Retail)
+## 2.0.0 (Forever) and 2.7.0 (Retail)
 
 ### Added
 - **Forever: walks on the real ground.** Walking routes are now found on the game's own walkable ground for Eastern Kingdoms, Kalimdor and Zephras Isle, so they go round cliffs, walls, ridges and buildings, over bridges and through tunnels, and the line on the map and minimap follows the way you'll actually walk. The ground data comes as three extra addons (Mapzeroth ground data: Eastern Kingdoms, Kalimdor and Zephras Isle) that load on their own for the continent you're on, after the loading screen. Leave them enabled.

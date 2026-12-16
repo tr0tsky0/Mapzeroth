@@ -80,7 +80,7 @@ local definitions = {
     -- ground router (NavGround.lua, Forever, with its Mapzeroth_Nav<Continent> data addons) instead of RoadNet.
     -- groundMode is its road preference unless the route picker says Fastest: "auto" picks each zone's from the
     -- character's level, "safest" keeps to roads everywhere, "fastest" goes straight everywhere.
-    groundRouter = { default = true, boolean = true },   -- on since 1.10.0 (the release ships no road data)
+    groundRouter = { default = true, boolean = true },   -- on since 2.0.0 (the release ships no road data)
     groundMode = { default = "auto", choices = { auto = true, safest = true, fastest = true } },
     -- How tall a drop off a ledge the ground router's walks take (NavGround.DROP_TIERS): "auto" by the level in each
     -- zone (Shaun, 2026-12-14), or fixed: "safe" (no damage, 15 yd), "some" (35 yd), "trust" (55 yd). Health isn't
