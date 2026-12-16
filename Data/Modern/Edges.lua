@@ -230,13 +230,18 @@ addon.Edges = {
     { from = "UNDERCITY_SEWER_OUTER", to = "UNDERCITY_SEWER_INNER", method = "walk", cost = 15 },   -- the sewer, flown (2026-10-20); its length at ground speed would say 28 s
     { from = "ZEPPELIN_ORGRIMMAR_WARSONG", to = "ZEPPELIN_WARSONG_HOLD", method = "zeppelin", cost = 60 },
     { from = "ZEPPELIN_ORGRIMMAR_WAKING_SHORES", to = "ZEPPELIN_WAKING_SHORES_ORGRIMMAR", method = "zeppelin", cost = 350 },
-    -- The portals to Undercity land by Zidormi in present Tirisfal, as Teleport: Undercity does, whatever your phase
-    -- (2026-10-20); the ways back are past Tirisfal's tower portals (Nodes_EK.lua).
-    { from = "PORTAL_ORGRIMMAR_UNDERCITY", to = "TIRISFAL_ZIDORMI_PRESENT", method = "portal", cost = 0, oneway = true, portal = { map = 90 }, overridesPhase = { "tirisfal" }, requirements = { faction = "Horde" } },
-    { from = "PORTAL_GROMGOL_UNDERCITY", to = "TIRISFAL_ZIDORMI_PRESENT", method = "portal", cost = 0, oneway = true, overridesPhase = { "tirisfal" }, requirements = { faction = "Horde" } },
+    -- The portals to Undercity land on your side of Tirisfal now: by Zidormi in the present (seen 2026-10-20), at past
+    -- Tirisfal's tower (Balnir Farmstead) in the past (Grom'gol's, seen 2026-12-16; until then they forced the present,
+    -- as Teleport: Undercity still does). The past landing is taken to be the tower portal back, not yet /mzdumped.
+    -- The ways back are past Tirisfal's tower portals (Nodes_EK.lua).
+    { from = "PORTAL_ORGRIMMAR_UNDERCITY", to = "TIRISFAL_ZIDORMI_PRESENT", method = "portal", cost = 0, oneway = true, portal = { map = 90 }, inPhase = { "tirisfal", 1136 }, requirements = { faction = "Horde" } },
+    { from = "PORTAL_ORGRIMMAR_UNDERCITY", to = "PORTAL_TIRISFAL_PAST_ORGRIMMAR", method = "portal", cost = 0, oneway = true, portal = { map = 90 }, inPhase = { "tirisfal", 19 }, requirements = { faction = "Horde" } },
+    { from = "PORTAL_GROMGOL_UNDERCITY", to = "TIRISFAL_ZIDORMI_PRESENT", method = "portal", cost = 0, oneway = true, inPhase = { "tirisfal", 1136 }, requirements = { faction = "Horde" } },
+    { from = "PORTAL_GROMGOL_UNDERCITY", to = "PORTAL_TIRISFAL_PAST_GROMGOL", method = "portal", cost = 0, oneway = true, inPhase = { "tirisfal", 19 }, requirements = { faction = "Horde" } },
     { from = "PORTAL_TIRISFAL_PAST_ORGRIMMAR", to = "ORGRIMMAR_PORTAL_ROOM_UPPER", method = "portal", cost = 0, oneway = true, requirements = { faction = "Horde" } },
     { from = "PORTAL_TIRISFAL_PAST_GROMGOL", to = "PORTAL_GROMGOL_UNDERCITY", method = "portal", cost = 0, oneway = true, requirements = { faction = "Horde" } },
-    { from = "PORTAL_VENGEANCE_LANDING_UNDERCITY", to = "TIRISFAL_ZIDORMI_PRESENT", method = "portal", cost = 0, oneway = true, overridesPhase = { "tirisfal" }, requirements = { faction = "Horde" } },
+    { from = "PORTAL_VENGEANCE_LANDING_UNDERCITY", to = "TIRISFAL_ZIDORMI_PRESENT", method = "portal", cost = 0, oneway = true, inPhase = { "tirisfal", 1136 }, requirements = { faction = "Horde" } },
+    { from = "PORTAL_VENGEANCE_LANDING_UNDERCITY", to = "PORTAL_TIRISFAL_PAST_VENGEANCE_LANDING", method = "portal", cost = 0, oneway = true, inPhase = { "tirisfal", 19 }, requirements = { faction = "Horde" } },
     { from = "PORTAL_TIRISFAL_PAST_VENGEANCE_LANDING", to = "PORTAL_VENGEANCE_LANDING_UNDERCITY", method = "portal", cost = 0, oneway = true, requirements = { faction = "Horde" } },
     { from = "DOCK_ECHO_ISLES", to = "DOCK_DAZARALOR", method = "ship", cost = 60 },
     { from = "DOCK_DAZARALOR", to = "DOCK_WARFANG_HOLD", method = "portal", cost = 0, requirements = { quest = 51802, faction = "Horde" } },

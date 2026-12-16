@@ -182,7 +182,7 @@ do
         check(not (edge.requirements and edge.requirements.mapArtID), "no edge keeps a mapArtID requirement")
         if edge.inPhase then gated = gated + 1 end
     end
-    check(gated == 19, "19 edges are gated on a phase (18 from the old data, Azuremyst's portal to present Darkshore): " .. gated)
+    check(gated == 25, "25 edges are gated on a phase (18 from the old data, Azuremyst's portal to present Darkshore, the three portals to Undercity on each side of Tirisfal): " .. gated)
 end
 
 -- Abilities (Data/Modern/Abilities.lua): a real Mage teleport seeds the
@@ -1237,9 +1237,11 @@ do
     check(cast and zidormi, "Teleport: Undercity, then Zidormi to the past: " .. table.concat(seen, ", ") .. " " .. tostring(why))
 end
 
--- Orgrimmar's portal to Undercity lands there too (2026-10-20), and the way back is past Tirisfal's tower portal.
+-- Orgrimmar's portal to Undercity lands on your side of Tirisfal (by present Zidormi 2026-10-20, at the past tower
+-- 2026-12-16), and the way back is past Tirisfal's tower portal.
 do
     local horde = makeCtx({ faction = "Horde", level = 80, mapArt = { [18] = 19 }, quests = { [50769] = true, [47098] = true } })   -- in the past
+    local present = makeCtx({ faction = "Horde", level = 80, mapArt = { [18] = 1136 }, quests = { [50769] = true, [47098] = true } })
     useRetailDistances()
     local function kinds(plan)
         local seen = {}
@@ -1247,16 +1249,22 @@ do
         return table.concat(seen, ", ")
     end
     local session = addon.Journey:Build(horde, { id = "START_ORG_UC", mapID = 85, x = 0.51, y = 0.56 })
-    local landing
+    local landings = {}
     for _, e in ipairs(session.graph.adjacency["PORTAL_ORGRIMMAR_UNDERCITY"] or {}) do
-        if e.method == "portal" then landing = e end
+        if e.method == "portal" then landings[e.to] = e end
     end
-    check(landing and landing.to == "TIRISFAL_ZIDORMI_PRESENT" and landing.overridesPhase and landing.overridesPhase[1] == "tirisfal",
-        "Orgrimmar's portal lands by present Zidormi and puts you in the present: " .. tostring(landing and landing.to))
-    -- Being put in the present isn't the route's one switch: Zidormi can still take you back to the past, where the city is.
+    local now, past = landings["TIRISFAL_ZIDORMI_PRESENT"], landings["PORTAL_TIRISFAL_PAST_ORGRIMMAR"]
+    check(now and not now.overridesPhase and now.inPhase and now.inPhase[2] == 1136
+        and past and past.inPhase and past.inPhase[2] == 19,
+        "Orgrimmar's portal lands by present Zidormi in the present, at the past tower in the past")
+    -- From the past it now lands in the past, where the city is: no Zidormi needed.
     local described = kinds(addon.Journey:Plan(addon.Journey:Build(horde, { id = "START_ORG_UC", mapID = 85, x = 0.50, y = 0.60 }), "UNDERCITY"))
-    check(described:find("portal>TIRISFAL_ZIDORMI_PRESENT", 1, true) and described:find("phaseswitch", 1, true),
-        "from the past, Orgrimmar's portal then Zidormi: " .. described)
+    check(described:find("portal>PORTAL_TIRISFAL_PAST_", 1, true) and not described:find("phaseswitch", 1, true),
+        "from the past, Orgrimmar's portal lands in the past: " .. described)
+    -- From the present it lands by Zidormi, who takes you back to the past.
+    described = kinds(addon.Journey:Plan(addon.Journey:Build(present, { id = "START_ORG_UC", mapID = 85, x = 0.50, y = 0.60 }), "UNDERCITY"))
+    check(described:find("TIRISFAL_ZIDORMI_PRESENT", 1, true) and described:find("phaseswitch", 1, true),
+        "from the present, a portal then Zidormi: " .. described)
     local mage = makeCtx({ faction = "Horde", class = "MAGE", spells = { 3563 }, mapArt = { [18] = 19 }, quests = { [50769] = true, [47098] = true } })
     described = kinds(addon.Journey:Plan(addon.Journey:Build(mage, { id = "START_NAGRAND_UC2", mapID = 107, x = 0.5, y = 0.5 }), "UNDERCITY"))
     check(described:find("TIRISFAL_ZIDORMI_PRESENT", 1, true) and described:find("phaseswitch", 1, true),
