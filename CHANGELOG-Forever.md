@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- **Arathi Highlands' rowboats.** Routes use the pair of rowboats from No Honor Among Thieves, between the Arathi end of Thandol Span and Illari Duskfeather's stretch of the south-east coast, either way.
+- **Arathi Highlands' rowboats.** Routes use the pair of rowboats from No Honor Among Thieves, between the Arathi end of Thandol Span and Illari Duskfeather's stretch of the south-east coast. The boat out needs the quest in your log; the boat back works any time. Nothing walks onto that shore, so without the quest there's no route in.
 
 ## 2.0.0
 

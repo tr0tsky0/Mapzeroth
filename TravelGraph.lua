@@ -222,7 +222,9 @@ local function buildStaticGeometry(opts)
             for j = i + 1, #list do
                 local a, b = list[i], list[j]
                 local leafA, leafB = isLeaf(a), isLeaf(b)
-                local dist = not (leafA and leafB) and insideCity(a) == insideCity(b) and TravelGraph.DistanceProvider(a, b)
+                -- A node marked noWalk (a shore only a boat or a swim reaches) is never walked to or from.
+                local dist = not (leafA and leafB) and not a.noWalk and not b.noWalk and insideCity(a) == insideCity(b)
+                    and TravelGraph.DistanceProvider(a, b)
                 if dist then
                     -- One way's yards in both modes, and whether either way goes down a drop. Drops (RoadNet) go
                     -- down only, so with roads the two ways are priced apart: b to a may be longer than a to b, or

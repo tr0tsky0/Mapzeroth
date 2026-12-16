@@ -102,5 +102,5 @@ addon.Nodes.EasternKingdoms = {
     -- The rowboat pair for "No Honor Among Thieves" (quest 79242, Illari Duskfeather): click one, a loading screen, and
     -- you're at the other (Shaun, 2026-12-16, both spots from him).
     { id = "ROWBOAT_THANDOL",   container = "easternkingdoms.arathi_highlands",   mapID = 1417, x = 0.5363, y = 0.9165 }, -- by the Arathi end of Thandol Span
-    { id = "ROWBOAT_ILLARI",    container = "easternkingdoms.arathi_highlands",   mapID = 1417, x = 0.8958, y = 0.7796 }, -- the south-east coast, Illari Duskfeather's
+    { id = "ROWBOAT_ILLARI",    container = "easternkingdoms.arathi_highlands",   mapID = 1417, x = 0.8958, y = 0.7796, noWalk = true }, -- the south-east coast, Illari Duskfeather's: no land way in or out, only the boat, a swim or a teleport
 }

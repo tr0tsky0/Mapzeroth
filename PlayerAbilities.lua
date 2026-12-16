@@ -166,6 +166,19 @@ local function isQuestCompleted(questID)
     return C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted(questID) and true or false
 end
 
+-- Is the quest in the player's log now (taken, not handed in)? Whichever call the client has: IsOnQuest, the log index
+-- by quest ID (nil when it isn't there), or the old global that answers 0.
+local function isQuestInLog(questID)
+    local log = C_QuestLog
+    if log and log.IsOnQuest then return log.IsOnQuest(questID) and true or false end
+    if log and log.GetLogIndexForQuestID then return log.GetLogIndexForQuestID(questID) ~= nil end
+    if GetQuestLogIndexByID then
+        local index = GetQuestLogIndexByID(questID)
+        return index ~= nil and index > 0
+    end
+    return false
+end
+
 -- Is a seasonal event (addon.HOLIDAYS key) live right now, cached per key for the session
 -- (a snapshot is a snapshot; a holiday doesn't start or end mid-search). No holidays are
 -- gated on in Forever's own data yet, so this only does real work for Modern.
@@ -270,6 +283,7 @@ function addon:GetPlayerContext()
         hearthPlace = hearthPlace,
         campPlace = addon:GetCampPlace(),                   -- where Return to Camp goes (Vulpera), when a camp was made
         questCompleted = isQuestCompleted,
+        questInLog = isQuestInLog,
         -- 1 Hated ... 4 Neutral ... 8 Exalted, nil if the client doesn't say (holiday stops on one side of a rivalry)
         reputationReaction = function(factionID)
             local data = C_Reputation and C_Reputation.GetFactionDataByID and C_Reputation.GetFactionDataByID(factionID)

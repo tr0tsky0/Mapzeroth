@@ -382,14 +382,25 @@ do
     check(avoid and avoid.cost > tram.cost, "and takes longer")
 end
 
--- Arathi Highlands' rowboats: one click and a loading screen, either way, for anyone.
+-- Arathi Highlands' rowboats: one click and a loading screen. Out to Illari only with "No Honor Among Thieves" (79242)
+-- in the log; back to Thandol Span any time.
 do
     for _, faction in ipairs({ "Alliance", "Horde" }) do
-        local out = route(makeCtx({ faction = faction }), "ROWBOAT_THANDOL", "ROWBOAT_ILLARI")
+        local out = route(makeCtx({ faction = faction, questLog = { [79242] = true } }), "ROWBOAT_THANDOL", "ROWBOAT_ILLARI")
         check(out and #out.steps == 1 and out.steps[1].method == "rowboat",
-            faction .. " rows out to Illari: " .. (out and methods(out) or "nil"))
+            faction .. " rows out to Illari with the quest: " .. (out and methods(out) or "nil"))
+        local noQuest = route(makeCtx({ faction = faction, quests = { [79242] = true } }), "ROWBOAT_THANDOL", "ROWBOAT_ILLARI")
+        check(not (noQuest and methods(noQuest):find("rowboat")),
+            faction .. " doesn't row out once the quest is handed in: " .. (noQuest and methods(noQuest) or "nil"))
         local back = route(makeCtx({ faction = faction }), "ROWBOAT_ILLARI", "ROWBOAT_THANDOL")
         check(back and #back.steps == 1 and back.steps[1].method == "rowboat",
             faction .. " rows back: " .. (back and methods(back) or "nil"))
     end
+    -- Illari's shore is marked noWalk: nothing walks there, so from Hammerfall the way in is the boat, and with
+    -- the quest handed in there is no way in at all (a swim or a teleport, which the addon doesn't route).
+    local quest = route(makeCtx({ faction = "Horde", questLog = { [79242] = true } }), "RANKQUEST_FIRSTAID_12920", "ROWBOAT_ILLARI")
+    check(quest and methods(quest):find("rowboat") and quest.steps[#quest.steps].method == "rowboat",
+        "from Hammerfall, Illari is reached by the rowboat: " .. (quest and methods(quest) or "nil"))
+    local done = route(makeCtx({ faction = "Horde", quests = { [79242] = true } }), "RANKQUEST_FIRSTAID_12920", "ROWBOAT_ILLARI")
+    check(done == nil, "with the quest handed in, Illari has no route: " .. (done and methods(done) or "nil"))
 end

@@ -179,10 +179,11 @@ for _, edge in ipairs({
     { from = "ZEPPELIN_TIRISFAL_GROMGOL", to = "ZEPPELIN_GROMGOL_TIRISFAL", method = "zeppelin", cost = 240, ride = 90, requirements = { faction = "Horde" } }, -- MEASURED live Undercity -> Grom'gol: T = 90, D = 60 -> 2T + D = 240 (taken as the same both ways)
 
     -- Arathi Highlands' rowboats, Thandol Span <-> Illari Duskfeather's stretch of the south-east coast ("No Honor Among
-    -- Thieves", quest 79242). Click the boat, one loading screen, nothing else (Shaun, 2026-12-16). Taken as usable by
-    -- anyone at any time, and both ways (Wowhead comments and a guide addon's route use both); add a quest requirement
-    -- if it turns out to need the quest. Cost is the click; loading tax is added separately. Reverse is generated.
-    { from = "ROWBOAT_THANDOL", to = "ROWBOAT_ILLARI", method = "rowboat", cost = 3, loadingScreens = 1 },
+    -- Thieves", quest 79242). Click the boat, one loading screen, nothing else (Shaun, 2026-12-16). Out to Illari only
+    -- while the quest is in your log (Shaun, 2026-12-16 in game); back to Thandol Span any time (he took it after
+    -- handing the quest in). Cost is the click; loading tax is added separately.
+    { from = "ROWBOAT_THANDOL", to = "ROWBOAT_ILLARI", method = "rowboat", cost = 3, loadingScreens = 1, oneway = true, requirements = { questInLog = 79242 } },
+    { from = "ROWBOAT_ILLARI", to = "ROWBOAT_THANDOL", method = "rowboat", cost = 3, loadingScreens = 1, oneway = true },
 
     -- Deeprun Tram (Alliance only), exterior entrance to exterior entrance.
     -- Cost is everything inside the instance (run to platform + wait + ride +

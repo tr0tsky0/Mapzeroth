@@ -14,6 +14,8 @@ checkers = {
     maxLevel = function(value, ctx) return (ctx.level or 0) <= value end,
     quest    = function(value, ctx) return ctx.questCompleted(value) end,
     notQuest = function(value, ctx) return not ctx.questCompleted(value) end,
+    -- questInLog = 79242: the quest is in the player's log now (taken, not yet handed in). A context that can't say fails.
+    questInLog = function(value, ctx) return ctx.questInLog ~= nil and ctx.questInLog(value) and true or false end,
     holiday  = function(value, ctx) return ctx.holidayActive(value) end,
     -- minReputation = { factionID, reaction }: at least that standing (4 Neutral ... 7 Revered, 8 Exalted). A faction
     -- the client says nothing about fails.
