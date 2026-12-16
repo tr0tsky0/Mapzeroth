@@ -26,6 +26,8 @@ addon.Nodes.EK = {
     { id = "TAXI_630", container = "ek_overworld.map23", mapID = 23, x = 0.5400, y = 0.5350 }, -- Light's Shield Tower
     { id = "TAXI_633", container = "ek_overworld.map15", mapID = 15, x = 0.4840, y = 0.3650 }, -- Dustwind Dig
     { id = "TAXI_668", container = "ek_overworld.map25", mapID = 25, x = 0.2838, y = 0.6402 }, -- Southpoint Gate
+    { id = "WINTER_VEIL_SLEIGH_IRONFORGE", container = "ek_overworld.map87", mapID = 87, x = 0.3170, y = 0.7230, city = "ironforge" }, -- Father Winter's Helper <Express Transportation>, by Greatfather Winter (Shaun, 2026-12-16)
+    { id = "WINTER_VEIL_SLEIGH_HILLSBRAD", container = "ek_overworld.map25", mapID = 25, x = 0.4527, y = 0.4223 }, -- where the sleigh sets down: the Greench daily, on the path to Growless Cave (Shaun, 2026-12-16)
     { id = "DARKMOON_FAIRE_ENTRANCE_ELWYNN", container = "ek_overworld.map37", mapID = 37, x = 0.4179, y = 0.6940 }, -- Darkmoon Faire Entrance
     { id = "TAXI_681", container = "ek_overworld.map21", mapID = 21, x = 0.4580, y = 0.2164 }, -- Forsaken Rear Guard
     { id = "TAXI_646", container = "ek_overworld.map217", mapID = 217, x = 0.5675, y = 0.1801 }, -- Forsaken Forward Command

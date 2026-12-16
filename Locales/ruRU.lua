@@ -43,6 +43,7 @@ addon:RegisterLocale("ruRU", {
     STEP_SHIP        = "Корабль: %s",
     STEP_ZEPPELIN    = "Дирижабль: %s",
     STEP_TRAM        = "Подземный поезд: %s",
+    STEP_SLEIGH      = "Сани Дедушки Зимы: %s",
     STEP_PORTAL      = "Используйте: %s",
     STEP_TELEPORT    = "Телепортация: %s",
     STEP_HEARTHSTONE = "Камень возвращения: %s",

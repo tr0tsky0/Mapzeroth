@@ -42,6 +42,7 @@ local strings = {
     STEP_SHIP        = "Toma el barco a %s",
     STEP_ZEPPELIN    = "Toma el zepelín a %s",
     STEP_TRAM        = "Toma el tranvía a %s",
+    STEP_SLEIGH      = "Viaja en el trineo del Gran Padre Invierno a %s",
     STEP_PORTAL      = "Usa %s",
     STEP_TELEPORT    = "Teletranspórtate a %s",
     STEP_HEARTHSTONE = "Usa tu piedra de hogar para ir a %s",

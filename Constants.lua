@@ -103,6 +103,9 @@ addon.METHODS = {
     hearthstone = { kind = "ability",   style = "ability", screens = 1 },
     equip       = { kind = "ability",   style = "ability", screens = 0 },
     portal      = { kind = "portal",    style = "ability", screens = 1 },
+    -- An NPC's ride (Winter Veil's sleigh to Hillsbrad): talk to them, ride, a loading screen, and you're there. The
+    -- trip window treats it as a portal (go to the NPC; done on arrival or a jump); its words and icon are its own.
+    sleigh      = { kind = "portal",    style = "flight",  screens = 1 },
 }
 
 function addon:Method(method)

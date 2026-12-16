@@ -42,6 +42,7 @@ addon:RegisterLocale("koKR", {
     STEP_SHIP        = "배 탑승: %s",
     STEP_ZEPPELIN    = "비행선 탑승: %s",
     STEP_TRAM        = "지하철 탑승: %s",
+    STEP_SLEIGH      = "겨울할아버지의 썰매 탑승: %s",
     STEP_PORTAL      = "사용: %s",
     STEP_TELEPORT    = "순간이동: %s",
     STEP_HEARTHSTONE = "귀환석 사용: %s",

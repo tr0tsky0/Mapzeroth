@@ -43,6 +43,7 @@ addon:RegisterLocale("deDE", {
     STEP_SHIP        = "Nehmt das Schiff nach: %s",
     STEP_ZEPPELIN    = "Nehmt den Zeppelin nach: %s",
     STEP_TRAM        = "Nehmt die Tiefenbahn nach: %s",
+    STEP_SLEIGH      = "Fahrt mit Altvater Winters Schlitten nach: %s",
     STEP_PORTAL      = "Benutzt: %s",
     STEP_TELEPORT    = "Teleportiert Euch nach: %s",
     STEP_HEARTHSTONE = "Benutzt Euren Ruhestein nach: %s",

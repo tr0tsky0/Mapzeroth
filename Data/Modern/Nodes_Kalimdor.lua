@@ -31,6 +31,7 @@ addon.Nodes.Kalimdor = {
     { id = "TAXI_539", container = "kalimdor_overworld.map71", mapID = 71, x = 0.5650, y = 0.5900 }, -- Bootlegger Outpost
     { id = "CAVERNS_OF_TIME", container = "kalimdor_overworld.map74", mapID = 74, x = 0.5460, y = 0.2830, area = 2300 }, -- Caverns of Time
     { id = "DOCK_RATCHET", container = "kalimdor_overworld.map10", mapID = 10, x = 0.6993, y = 0.7338 }, -- Ratchet Dock
+    { id = "WINTER_VEIL_SLEIGH_ORGRIMMAR", container = "kalimdor_overworld.map85", mapID = 85, x = 0.5041, y = 0.7946, city = "orgrimmar" }, -- Father Winter's Helper <Express Transportation> (wowvendor.com's coords, not yet checked in game)
     { id = "TAXI_23", container = "kalimdor_overworld.map85", mapID = 85, x = 0.5204, y = 0.6144, city = "orgrimmar" }, -- Flightmaster
     { id = "TAXI_65", container = "kalimdor_overworld.map77", mapID = 77, x = 0.6060, y = 0.2540 }, -- Talonbranch Glade
     { id = "TAXI_389", container = "kalimdor_overworld.map199", mapID = 199, x = 0.4880, y = 0.6800 }, -- Fort Triumph

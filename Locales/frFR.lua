@@ -42,6 +42,7 @@ addon:RegisterLocale("frFR", {
     STEP_SHIP        = "Prenez le bateau pour %s",
     STEP_ZEPPELIN    = "Prenez le zeppelin pour %s",
     STEP_TRAM        = "Prenez le tram des profondeurs pour %s",
+    STEP_SLEIGH      = "Prenez le traîneau de Grand-père Hiver pour %s",
     STEP_PORTAL      = "Empruntez %s",
     STEP_TELEPORT    = "Téléportez-vous vers %s",
     STEP_HEARTHSTONE = "Utilisez votre pierre de foyer pour rejoindre %s",

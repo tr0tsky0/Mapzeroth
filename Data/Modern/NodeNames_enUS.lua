@@ -8,4 +8,7 @@ local addonName, addon = ...
 addon:RegisterLocale("enUS", {
     NODE_UNDERCITY_SEWER_INNER = "Undercity Sewer",
     NODE_UNDERCITY_SEWER_OUTER = "Undercity Sewer Entrance",
+    NODE_WINTER_VEIL_SLEIGH_IRONFORGE = "Father Winter's Helper",
+    NODE_WINTER_VEIL_SLEIGH_ORGRIMMAR = "Father Winter's Helper",
+    NODE_WINTER_VEIL_SLEIGH_HILLSBRAD = "Growless Cave Path",
 })

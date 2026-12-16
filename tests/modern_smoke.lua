@@ -40,7 +40,7 @@ addon.World:ForEachNode(function(node)
     containers[c.path] = (containers[c.path] or 0) + 1
 end)
 local stables = #addon.Nodes.Stables
-check(total == 1853 + stables, "every node made it into the tree (1337 places + 24 city centres + 492 inns, a town is its inn; + "
+check(total == 1856 + stables, "every node made it into the tree (1340 places + 24 city centres + 492 inns, a town is its inn; + "
     .. stables .. " stables): " .. total)
 check(#addon.World:GetDuplicateNodeIDs() == 0, "no id collided going into the flat node table: "
     .. table.concat(addon.World:GetDuplicateNodeIDs(), ", "))
@@ -150,6 +150,26 @@ local noHoliday = makeCtx({})
 local inHoliday = makeCtx({ holidays = { love_is_in_the_air = true } })
 check(not addon:MeetsRequirements({ holiday = "love_is_in_the_air" }, noHoliday), "holiday gate closed by default")
 check(addon:MeetsRequirements({ holiday = "love_is_in_the_air" }, inHoliday), "and open when ctx says it's live")
+-- Winter Veil's sleigh (Ironforge -> the Greench daily in Hillsbrad): only while the Feast is on, and only for its
+-- own faction's helper. Its time is the 30 s ride plus one loading screen.
+do
+    local function sleighTrip(faction, on, from)
+        local c = makeCtx({ faction = faction, holidays = { feast_of_winters_veil = on } })
+        local trip = addon.Pathfinder:FindPath(addon.TravelGraph:Build(c), from, "WINTER_VEIL_SLEIGH_HILLSBRAD")
+        return trip, c
+    end
+    local trip, c = sleighTrip("Alliance", true, "WINTER_VEIL_SLEIGH_IRONFORGE")
+    check(trip and #trip.steps == 1 and trip.steps[1].method == "sleigh", "the sleigh rides straight to Hillsbrad in the Feast")
+    check(trip and math.abs(trip.cost - (30 + c.loadingScreenTax)) < 0.01,
+        "30 s plus one loading screen: " .. tostring(trip and trip.cost))
+    local off = sleighTrip("Alliance", false, "WINTER_VEIL_SLEIGH_IRONFORGE")
+    check(not off or off.steps[1].method ~= "sleigh", "no sleigh once the Feast is over")
+    local horde = sleighTrip("Horde", true, "WINTER_VEIL_SLEIGH_IRONFORGE")
+    check(not horde or horde.steps[1].method ~= "sleigh", "the Horde doesn't ride Ironforge's sleigh")
+    local org = sleighTrip("Horde", true, "WINTER_VEIL_SLEIGH_ORGRIMMAR")
+    check(org and org.steps[1].method == "sleigh", "Orgrimmar's helper flies the Horde there")
+    check(addon:GetNodeName("WINTER_VEIL_SLEIGH_IRONFORGE") == "Father Winter's Helper", "the helper is named")
+end
 local neitherQuest = makeCtx({})
 local oneQuest = makeCtx({ quests = { [47098] = true } })
 check(not addon:MeetsRequirements({ anyQuest = { 50769, 47098 } }, neitherQuest), "anyQuest: neither done, closed")

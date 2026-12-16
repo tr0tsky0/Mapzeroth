@@ -259,6 +259,12 @@ addon.Edges = {
     { from = "DARKMOON_FAIRE_ENTRANCE_MULGORE", to = "DARKMOON_ENTRANCE", method = "portal", cost = 0, oneway = true, requirements = { holiday = "darkmoon_faire", faction = "Alliance" } },
     { from = "DARKMOON_DOCK_EXIT", to = "DARKMOON_FAIRE_ENTRANCE_ELWYNN", method = "portal", cost = 0, oneway = true, requirements = { holiday = "darkmoon_faire", faction = "Alliance" } },
     { from = "DARKMOON_DOCK_EXIT", to = "DARKMOON_FAIRE_ENTRANCE_MULGORE", method = "portal", cost = 0, oneway = true, requirements = { holiday = "darkmoon_faire", faction = "Horde" } },
+    -- Feast of Winter Veil: Father Winter's Helper <Express Transportation> flies you by sleigh to the Greench daily in
+    -- Hillsbrad, one way (~30 s ride, then a loading screen; the method adds the screen). Each faction has its own
+    -- helper; a new one is a node by its city's Greatfather Winter and one line here. Ironforge's and the landing are Shaun's
+    -- (2026-12-16); Orgrimmar's helper is from wowvendor.com's article, its landing assumed the same until seen.
+    { from = "WINTER_VEIL_SLEIGH_IRONFORGE", to = "WINTER_VEIL_SLEIGH_HILLSBRAD", method = "sleigh", cost = 30, oneway = true, requirements = { holiday = "feast_of_winters_veil", faction = "Alliance" } },
+    { from = "WINTER_VEIL_SLEIGH_ORGRIMMAR", to = "WINTER_VEIL_SLEIGH_HILLSBRAD", method = "sleigh", cost = 30, oneway = true, requirements = { holiday = "feast_of_winters_veil", faction = "Horde" } },
     { from = "TAXI_213", to = "TAXI_205", method = "taxi", cost = 215 },
     { from = "PORTAL_TEMPLE_OF_EARTH", to = "PORTAL_THERAZANES_THRONE", method = "portal", cost = 0 },
     { from = "ARCANTINA_EXIT", to = "PORTAL_SILVERMOON_ARCANTINA", method = "portal", cost = 0 },
