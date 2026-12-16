@@ -81,6 +81,7 @@ local STEP_ICONS = {
     teleport    = { ICONS .. "Spell_Arcane_TeleportStormWind" },
     portal      = { ICONS .. "Spell_Arcane_PortalStormWind" },
     sleigh      = { ICONS .. "Achievement_WorldEvent_Christmas", ICONS .. "INV_Holiday_Christmas_Present_01" },
+    rowboat     = { ICONS .. "INV_Misc_Anchor", ICONS .. "Spell_Frost_WindWalkOn" },
     equip       = { ICONS .. "INV_Misc_Bag_08", ICONS .. "Spell_Arcane_TeleportStormWind" },
 }
 STEP_ICONS.transition, STEP_ICONS.phaseswitch = STEP_ICONS.walk, STEP_ICONS.walk

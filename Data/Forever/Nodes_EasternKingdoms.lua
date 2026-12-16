@@ -99,4 +99,8 @@ addon.Nodes.EasternKingdoms = {
     { id = "TRAM_STORMWIND",    container = "easternkingdoms.elwynn_forest",      mapID = 1453, x = 0.6903, y = 0.3110 }, -- Deeprun Tram exterior entrance, Stormwind (captured live)
     { id = "TRAM_IRONFORGE",    container = "easternkingdoms.dun_morogh",         mapID = 1455, x = 0.7641, y = 0.5123 }, -- Deeprun Tram exterior entrance, Ironforge (captured live)
     { id = "DOCK_POWDERFUSE",   container = "easternkingdoms.riverglades",        mapID = 2548, x = 0.8031, y = 0.5439, area = 16727 }, -- Powderfuse Port (captured live; the boat to Steamwheedle Port)
+    -- The rowboat pair for "No Honor Among Thieves" (quest 79242, Illari Duskfeather): click one, a loading screen, and
+    -- you're at the other (Shaun, 2026-12-16, both spots from him).
+    { id = "ROWBOAT_THANDOL",   container = "easternkingdoms.arathi_highlands",   mapID = 1417, x = 0.5363, y = 0.9165 }, -- by the Arathi end of Thandol Span
+    { id = "ROWBOAT_ILLARI",    container = "easternkingdoms.arathi_highlands",   mapID = 1417, x = 0.8958, y = 0.7796 }, -- the south-east coast, Illari Duskfeather's
 }

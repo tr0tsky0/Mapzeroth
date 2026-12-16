@@ -38,6 +38,8 @@ addon:RegisterLocale("enUS", {
     NODE_DOCK_DALARAN              = "Dalaran Airship Dock",
     NODE_DOCK_MENETHIL             = "Menethil Harbor (Southshore ship)",
     NODE_DOCK_MENETHIL_THERAMORE   = "Menethil Harbor (Theramore ship)",
+    NODE_ROWBOAT_THANDOL           = "Thandol Span (Arathi side)",
+    NODE_ROWBOAT_ILLARI            = "Illari Duskfeather's Shore",
     NODE_DOCK_POWDERFUSE           = "Powderfuse Port",
     NODE_DOCK_SOUTHSHORE           = "Southshore Harbor",
     NODE_DOCK_STORMWIND            = "Stormwind Harbor",

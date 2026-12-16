@@ -106,6 +106,9 @@ addon.METHODS = {
     -- An NPC's ride (Winter Veil's sleigh to Hillsbrad): talk to them, ride, a loading screen, and you're there. The
     -- trip window treats it as a portal (go to the NPC; done on arrival or a jump); its words and icon are its own.
     sleigh      = { kind = "portal",    style = "flight",  screens = 1 },
+    -- A rowboat you click (Forever's pair in Arathi Highlands): a loading screen and you're at the other one. Read by
+    -- the trip window as a portal (go to the boat, done on arrival or a jump), drawn as a boat.
+    rowboat     = { kind = "portal",    style = "boat",    screens = 1 },
 }
 
 function addon:Method(method)

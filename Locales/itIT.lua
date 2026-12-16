@@ -43,6 +43,7 @@ addon:RegisterLocale("itIT", {
     STEP_ZEPPELIN    = "Prendi lo zeppelin per %s",
     STEP_TRAM        = "Prendi il tram per %s",
     STEP_SLEIGH      = "Prendi la slitta di Grande Padre Inverno per %s",
+    STEP_ROWBOAT     = "Prendi la barca a remi per %s",
     STEP_PORTAL      = "Usa %s",
     STEP_TELEPORT    = "Teletrasportati a %s",
     STEP_HEARTHSTONE = "Usa la tua Pietra del Ritorno per andare a %s",

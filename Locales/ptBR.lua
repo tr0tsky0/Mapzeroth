@@ -42,6 +42,7 @@ addon:RegisterLocale("ptBR", {
     STEP_ZEPPELIN    = "Pegue o zepelim para %s",
     STEP_TRAM        = "Pegue o metrô para %s",
     STEP_SLEIGH      = "Pegue o trenó do Grande Pai Inverno para %s",
+    STEP_ROWBOAT     = "Pegue o barco a remo para %s",
     STEP_PORTAL      = "Use %s",
     STEP_TELEPORT    = "Teleporte-se para %s",
     STEP_HEARTHSTONE = "Use sua Pedra de Regresso para ir a %s",

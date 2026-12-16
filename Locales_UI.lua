@@ -13,6 +13,7 @@ addon:RegisterLocale("enUS", {
     STEP_ZEPPELIN    = "Take the zeppelin to %s",
     STEP_TRAM        = "Take the tram to %s",
     STEP_SLEIGH      = "Ride Greatfather Winter's sleigh to %s",
+    STEP_ROWBOAT     = "Take the rowboat to %s",
     STEP_PORTAL      = "Use %s",
     NODE_PORTAL_ZONE = "%s Portal",
     PORTAL_TO        = "Portal to %s",          -- a portal's own name in the game, after the place it's named for

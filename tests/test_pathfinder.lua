@@ -381,3 +381,15 @@ do
     check(avoid and not methods(avoid):find("tram"), "with avoidTram it doesn't: " .. (avoid and methods(avoid) or "nil"))
     check(avoid and avoid.cost > tram.cost, "and takes longer")
 end
+
+-- Arathi Highlands' rowboats: one click and a loading screen, either way, for anyone.
+do
+    for _, faction in ipairs({ "Alliance", "Horde" }) do
+        local out = route(makeCtx({ faction = faction }), "ROWBOAT_THANDOL", "ROWBOAT_ILLARI")
+        check(out and #out.steps == 1 and out.steps[1].method == "rowboat",
+            faction .. " rows out to Illari: " .. (out and methods(out) or "nil"))
+        local back = route(makeCtx({ faction = faction }), "ROWBOAT_ILLARI", "ROWBOAT_THANDOL")
+        check(back and #back.steps == 1 and back.steps[1].method == "rowboat",
+            faction .. " rows back: " .. (back and methods(back) or "nil"))
+    end
+end

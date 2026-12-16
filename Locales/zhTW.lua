@@ -42,6 +42,7 @@ addon:RegisterLocale("zhTW", {
     STEP_ZEPPELIN    = "搭乘飛艇前往%s",
     STEP_TRAM        = "搭乘礦道地鐵前往%s",
     STEP_SLEIGH      = "搭乘冬天爺爺的雪橇前往%s",
+    STEP_ROWBOAT     = "搭乘划艇前往%s",
     STEP_PORTAL      = "使用%s",
     STEP_TELEPORT    = "傳送至%s",
     STEP_HEARTHSTONE = "使用爐石返回%s",

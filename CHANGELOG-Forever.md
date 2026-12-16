@@ -1,5 +1,10 @@
 # Changelog: Mapzeroth for WoW: Forever
 
+## Unreleased
+
+### Added
+- **Arathi Highlands' rowboats.** Routes use the pair of rowboats from No Honor Among Thieves, between the Arathi end of Thandol Span and Illari Duskfeather's stretch of the south-east coast, either way.
+
 ## 2.0.0
 
 ### Added
