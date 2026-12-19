@@ -3011,7 +3011,19 @@ function NavGround:StepLine(step, ctx, onDrawn)
     for _, old in ipairs(recentLines) do
         if old.key == key and old.c == parts[1][1] and abs(old.ex - ex) < 5 and abs(old.ey - ey) < 5
             and (old.sx - sx) ^ 2 + (old.sy - sy) ^ 2 <= NavGround.KEEP_LINE ^ 2 then
-            g.interim = old.points
+            -- From this step's start (the player, on a re-plan) to the old line's point nearest it, then on along that
+            -- line: drawn as it was, it began where the old walk did, away from the player, and the walked part is
+            -- only cut off when the player stands on the line, which they don't after leaving it (the minimap after
+            -- a re-plan, Badlands, 2026-12-19).
+            local pts, best, bestD = old.points, 1, huge
+            for i = 1, #pts do
+                local w = pts[i].world
+                local d = (w.x - sx) ^ 2 + (w.y - sy) ^ 2
+                if d < bestD then best, bestD = i, d end
+            end
+            local interim = { { world = { continent = parts[1][1].instance, x = sx, y = sy } } }
+            for i = best, #pts do interim[#interim + 1] = pts[i] end
+            g.interim = interim
             break
         end
     end

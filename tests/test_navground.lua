@@ -88,6 +88,9 @@ NG:Drain()
 NG:WalkPrices(ctx, { id = "F", world = { continent = 2991, x = a.world.x - 200, y = a.world.y } }, { b })
 local step2 = { method = "walk", path = { walked, b } }
 check(NG:StepLine(step2, ctx) == nil and NG:LinePoints(step2) ~= nil, "the last line to that end shows meanwhile")
+local first = NG:LinePoints(step2)[1].world
+check(math.abs(first.x - walked.world.x) < 0.01 and math.abs(first.y - walked.world.y) < 0.01,
+    "and starts where the new step does (the player), not where the old line did: " .. first.x .. ", " .. first.y)
 local stale = { method = "walk", path = { walked, b } }
 NG:StepLine(stale, ctx)
 stale.ground = nil                                       -- a newer plan replaced it
