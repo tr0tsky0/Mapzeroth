@@ -307,7 +307,7 @@ end
 
 -- The ground router's walks (development option groundRouter): the player more than NavGround.OFF_LINE yards off the
 -- step's drawn line for OFF_LINE_SECONDS, and no re-plan for that in the last REPLAN_GAP seconds.
-local OFF_LINE_SECONDS, REPLAN_GAP = 3, 15
+local OFF_LINE_SECONDS, REPLAN_GAP = 1.5, 8      -- were 3 and 15: a reroute felt unresponsive (Shaun, 2026-12-19)
 local lastGroundReplan
 local function offGroundLine(step, sample)
     local NG = addon.NavGround
