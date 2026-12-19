@@ -1496,9 +1496,22 @@ check(Options:Get("showRouteOnMinimap") == false, "and the same for the minimap"
 registeredFrame.OnDefault()
 check(Options:Get("showRouteOnMap") == true and Options:Get("showRouteOnMinimap") == true and pw.routeMap.button.label._text:find("On", 1, true),
     "the Defaults button turns both back on")
-check(pw.routeMinimap.hint._text ~= "This client's minimap can't show the route." or not addon.MinimapLines:IsAvailable(),
+check(pw.routeMinimap.row.tip ~= "This client's minimap can't show the route." or not addon.MinimapLines:IsAvailable(),
     "the minimap row only says it can't when the client can't")
 Options:Reset()
+-- What a setting does is its row's tooltip, not text on the page: hovering the label or the control shows it.
+do
+    local shown = {}
+    GameTooltip = { SetOwner = function() end, AddLine = function(_, text) shown[#shown + 1] = text end,
+                    Show = function() end, Hide = function() end, IsOwned = function() return true end }
+    local row = pw.avoidTram.row
+    row.area._scripts.OnEnter(row.area)
+    check(shown[1] == addon.L["OPT_AVOID_TRAM"] and shown[2] == addon.L["OPT_AVOID_TRAM_DESC"], "hovering a row's label shows what it does")
+    shown = {}
+    pw.tax.slider._hooks.OnEnter(pw.tax.slider)
+    check(shown[2] == addon.L["OPT_TAX_DESC"], "and so does hovering a slider")
+    GameTooltip = nil
+end
 
 -- On foot the navigator shows an arrow that turns to the destination.
 addon.Navigation:Start({ name = "Stormwind" }, { steps = { { method = "walk", fromID = "YOU", nodeID = "TAXI_2", seconds = 60, text = "Walk to the flight master" } } })

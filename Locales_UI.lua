@@ -154,6 +154,8 @@ addon:RegisterLocale("enUS", {
     OPT_SECTION_PLANNING = "Planning routes",
     OPT_SECTION_FOLLOWING = "Following a route",
     OPT_SECTION_LOOK  = "Appearance",
+    OPT_SECTION_WALKING = "On foot",
+    OPT_SECTION_START = "Starting a route",
     OPT_SHOW_NAVIGATOR ="Show the navigator when a route starts",
     OPT_SHOW_NAVIGATOR_DESC = "Opens the step-by-step window when you start a route. Off: follow the route on the map and minimap, and bring the window up from the button on the Mapzeroth window whenever you need it.",
     NAV_HIDE_WINDOW   = "Hide navigator",

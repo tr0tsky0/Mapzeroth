@@ -148,6 +148,8 @@ addon:RegisterLocale("koKR", {
     OPT_SECTION_PLANNING = "경로 계획",
     OPT_SECTION_FOLLOWING = "경로 따라가기",
     OPT_SECTION_LOOK = "모양",
+    OPT_SECTION_WALKING = "도보",
+    OPT_SECTION_START = "경로 시작",
     OPT_SHOW_NAVIGATOR = "경로 시작 시 내비게이터 표시",
     OPT_SHOW_NAVIGATOR_DESC = "경로를 시작하면 단계별 창을 엽니다. 끔: 지도와 미니맵에서 경로를 따라가고, 필요할 때 Mapzeroth 창의 버튼으로 창을 엽니다.",
     NAV_HIDE_WINDOW   = "내비게이터 숨기기",

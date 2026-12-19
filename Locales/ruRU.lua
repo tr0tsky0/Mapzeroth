@@ -149,6 +149,8 @@ addon:RegisterLocale("ruRU", {
     OPT_SECTION_PLANNING = "Планирование маршрутов",
     OPT_SECTION_FOLLOWING = "Следование маршруту",
     OPT_SECTION_LOOK = "Внешний вид",
+    OPT_SECTION_WALKING = "Пешком",
+    OPT_SECTION_START = "Начало маршрута",
     OPT_SHOW_NAVIGATOR = "Показывать навигатор при старте маршрута",
     OPT_SHOW_NAVIGATOR_DESC = "Открывает пошаговое окно, когда вы начинаете маршрут. Выкл.: следуйте маршруту по карте и миникарте, а окно открывайте кнопкой в окне Mapzeroth, когда нужно.",
     NAV_HIDE_WINDOW   = "Скрыть навигатор",

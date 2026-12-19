@@ -6,6 +6,9 @@
 - **Arathi Highlands' rowboats.** Routes use the pair of rowboats from No Honor Among Thieves, between the Arathi end of Thandol Span and Illari Duskfeather's stretch of the south-east coast. The boat out needs the quest in your log; the boat back works any time. Nothing walks onto that shore, so without the quest there's no route in.
 - **Shen'dralas has an inn.** It's a town now, so it shows up in the picker and routes can go to its innkeeper.
 
+### Changed
+- **A tidier settings page.** Each setting is one short row, and what it does shows when you hover it. Walking routes and drops off ledges have their own On foot section, and the settings that start routes for you are together under Starting a route.
+
 ### Fixed
 - **The minimap's line after a new route** starts where you are, not where the old route's walk began.
 - **Drop markers on the minimap** go once you've passed them, instead of staying until the walk ends.

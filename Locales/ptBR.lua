@@ -147,6 +147,8 @@ addon:RegisterLocale("ptBR", {
     OPT_SECTION_PLANNING = "Planejar rotas",
     OPT_SECTION_FOLLOWING = "Seguir uma rota",
     OPT_SECTION_LOOK = "Aparência",
+    OPT_SECTION_WALKING = "A pé",
+    OPT_SECTION_START = "Iniciar uma rota",
     OPT_SHOW_NAVIGATOR = "Mostrar o navegador ao iniciar uma rota",
     OPT_SHOW_NAVIGATOR_DESC = "Abre a janela passo a passo quando você inicia uma rota. Desligado: siga a rota no mapa e no minimapa, e abra a janela pelo botão na janela do Mapzeroth quando precisar.",
     NAV_HIDE_WINDOW   = "Ocultar navegador",

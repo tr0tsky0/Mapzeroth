@@ -147,6 +147,8 @@ addon:RegisterLocale("zhCN", {
     OPT_SECTION_PLANNING = "规划路线",
     OPT_SECTION_FOLLOWING = "跟随路线",
     OPT_SECTION_LOOK = "外观",
+    OPT_SECTION_WALKING = "步行",
+    OPT_SECTION_START = "开始路线",
     OPT_SHOW_NAVIGATOR = "开始路线时显示导航窗口",
     OPT_SHOW_NAVIGATOR_DESC = "开始路线时打开分步窗口。关闭：在地图和小地图上跟随路线，需要时用 Mapzeroth 窗口上的按钮打开该窗口。",
     NAV_HIDE_WINDOW   = "隐藏导航",

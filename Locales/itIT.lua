@@ -148,6 +148,8 @@ addon:RegisterLocale("itIT", {
     OPT_SECTION_PLANNING = "Pianificare i percorsi",
     OPT_SECTION_FOLLOWING = "Seguire un percorso",
     OPT_SECTION_LOOK = "Aspetto",
+    OPT_SECTION_WALKING = "A piedi",
+    OPT_SECTION_START = "Avviare un percorso",
     OPT_SHOW_NAVIGATOR = "Mostra il navigatore all'avvio di un percorso",
     OPT_SHOW_NAVIGATOR_DESC = "Apre la finestra passo per passo quando avvii un percorso. Disattivato: segui il percorso sulla mappa e sulla minimappa, e riapri la finestra con il pulsante nella finestra di Mapzeroth quando ti serve.",
     NAV_HIDE_WINDOW   = "Nascondi navigatore",

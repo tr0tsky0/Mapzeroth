@@ -148,6 +148,8 @@ addon:RegisterLocale("frFR", {
     OPT_SECTION_PLANNING = "Planifier les itinéraires",
     OPT_SECTION_FOLLOWING = "Suivre un itinéraire",
     OPT_SECTION_LOOK = "Apparence",
+    OPT_SECTION_WALKING = "À pied",
+    OPT_SECTION_START = "Lancer un itinéraire",
     OPT_SHOW_NAVIGATOR = "Afficher le navigateur au départ d'un itinéraire",
     OPT_SHOW_NAVIGATOR_DESC = "Ouvre la fenêtre étape par étape quand vous lancez un itinéraire. Désactivé : suivez l'itinéraire sur la carte et la minicarte, et rouvrez la fenêtre avec le bouton de la fenêtre Mapzeroth quand vous en avez besoin.",
     NAV_HIDE_WINDOW   = "Masquer le navigateur",

@@ -6,7 +6,8 @@ local addonName, addon = ...
 -- game as a canvas, so it follows the theme like everything else. What the settings mean and
 -- how they are kept is Options.lua's; this file only draws them.
 --
--- The main page is in sections (planning routes, following one, the look). Pages under it: "Picker", a checkbox
+-- The main page is in sections (planning routes, on foot, starting one, following one, the look), one short row per
+-- setting with what it does in its tooltip. Pages under it: "Picker", a checkbox
 -- for each pick the picker can offer above its places (Sections:PickChoices); and "About", the version, the Discord invite and the author's other addons.
 
 local OptionsPanel = {}
@@ -21,72 +22,82 @@ local START_HEIGHT = 400       -- a page's height until its rows are laid out (i
 local widgets = {}
 local menuHost                  -- where the dropdowns' lists go: outside the scrolled part, so they aren't clipped
 
--- One option per row: its label and description on the left, and its control (a dropdown, all one width) at the
--- right-hand edge, level with the label. The description stops short of the control, whatever width the page has
--- (fitTexts, below, sets that as the page is sized).
+-- One option per row: its label on the left and its control (a dropdown or a slider, all one width) at the right-hand
+-- edge. What the setting does is the row's tooltip, shown over the label or the control, so the page stays short.
 local CONTROL_WIDTH = 150
-local GAP = 16                      -- between a description and the control beside it
 local START_WIDTH = 600             -- the page's width until it has been laid out
-local texts = {}                    -- the descriptions to fit: { hint = fontstring, beside = true when a control sits at its right }
+local texts = {}                    -- page texts that wrap to the page's width (the Picker and About pages): { hint = fontstring }
 
-local function textWidth(pageWidth, beside)
-    return math.max(160, pageWidth - 2 * PAD - (beside and (CONTROL_WIDTH + GAP) or 0))
+local function textWidth(pageWidth)
+    return math.max(160, pageWidth - 2 * PAD)
 end
 
 local function fitTexts(pageWidth)
-    for _, t in ipairs(texts) do t.hint:SetWidth(textWidth(pageWidth, t.beside)) end
+    for _, t in ipairs(texts) do t.hint:SetWidth(textWidth(pageWidth)) end
 end
 
+local function showTip(owner, row)
+    if row.tip then Theme:ShowTooltip(owner, { { row.label, "title" }, { row.tip, "dim" } }) end
+end
+
+-- A row's label at `top`, and a mouse area across the row that shows its tooltip. Returns the row:
+-- { title = fontstring, area = frame, label, tip }. Hook a control's own hover with tipOn.
 local function optionRow(parent, top, label, description)
-    local title = Theme:Text(parent, "body")
-    title:SetPoint("TOPLEFT", PAD, -top)
-    title:SetText(label)
-    local hint = Theme:Text(parent, "dim")
-    hint:SetPoint("TOPLEFT", PAD, -(top + 20))
-    hint:SetWidth(textWidth(START_WIDTH, true))
-    hint:SetWordWrap(true)
-    hint:SetText(description)
-    texts[#texts + 1] = { hint = hint, beside = true }
-    return title, hint
+    local row = { label = label, tip = description }
+    row.title = Theme:Text(parent, "body")
+    row.title:SetPoint("TOPLEFT", PAD, -(top + 5))
+    row.title:SetText(label)
+    local area = CreateFrame("Frame", nil, parent)
+    area:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD, -top)
+    area:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -(PAD + CONTROL_WIDTH + 8), -top)
+    area:SetHeight(24)
+    area:EnableMouse(true)
+    area:SetScript("OnEnter", function(self) showTip(self, row) end)
+    area:SetScript("OnLeave", function(self) Theme:HideTooltip(self) end)
+    row.area = area
+    return row
+end
+
+local function tipOn(frame, row)
+    frame:HookScript("OnEnter", function(self) showTip(self, row) end)
+    frame:HookScript("OnLeave", function(self) Theme:HideTooltip(self) end)
+end
+
+-- A dropdown at the right of a row (made by optionRow at `top`), its tooltip the row's. Returns the dropdown, with
+-- .row on it.
+local function placeDropdown(parent, top, row, dropdown)
+    dropdown.button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -PAD, -top)
+    tipOn(dropdown.button, row)
+    dropdown.row = row
+    return dropdown
 end
 
 -- An on/off setting.
 local function toggleRow(parent, top, key, label, description)
-    local title, hint = optionRow(parent, top, label, description)
+    local row = optionRow(parent, top, label, description)
     local choices = { { id = true, label = L["OPT_ON"] }, { id = false, label = L["OPT_OFF"] } }
     local dropdown = Theme:Dropdown(parent, CONTROL_WIDTH, choices, function(id) Options:Set(key, id) end, menuHost)
-    dropdown.button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -PAD, -(top + 2))
-    dropdown.title, dropdown.hint = title, hint
     dropdown.key = key
-    return dropdown
+    return placeDropdown(parent, top, row, dropdown)
 end
 
--- A label, a description, and a slider bound to one numeric setting, with its value beside it.
+-- A label and a slider bound to one numeric setting, with its value just left of the slider.
 local function sliderRow(parent, top, key, label, description, formatValue)
-    local title = Theme:Text(parent, "body")
-    title:SetPoint("TOPLEFT", PAD, -top)
-    title:SetText(label)
-
-    local hint = Theme:Text(parent, "dim")
-    hint:SetPoint("TOPLEFT", PAD, -(top + 20))
-    hint:SetWidth(textWidth(START_WIDTH, false))
-    hint:SetWordWrap(true)
-    hint:SetText(description)
-    texts[#texts + 1] = { hint = hint, beside = false }
-
-    local slider = Theme:Slider(parent, 300)
-    slider:SetPoint("TOPLEFT", PAD, -(top + 58))
+    local row = optionRow(parent, top, label, description)
+    local slider = Theme:Slider(parent, CONTROL_WIDTH)
+    slider:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -PAD, -(top + 7))
     local min, max, step = Options:Range(key)
     slider:SetMinMaxValues(min, max)
     slider:SetValueStep(step)
+    tipOn(slider, row)
 
     local value = Theme:Text(parent, "accent")
-    value:SetPoint("LEFT", slider, "RIGHT", 16, 0)
+    value:SetPoint("RIGHT", slider, "LEFT", -10, 0)
     slider:SetScript("OnValueChanged", function(_, raw)
         local kept = Options:Set(key, raw) or raw
         value:SetText(formatValue(kept))
     end)
-    return { slider = slider, value = value, format = formatValue, key = key }
+    return { slider = slider, value = value, format = formatValue, key = key, row = row }
 end
 
 -- A themed panel filling `frame`, holding a page `height` tall that scrolls inside it, with a scroll bar at its right
@@ -136,9 +147,9 @@ local function scrolledPage(frame, height)
     return panel, box, fit, { frame = scroll, bar = bar, fit = fit, setHeight = setHeight }
 end
 
-local TOGGLE_ROW = 80               -- how tall a row with a dropdown is, title and description
-local SLIDER_ROW = 104              -- and one with a slider under its description
-local HEADING_ROW = 40              -- a section's heading, above its first row
+local TOGGLE_ROW = 32               -- how tall a row is (a dropdown or a slider beside its label)
+local SLIDER_ROW = TOGGLE_ROW
+local HEADING_ROW = 36              -- a section's heading, above its first row
 local FIRST_ROW = 64                -- where a page's rows start, under its title
 
 -- A section heading at `top`, as a page lays out its rows. Returns how much room it takes.
@@ -193,10 +204,10 @@ function OptionsPanel:BuildPicks()
     title:SetText(L["OPT_PICKS_TITLE"])
     local hint = Theme:Text(box, "dim")
     hint:SetPoint("TOPLEFT", PAD, -44)
-    hint:SetWidth(textWidth(START_WIDTH, false))
+    hint:SetWidth(textWidth(START_WIDTH))
     hint:SetWordWrap(true)
     hint:SetText(L["OPT_PICKS_DESC"])
-    texts[#texts + 1] = { hint = hint, beside = false }
+    texts[#texts + 1] = { hint = hint }
 
     widgets.picks = {}
     for i, choice in ipairs(choices) do
@@ -297,10 +308,10 @@ function OptionsPanel:BuildAbout()
         end
         row.notes = Theme:Text(box, "dim")
         row.notes:SetPoint("TOPLEFT", PAD, -(top + 20))
-        row.notes:SetWidth(textWidth(START_WIDTH, false))
+        row.notes:SetWidth(textWidth(START_WIDTH))
         row.notes:SetWordWrap(true)
         row.notes:SetText(L["ABOUT_NOTES_" .. other.id:upper()])
-        texts[#texts + 1] = { hint = row.notes, beside = false }
+        texts[#texts + 1] = { hint = row.notes }
         row.link = linkBox(box, other.url)
         row.link:SetPoint("TOPLEFT", PAD, -(top + 42))
         widgets.others[#widgets.others + 1] = row
@@ -333,10 +344,9 @@ function OptionsPanel:Build()
     -- The settings in their sections, top to bottom. Each row is drawn at y and returns how tall it is; a new
     -- setting goes into the section it belongs to.
     local function dropdownRow(y, key, label, description, choices)
-        optionRow(box, y, label, description)
+        local row = optionRow(box, y, label, description)
         local dropdown = Theme:Dropdown(box, CONTROL_WIDTH, choices, function(id) Options:Set(key, id) end, menuHost)
-        dropdown.button:SetPoint("TOPRIGHT", box, "TOPRIGHT", -PAD, -(y + 2))
-        return dropdown
+        return placeDropdown(box, y, row, dropdown)
     end
     local themes = {}
     for _, id in ipairs(Theme:List()) do themes[#themes + 1] = { id = id, label = Theme:Label(id) } end
@@ -377,13 +387,18 @@ function OptionsPanel:Build()
                 return TOGGLE_ROW
             end,
             function(y)
+                widgets.assumeFlights = toggleRow(box, y, "assumeFlightsFound", L["OPT_ASSUME_FLIGHTS"], L["OPT_ASSUME_FLIGHTS_DESC"])
+                return TOGGLE_ROW
+            end,
+        } },
+        { L["OPT_SECTION_WALKING"], forever = true, {
+            function(y)
                 if addon.RULESET ~= "forever" then return 0 end         -- roads or open ground: Forever's walk data
-                optionRow(box, y, L["OPT_WALK"], L["OPT_WALK_DESC"])
+                local row = optionRow(box, y, L["OPT_WALK"], L["OPT_WALK_DESC"])
                 -- Options:SetWalkMode through the panel, which plans a route it's showing again that way.
-                widgets.walk = Theme:Dropdown(box, CONTROL_WIDTH, {
+                widgets.walk = placeDropdown(box, y, row, Theme:Dropdown(box, CONTROL_WIDTH, {
                     { id = "auto", label = L["OPT_DROPS_AUTO"] }, { id = "safest", label = L["ROUTE_SAFEST"] },
-                    { id = "fastest", label = L["ROUTE_FASTEST"] } }, function(id) addon.Panel:SetRouteMode(id) end, menuHost)
-                widgets.walk.button:SetPoint("TOPRIGHT", box, "TOPRIGHT", -PAD, -(y + 2))
+                    { id = "fastest", label = L["ROUTE_FASTEST"] } }, function(id) addon.Panel:SetRouteMode(id) end, menuHost))
                 return TOGGLE_ROW
             end,
             function(y)
@@ -393,12 +408,8 @@ function OptionsPanel:Build()
                     { id = "some", label = L["OPT_DROPS_SOME"] }, { id = "trust", label = L["OPT_DROPS_TRUST"] } })
                 return TOGGLE_ROW
             end,
-            function(y)
-                widgets.assumeFlights = toggleRow(box, y, "assumeFlightsFound", L["OPT_ASSUME_FLIGHTS"], L["OPT_ASSUME_FLIGHTS_DESC"])
-                return TOGGLE_ROW
-            end,
         } },
-        { L["OPT_SECTION_FOLLOWING"], {
+        { L["OPT_SECTION_START"], {
             function(y)
                 widgets.waypointRoute = dropdownRow(y, "waypointRoute", L["OPT_ASK_WAYPOINT"], L["OPT_ASK_WAYPOINT_DESC"], {
                     { id = "off", label = L["OPT_AUTO_OFF"] }, { id = "ask", label = L["OPT_AUTO_ASK"] },
@@ -425,6 +436,8 @@ function OptionsPanel:Build()
                     { id = "tomtom", label = L["CORPSE_TOMTOM"] }, { id = "both", label = L["CORPSE_BOTH"] } })
                 return TOGGLE_ROW
             end,
+        } },
+        { L["OPT_SECTION_FOLLOWING"], {
             function(y)
                 widgets.showNavigator = toggleRow(box, y, "showNavigator", L["OPT_SHOW_NAVIGATOR"], L["OPT_SHOW_NAVIGATOR_DESC"])
                 return TOGGLE_ROW
@@ -436,7 +449,8 @@ function OptionsPanel:Build()
             function(y)
                 widgets.routeMinimap = toggleRow(box, y, "showRouteOnMinimap", L["OPT_ROUTE_MINIMAP"], L["OPT_ROUTE_MINIMAP_DESC"])
                 if not (addon.MinimapLines and addon.MinimapLines:IsAvailable()) then
-                    widgets.routeMinimap.hint:SetText(L["OPT_MINIMAP_UNAVAILABLE"])   -- it can't be done here: say so
+                    widgets.routeMinimap.row.tip = L["OPT_MINIMAP_UNAVAILABLE"]        -- it can't be done here: say so
+                    Theme:SetTextStyle(widgets.routeMinimap.row.title, "dim")
                     widgets.routeMinimap.button:Disable()
                 end
                 return TOGGLE_ROW
@@ -450,9 +464,9 @@ function OptionsPanel:Build()
             function(y)
                 -- Through Theme:Set, not Options: the theme worn can differ from the one saved (Theme:Init), so a pick of
                 -- the saved one must still change it and mark it chosen.
-                optionRow(box, y, L["OPT_THEME"], L["OPT_THEME_DESC"])
-                widgets.theme = Theme:Dropdown(box, CONTROL_WIDTH, themes, function(id) Theme:Set(id) end, menuHost)
-                widgets.theme.button:SetPoint("TOPRIGHT", box, "TOPRIGHT", -PAD, -(y + 2))
+                local row = optionRow(box, y, L["OPT_THEME"], L["OPT_THEME_DESC"])
+                widgets.theme = placeDropdown(box, y, row,
+                    Theme:Dropdown(box, CONTROL_WIDTH, themes, function(id) Theme:Set(id) end, menuHost))
                 return TOGGLE_ROW
             end,
             function(y)
@@ -482,8 +496,10 @@ function OptionsPanel:Build()
     }
     local y = FIRST_ROW
     for _, section in ipairs(sections) do
-        y = y + heading(box, y, section[1])
-        for _, row in ipairs(section[2]) do y = y + row(y) end
+        if not (section.forever and addon.RULESET ~= "forever") then          -- On foot: Forever's walk data only
+            y = y + heading(box, y, section[1])
+            for _, row in ipairs(section[2]) do y = y + row(y) end
+        end
     end
     scroll.setHeight(y + PAD)
 

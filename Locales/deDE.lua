@@ -149,6 +149,8 @@ addon:RegisterLocale("deDE", {
     OPT_SECTION_PLANNING = "Routen planen",
     OPT_SECTION_FOLLOWING = "Einer Route folgen",
     OPT_SECTION_LOOK = "Aussehen",
+    OPT_SECTION_WALKING = "Zu Fuß",
+    OPT_SECTION_START = "Route starten",
     OPT_SHOW_NAVIGATOR = "Navigator beim Start einer Route zeigen",
     OPT_SHOW_NAVIGATOR_DESC = "Öffnet beim Start einer Route das Fenster mit den einzelnen Schritten. Aus: Folgt der Route auf Karte und Minikarte und holt das Fenster über die Schaltfläche im Mapzeroth-Fenster hervor, wann immer Ihr es braucht.",
     NAV_HIDE_WINDOW   = "Navigator ausblenden",

@@ -147,6 +147,8 @@ addon:RegisterLocale("zhTW", {
     OPT_SECTION_PLANNING = "規劃路線",
     OPT_SECTION_FOLLOWING = "跟隨路線",
     OPT_SECTION_LOOK = "外觀",
+    OPT_SECTION_WALKING = "步行",
+    OPT_SECTION_START = "開始路線",
     OPT_SHOW_NAVIGATOR = "開始路線時顯示導航視窗",
     OPT_SHOW_NAVIGATOR_DESC = "開始路線時開啟分步視窗。關閉：在地圖和小地圖上跟隨路線，需要時用 Mapzeroth 視窗上的按鈕開啟該視窗。",
     NAV_HIDE_WINDOW   = "隱藏導航",
