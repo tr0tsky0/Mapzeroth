@@ -8,6 +8,7 @@
 ### Fixed
 - **The minimap's line after a new route** starts where you are, not where the old route's walk began.
 - **Drop markers on the minimap** go once you've passed them, instead of staying until the walk ends.
+- **Walking lines over open ground** no longer zigzag: they go straight past corners they can cut (seen in Desolace).
 
 ## 2.0.0
 

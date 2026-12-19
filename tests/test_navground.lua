@@ -34,6 +34,28 @@ check(NG:HubWalks(ctx) == nil, "off: no hub walks")
 
 addon.Options:Set("groundRouter", true)
 check(NG:Active(), "on (the harness plays Forever)")
+
+-- The second shortcut pass (RESCAN) over the drawn line's corners: never a longer line, never another search cost, and
+-- over a few walks across the island, fewer corners somewhere.
+do
+    local was = NG.RESCAN
+    local fewer, worse = 0, {}
+    for k = 1, math.min(#hubs - 1, 12) do
+        local from, to = { hubs[k][2], hubs[k][3] }, { hubs[#hubs - k + 1][2], hubs[#hubs - k + 1][3] }
+        NG.RESCAN = 0
+        local off = NG:Route(2991, from, to, { level = 10, mode = "fastest", faction = "Alliance" })
+        NG.RESCAN = was
+        local on = NG:Route(2991, from, to, { level = 10, mode = "fastest", faction = "Alliance" })
+        if off.status == "ok" and on.status == "ok" then
+            if #on.points < #off.points then fewer = fewer + 1 end
+            if on.yards > off.yards + 0.01 or math.abs(on.cost - off.cost) > 1e-6 then
+                worse[#worse + 1] = ("%d: %.1f -> %.1f yd, cost %.1f -> %.1f"):format(k, off.yards, on.yards, off.cost, on.cost)
+            end
+        end
+    end
+    check(#worse == 0, "the second pass never draws a longer line or changes the cost: " .. table.concat(worse, "; "))
+    check(fewer > 0, "and leaves fewer corners on some walk")
+end
 local prices = NG:WalkPrices(ctx, a, { b })
 local straight = math.sqrt((hubs[1][2] - hubs[2][2]) ^ 2 + (hubs[1][3] - hubs[2][3]) ^ 2)
 if straight <= NG.REACH then

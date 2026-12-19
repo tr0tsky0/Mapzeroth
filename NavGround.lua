@@ -34,6 +34,7 @@ NavGround.RING = 0                -- regions' neighbours added around a stretch 
 NavGround.HWEIGHT = 8             -- A* weight of the drawing search
 NavGround.GUIDE = true            -- the drawing search heads along the coarse route (dsearch's guide), not at its end
 NavGround.WINDOW = 200            -- corners ahead a raycast shortcut may reach
+NavGround.RESCAN = 8              -- a second shortcut pass over the drawn line's own corners: this many ahead, from the far one back (0: none)
 NavGround.STRIDE = 0              -- corners between far shortcuts tried after galloping (0: none; Stage 3b: 16 cost 65% more time for 0.4%)
 NavGround.REGION_BYTES = 10 * 1024 * 1024   -- decoded regions kept up to about this much memory (least recently used
                                             -- go first), and none once no job is left (Trim)
@@ -1771,6 +1772,17 @@ local function drawStretch(q, regs, pa, a, pb, b, band, guide)
     addPhase("funnelMs", t1)
     t1 = clock()
     local o1, o2 = shortcuts(q, pts, pa, band)
+    -- Then again over the line's own corners, the RESCAN ahead tried from the far one back: galloping stops at the
+    -- first corner a ray can't take (one that would cost more, or a rock in the way) and missed farther ones it could,
+    -- so open ground drew as a zigzag (Desolace, 2026-12-19). 147 corpus walks (harness): a quarter fewer corners,
+    -- median 1.4% shorter (up to 20%), the search's cost unchanged, about 1% more time; 16 or 32 ahead gained almost
+    -- nothing more for 14% / 25% more time.
+    if NavGround.RESCAN and NavGround.RESCAN > 0 and #o1 >= 3 then
+        local was, window = NavGround.fullScan, NavGround.WINDOW
+        NavGround.fullScan, NavGround.WINDOW = true, NavGround.RESCAN
+        o1, o2 = shortcuts(q, o1, pa, band)
+        NavGround.fullScan, NavGround.WINDOW = was, window
+    end
     addPhase("shortcutMs", t1)
     return o1, o2
 end
