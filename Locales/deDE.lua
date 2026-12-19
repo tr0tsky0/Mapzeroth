@@ -92,6 +92,8 @@ addon:RegisterLocale("deDE", {
     OPT_COOLDOWN_SAVING_DESC = "Ein Ruhestein, Transporter oder anderer Gegenstand oder Zauber mit mindestens 10 Minuten Abklingzeit wird nur verwendet, wenn er mindestens so viel Zeit spart.",
     OPT_AVOID_TRAM = "Tiefenbahn meiden",
     OPT_AVOID_TRAM_DESC = "Die Tiefenbahn wird nicht verwendet: von Sturmwind nach Eisenschmiede per Flug oder zu Fuß.",
+    OPT_WALK = "Fußwege",
+    OPT_WALK_DESC = "Ob Fußwege auf Straßen bleiben oder quer durchs Gelände führen. Automatisch richtet sich nach Eurer Stufe in jedem Gebiet: Straßen, solange Ihr unter der Mitte seines Stufenbereichs seid, mehr Abkürzungen in der oberen Hälfte und querfeldein, sobald Ihr nahe seiner Obergrenze seid. Sicherste bleibt überall auf Straßen, Schnellste geht überall direkt. Dieselbe Wahl steht neben der Gesamtzeit einer Route. Zurück zur Leiche geht es immer auf dem schnellsten Weg.",
     OPT_DROPS = "Sprünge von Kanten",
     OPT_DROPS_DESC = "Wie tief ein Fußweg von einer Kante springen darf. Automatisch richtet sich nach deiner Stufe in jedem Gebiet: nur kurze, harmlose Sprünge, solange du unter der Mitte seines Stufenbereichs bist, Stürze bis etwa 35 Yards in der oberen Hälfte und bis etwa 55 Yards, sobald du sein oberes Ende erreicht hast.",
     OPT_DROPS_AUTO = "Automatisch",

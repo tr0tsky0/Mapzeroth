@@ -90,6 +90,8 @@ addon:RegisterLocale("ptBR", {
     OPT_COOLDOWN_SAVING_DESC = "Uma pedra de regresso, um transportador ou outro item ou feitiço com recarga de 10 minutos ou mais só é usado se economizar pelo menos esse tempo.",
     OPT_AVOID_TRAM = "Evitar o Metrô Correfundo",
     OPT_AVOID_TRAM_DESC = "Não usar o metrô: de Ventobravo a Altaforja por voo ou a pé.",
+    OPT_WALK = "Rotas a pé",
+    OPT_WALK_DESC = "Se os trechos a pé seguem as estradas ou cortam pelo campo. Automático depende do seu nível em cada zona: estradas enquanto você estiver abaixo do meio da faixa de níveis dela, mais atalhos na metade de cima e em linha reta quando estiver perto do topo. Mais seguro segue as estradas em todo lugar; Mais rápido vai reto em todo lugar. A mesma escolha fica ao lado do total de uma rota. A volta ao corpo sempre vai pelo caminho mais rápido.",
     OPT_DROPS = "Saltos de beiradas",
     OPT_DROPS_DESC = "De que altura uma caminhada pode pular de uma beirada. Automático depende do seu nível em cada zona: só saltos curtos sem dano enquanto você estiver abaixo do meio da faixa de níveis, quedas de até cerca de 35 jardas na metade superior e de até cerca de 55 jardas quando você atingir o topo.",
     OPT_DROPS_AUTO = "Automático",

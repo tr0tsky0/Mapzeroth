@@ -377,6 +377,16 @@ function OptionsPanel:Build()
                 return TOGGLE_ROW
             end,
             function(y)
+                if addon.RULESET ~= "forever" then return 0 end         -- roads or open ground: Forever's walk data
+                optionRow(box, y, L["OPT_WALK"], L["OPT_WALK_DESC"])
+                -- Options:SetWalkMode through the panel, which plans a route it's showing again that way.
+                widgets.walk = Theme:Dropdown(box, CONTROL_WIDTH, {
+                    { id = "auto", label = L["OPT_DROPS_AUTO"] }, { id = "safest", label = L["ROUTE_SAFEST"] },
+                    { id = "fastest", label = L["ROUTE_FASTEST"] } }, function(id) addon.Panel:SetRouteMode(id) end, menuHost)
+                widgets.walk.button:SetPoint("TOPRIGHT", box, "TOPRIGHT", -PAD, -(y + 2))
+                return TOGGLE_ROW
+            end,
+            function(y)
                 if addon.RULESET ~= "forever" then return 0 end         -- drops off ledges: Forever's walk data
                 widgets.drops = dropdownRow(y, "groundDrops", L["OPT_DROPS"], L["OPT_DROPS_DESC"], {
                     { id = "auto", label = L["OPT_DROPS_AUTO"] }, { id = "safe", label = L["OPT_DROPS_SAFE"] },
@@ -502,6 +512,7 @@ function OptionsPanel:Sync()
     widgets.cooldownSaving.slider:SetValue(Options:Get("cooldownSaving"))
     widgets.cooldownSaving.value:SetText(widgets.cooldownSaving.format(Options:Get("cooldownSaving")))
     widgets.avoidTram:SetValue(Options:Get("avoidTram"))
+    if widgets.walk then widgets.walk:SetValue(Options:WalkMode()) end
     if widgets.drops then widgets.drops:SetValue(Options:Get("groundDrops")) end
     widgets.assumeFlights:SetValue(Options:Get("assumeFlightsFound"))
     widgets.stepMarkers:SetValue(Options:Get("stepMarkers"))

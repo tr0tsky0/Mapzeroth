@@ -84,6 +84,8 @@ addon:RegisterLocale("enUS", {
     OPT_COOLDOWN_SAVING_DESC = "A hearthstone, transporter or other item or spell with a cooldown of 10 minutes or more is only used when it saves at least this much time over going without it.",
     OPT_AVOID_TRAM = "Avoid the Deeprun Tram",
     OPT_AVOID_TRAM_DESC = "Leave the tram out of routes: Stormwind to Ironforge goes by flight or on foot instead.",
+    OPT_WALK = "Walking routes",
+    OPT_WALK_DESC = "Whether walks keep to roads or cut across open ground. Automatic goes by your level in each zone: roads while you're below the middle of its level range, more short cuts in its upper half, and straight across once you're near its top. Safest keeps to roads everywhere; Fastest goes straight everywhere. The same choice is beside a route's total. Back to your corpse always goes the fastest way.",
     OPT_DROPS = "Drops off ledges",
     OPT_DROPS_DESC = "How far down a walk may drop off a ledge. Automatic goes by your level in each zone: only short drops that do no harm while you're below the middle of its level range, falls of up to about 35 yards in its upper half, and up to about 55 yards once you've reached its top.",
     OPT_DROPS_AUTO = "Automatic",

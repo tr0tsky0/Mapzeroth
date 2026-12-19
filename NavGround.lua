@@ -2636,7 +2636,7 @@ end
 
 NavGround.WALK_DETOUR = 1.5          -- a walk over a zone border (WalkPrices' capFrom) is priced up to this times its straight yards
 NavGround.REACH = 2000            -- yd: walks priced by a search only this far (pack.py's HUB_REACH)
-NavGround.OFF_LINE = 40           -- yd off a step's line before Navigation plans again
+NavGround.OFF_LINE = 25           -- yd off a step's line before Navigation plans again (40 felt slow to react, 2026-12-19)
 NavGround.NEAR = 60               -- yd: walk prices worked out from a spot this close are used for another
 NavGround.KEEP_LINE = 300         -- yd: a step's last drawn line stands in for a new one this close, while it's drawn
 NavGround.PRICE_CACHE = 24        -- walk-price answers kept
@@ -2656,11 +2656,10 @@ function NavGround:Active()
     return addon.RULESET == "forever" and addon.Options ~= nil and addon.Options:Get("groundRouter") == true
 end
 
--- The query options for a character: its level and faction, and the road preference (the route picker's Fastest,
--- else the groundMode option).
+-- The query options for a character: its level and faction, and the road preference (Options:WalkMode: the
+-- options page's or the route picker's Auto, Safest or Fastest).
 function NavGround:QueryOpts(ctx)
-    local mode = addon.Options:Get("groundMode") or "auto"
-    if addon.RoadNet and addon.RoadNet:Mode() == "fastest" then mode = "fastest" end
+    local mode = addon.Options:WalkMode()
     -- A ghost takes no fall damage and nothing attacks it: no reason to keep to roads (Shaun, 2026-12-13). Enemy
     -- ground is still priced as the faction's (the packed tables carry it).
     if ctx and ctx.ghost then mode = "fastest" end

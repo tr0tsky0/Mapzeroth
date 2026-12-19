@@ -91,6 +91,8 @@ addon:RegisterLocale("frFR", {
     OPT_COOLDOWN_SAVING_DESC = "Une pierre de foyer, un transporteur ou un autre objet ou sort avec 10 minutes ou plus de recharge n'est utilisé que s'il fait gagner au moins ce temps.",
     OPT_AVOID_TRAM = "Éviter le tram des profondeurs",
     OPT_AVOID_TRAM_DESC = "Ne pas prendre le tram : de Hurlevent à Forgefer en vol ou à pied.",
+    OPT_WALK = "Trajets à pied",
+    OPT_WALK_DESC = "Si les trajets à pied suivent les routes ou coupent à travers champs. Automatique dépend de votre niveau dans chaque zone : les routes tant que vous êtes sous le milieu de sa tranche de niveaux, plus de raccourcis dans sa moitié haute, et tout droit une fois près de son plafond. Plus sûr suit les routes partout ; Plus rapide va tout droit partout. Le même choix figure à côté du total d'un itinéraire. Le retour au corps prend toujours le plus rapide.",
     OPT_DROPS = "Sauts depuis les corniches",
     OPT_DROPS_DESC = "De quelle hauteur un trajet à pied peut sauter d'une corniche. Automatique dépend de votre niveau dans chaque zone : seulement de petits sauts sans dégâts tant que vous êtes sous le milieu de sa tranche de niveaux, des chutes jusqu'à environ 35 mètres dans sa moitié haute, et jusqu'à environ 55 mètres une fois son plafond atteint.",
     OPT_DROPS_AUTO = "Automatique",

@@ -1096,14 +1096,18 @@ do
     check(w.roundTrip:GetChecked() and state.plan == planned, "ticking the chosen one again keeps it, without planning again")
     w.oneWay._scripts.OnClick(w.oneWay)
     check(not addon.Options:Get("roundTrip") and state.plan and not state.plan.back and state.planned == nil, "and back to one way")
-    -- Forever: safest or fastest walking, the same kind of pair.
-    check(w.safest._shown and w.fastest._shown and w.safest:GetChecked() and not w.fastest:GetChecked(),
-        "Forever: the route offers safest or fastest, safest to start with")
+    -- Forever: safest or fastest walking, a pair where neither ticked is Auto (by level, the default).
+    check(w.safest._shown and w.fastest._shown and not w.safest:GetChecked() and not w.fastest:GetChecked()
+        and addon.Options:WalkMode() == "auto", "Forever: the route offers safest or fastest, Auto (neither) to start with")
     w.fastest._scripts.OnClick(w.fastest)
-    check(addon.Options:Get("routeMode") == "fastest" and w.fastest:GetChecked() and not w.safest:GetChecked() and state.plan,
-        "ticking fastest swaps the choice and plans again")
+    check(addon.Options:Get("routeMode") == "fastest" and addon.Options:WalkMode() == "fastest" and w.fastest:GetChecked()
+        and not w.safest:GetChecked() and state.plan, "ticking fastest picks it and plans again")
     w.safest._scripts.OnClick(w.safest)
-    check(addon.Options:Get("routeMode") == "safest" and w.safest:GetChecked(), "and back to safest")
+    check(addon.Options:Get("routeMode") == "safest" and addon.Options:WalkMode() == "safest" and w.safest:GetChecked()
+        and not w.fastest:GetChecked(), "ticking safest swaps the choice")
+    w.safest._scripts.OnClick(w.safest)
+    check(addon.Options:WalkMode() == "auto" and not w.safest:GetChecked() and not w.fastest:GetChecked(),
+        "unticking it goes back to Auto")
     addon.Panel:Query("")
     check(not w.oneWay._shown and not w.roundTrip._shown and not w.safest._shown, "the choice goes with the route")
 end

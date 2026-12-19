@@ -400,7 +400,7 @@ end
 
 -- The settings: switching it on or off takes effect at once.
 addon.Options:OnChange(function(key)
-    if key == "routeMode" then
+    if key == "routeMode" or key == "groundMode" then
         if enabled() and state.plan and MinimapLines:IsAvailable() then MinimapLines:Update() end
         return
     end

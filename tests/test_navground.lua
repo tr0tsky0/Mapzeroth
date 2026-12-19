@@ -221,6 +221,17 @@ addon.Options:Set("routeMode", "fastest")
 check(NG:QueryOpts(ctx).mode == "fastest", "the picker's Fastest overrides it")
 addon.Options:Set("routeMode", "safest")
 addon.Options:Set("groundMode", "auto")
+-- The player's choice (options page, route picker): SetWalkMode keeps routeMode in step, Auto priced as Safest.
+addon.Options:SetWalkMode("fastest")
+check(addon.Options:Get("routeMode") == "fastest" and NG:QueryOpts(ctx).mode == "fastest", "walk mode Fastest")
+addon.Options:SetWalkMode("safest")
+check(addon.Options:Get("routeMode") == "safest" and NG:QueryOpts(ctx).mode == "safest", "walk mode Safest")
+addon.Options:SetWalkMode("auto")
+check(addon.Options:Get("routeMode") == "safest" and addon.Options:WalkMode() == "auto"
+    and NG:QueryOpts(ctx).mode == "auto", "walk mode Auto")
+addon.Options:SetWalkMode("bogus")
+check(addon.Options:WalkMode() == "auto", "an unknown walk mode is ignored")
+check(NG:QueryOpts({ level = 10, ghost = true }).mode == "fastest", "a ghost walks Fastest whatever the choice")
 
 -- Drop tiers (Shaun, 2026-12-14): how tall a drop a walk takes, by the level in each zone, or fixed by groundDrops.
 check(NG.TierFor(10, { 20, 30 }) == 0 and NG.TierFor(26, { 20, 30 }) == 1 and NG.TierFor(30, { 20, 30 }) == 2

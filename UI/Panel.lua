@@ -234,11 +234,12 @@ local function build(parent)
     ui.oneWay = Theme:Checkbox(frame, L["ROUTE_ONE_WAY"], function() Panel:SetRoundTrip(false) end)
     ui.oneWay:SetPoint("TOPRIGHT", ui.roundTrip, "TOPLEFT", -12, 0)
 
-    -- Safest or fastest walking (RoadNet modes), another radio pair, on the total's line. Only where there are roads
-    -- and blocked ground to walk round (Forever).
-    ui.fastest = Theme:Checkbox(frame, L["ROUTE_FASTEST"], function() Panel:SetRouteMode("fastest") end)
+    -- Safest or fastest walking (Options:WalkMode), a pair on the total's line where neither ticked is Auto (by level
+    -- in each zone, the default): unticking the ticked one goes back to Auto, as the options page's third choice.
+    -- Only where there are roads and blocked ground to walk round (Forever).
+    ui.fastest = Theme:Checkbox(frame, L["ROUTE_FASTEST"], function(on) Panel:SetRouteMode(on and "fastest" or "auto") end)
     ui.fastest:SetPoint("TOPRIGHT", -PAD, -(LIST_TOP + 52))
-    ui.safest = Theme:Checkbox(frame, L["ROUTE_SAFEST"], function() Panel:SetRouteMode("safest") end)
+    ui.safest = Theme:Checkbox(frame, L["ROUTE_SAFEST"], function(on) Panel:SetRouteMode(on and "safest" or "auto") end)
     ui.safest:SetPoint("TOPRIGHT", ui.fastest, "TOPLEFT", -12, 0)
     ui.fastest:Hide()
     ui.safest:Hide()
@@ -446,11 +447,11 @@ local function showTripChoice()
     local NG = addon.NavGround
     local modes = state.view == "route" and not state.pinned
         and (addon.RoadBlocked ~= nil or (NG ~= nil and NG:Active()))
-    local fastest = addon.RoadNet:Mode() == "fastest"
+    local walk = addon.Options:WalkMode()
     ui.safest:SetShown(modes)
     ui.fastest:SetShown(modes)
-    ui.safest:SetChecked(not fastest)
-    ui.fastest:SetChecked(fastest)
+    ui.safest:SetChecked(walk == "safest")
+    ui.fastest:SetChecked(walk == "fastest")
     local entry = state.entry
     local tour = state.view == "route" and entry ~= nil and entry.stops ~= nil and not state.pinned
     ui.routeEdit:SetShown(tour)
@@ -507,11 +508,11 @@ function Panel:SetTourInOrder(on)
     end
 end
 
--- Chosen on the route: safest (keeps to roads) or fastest (straight across open ground), kept for the next route,
--- and this one planned again that way.
+-- Chosen on the route or the options page: "auto" (by level in each zone), "safest" (keeps to roads) or "fastest"
+-- (straight across open ground), kept for the next route, and this one planned again that way.
 function Panel:SetRouteMode(mode)
-    local changed = addon.Options:Get("routeMode") ~= mode
-    addon.Options:Set("routeMode", mode)
+    local changed = addon.Options:WalkMode() ~= mode
+    addon.Options:SetWalkMode(mode)
     if changed and state.view == "route" and state.entry and not state.pinned then
         self:ShowRoute(state.entry)
     else

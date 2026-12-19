@@ -78,8 +78,9 @@ local definitions = {
     units = { default = defaultUnits(), choices = { yards = true, metres = true } },   -- distances shown (UI/Navigator.lua)
     -- Development only, not on the options page (Stage 3 of the navmesh routing spec): walks searched and drawn by the
     -- ground router (NavGround.lua, Forever, with its Mapzeroth_Nav<Continent> data addons) instead of RoadNet.
-    -- groundMode is its road preference unless the route picker says Fastest: "auto" picks each zone's from the
-    -- character's level, "safest" keeps to roads everywhere, "fastest" goes straight everywhere.
+    -- groundMode is the player's walking choice (Options:WalkMode / SetWalkMode, on the options page and the route
+    -- picker since 2026-12-19): "auto" picks each zone's from the character's level, "safest" keeps to roads
+    -- everywhere, "fastest" goes straight everywhere. routeMode is kept in step (fastest, else safest).
     groundRouter = { default = true, boolean = true },   -- on since 2.0.0 (the release ships no road data)
     groundMode = { default = "auto", choices = { auto = true, safest = true, fastest = true } },
     -- How tall a drop off a ledge the ground router's walks take (NavGround.DROP_TIERS): "auto" by the level in each
@@ -189,4 +190,18 @@ end
 -- fn(key, value) runs after any setting changes.
 function Options:OnChange(fn)
     listeners[#listeners + 1] = fn
+end
+
+-- How walks go: "auto", "safest" or "fastest". The route picker's Fastest (routeMode) from before groundMode was the
+-- player's choice still counts as Fastest.
+function Options:WalkMode()
+    if self:Get("routeMode") == "fastest" then return "fastest" end
+    return self:Get("groundMode") or "auto"
+end
+
+-- Choose how walks go, keeping routeMode (RoadNet's and the geometry's two modes) in step: Auto prices them as Safest.
+function Options:SetWalkMode(mode)
+    if mode ~= "auto" and mode ~= "safest" and mode ~= "fastest" then return end
+    self:Set("routeMode", mode == "fastest" and "fastest" or "safest")
+    self:Set("groundMode", mode)
 end

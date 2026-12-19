@@ -91,6 +91,8 @@ addon:RegisterLocale("itIT", {
     OPT_COOLDOWN_SAVING_DESC = "Una pietra del ritorno, un trasportatore o un altro oggetto o incantesimo con 10 minuti o più di recupero si usa solo se fa risparmiare almeno questo tempo.",
     OPT_AVOID_TRAM = "Evita il Tram degli Abissi",
     OPT_AVOID_TRAM_DESC = "Non usare il tram: da Roccavento a Forgiardente in volo o a piedi.",
+    OPT_WALK = "Percorsi a piedi",
+    OPT_WALK_DESC = "Se i tratti a piedi seguono le strade o tagliano per i campi. Automatico dipende dal tuo livello in ogni zona: strade finché sei sotto la metà della sua fascia di livelli, più scorciatoie nella metà alta e in linea retta quando sei vicino al suo massimo. Più sicuro segue le strade ovunque; Più veloce va dritto ovunque. La stessa scelta è accanto al totale di un percorso. Il ritorno al corpo va sempre per la via più veloce.",
     OPT_DROPS = "Salti dalle sporgenze",
     OPT_DROPS_DESC = "Da che altezza un percorso a piedi può saltare giù da una sporgenza. Automatico dipende dal tuo livello in ogni zona: solo salti brevi senza danni finché sei sotto la metà della sua fascia di livelli, cadute fino a circa 35 iarde nella metà superiore e fino a circa 55 iarde una volta raggiunto il suo massimo.",
     OPT_DROPS_AUTO = "Automatico",
