@@ -168,6 +168,12 @@ addon.Abilities.Items = {
     { itemID = 65360, to = "STORMWIND_PORTAL_ROOM_LOWER", cost = 10, cooldown = 7200 },
     { itemID = 110560, to = "FROSTWALL", cost = 10, cooldown = 1200, faction = "Horde", toy = true },
     { itemID = 140192, to = "DALARAN_BROKEN_ISLES", cost = 10, cooldown = 1200, toy = true },
+    -- Boots of the Bay (Stranglethorn Fishing Extravaganza): worn, "whisks you away to the finest drinking establishment
+    -- in Booty Bay", taken to be the inn (Innkeeper Skindle); the landing hasn't been seen in game yet.
+    { itemID = 50287, to = "INN_6807", cost = 10, cooldown = 86400 },
+    -- Potion of Deepholm: used up, lands at the Temple of Earth (warcraft.wiki.gg), taken to be by its inn; not yet
+    -- seen in game, nor whether it always lands on the same spot. Level 31.
+    { itemID = 58487, to = "INN_45300", cost = 10, cooldown = 300, consumable = true, requirements = { minLevel = 31 } },
     { itemID = 230850, to = "LABYRINTH_OF_KINDOJAN", cost = 5, cooldown = 3600, toy = true, requirements = { quest = 99231 } },   -- Delve-O-Bot 7001: instant, but picked from a menu; only once its upgrade is applied (Flag Tracking spell 1320592 completes 99231)
 }
 

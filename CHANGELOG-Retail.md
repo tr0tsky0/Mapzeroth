@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- **Boots of the Bay and Potion of Deepholm.** Routes can use the Boots of the Bay to Booty Bay and a Potion of Deepholm to the Temple of Earth.
+
 ### Fixed
 - **Portals to Undercity from Grom'gol and Vengeance Landing** land by Zidormi in present Tirisfal whatever side you're on, as they do in game. Only Orgrimmar's portal lands on your own side.
 
