@@ -19,8 +19,9 @@ local function readToc(name)
 end
 
 local TOCS = { Forever = "Mapzeroth-Dev_Forever.toc", Modern = "Mapzeroth-Dev_Mainline.toc" }
--- Engine files only one game has, on purpose: the ground router reads Forever's navmesh data addons.
-local ONLY = { ["NavGround.lua"] = "Forever" }
+-- Engine files only one game has, on purpose: the ground router reads Forever's navmesh data addons; the in-world
+-- marker's distance text is Retail's only (Forever never shows the marker, and its PTR makes it secure, 2026-12-19).
+local ONLY = { ["NavGround.lua"] = "Forever", ["UI\\PinDistance.lua"] = "Modern" }
 local headers, engine, data = {}, {}, {}
 for game, name in pairs(TOCS) do
     local header, files = readToc(name)
