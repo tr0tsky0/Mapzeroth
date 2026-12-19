@@ -354,13 +354,14 @@ function Journey:RetimeWalks(steps, yield)
 end
 
 local function readableSteps(result, session)
+    local portalAt                  -- below: the portal a spot of the player's stands on, by name
     -- The place a round trip ends is where the player started, which has no node name.
     local function nameOf(id)
         if session and session.returnID == id then return L["PLACE_START"] end
         for _, extra in ipairs(session and session.extras or {}) do      -- a tour's stop has the name it was given
             if extra.id == id and extra.name then return extra.name end
         end
-        return addon:GetNodeName(id)
+        return portalAt(id) or addon:GetNodeName(id)
     end
     -- A node named by a string of ours is a portal's own name (Forever's "Gate to Darnassus"); one named by its
     -- area or kind is a place (Bel'ameth), whose portals are described by where they come out.
@@ -399,6 +400,32 @@ local function readableSteps(result, session)
         local expansion = spec.expansion and _G["EXPANSION_NAME" .. spec.expansion]
         if expansion then place = place .. " (" .. expansion .. ")" end
         return L["PORTAL_TO"]:format(place)
+    end
+    -- A quest or map waypoint standing on a portal is named for that portal, not "Your quest": the game's next waypoint
+    -- for a quest elsewhere is the portal on the way (Location.lua's questSpot), and the leg goes to that portal (seen
+    -- in the Modern navigator, 2026-12-19). Only spots of the player's (no node of ours), and a portal within a few yards.
+    local PORTAL_SPOT_YARDS = 15
+    function portalAt(id)
+        if type(id) ~= "string" or not (id:find("^QUEST_") or id:find("^WAYPOINT_")) then return nil end
+        local spot = pointOf(session, id)
+        if not spot then return nil end
+        local World = addon.World
+        local best, bestYards
+        for _, edge in ipairs(addon.Edges or {}) do
+            if addon:Method(edge.method).kind == "portal" then
+                local ends = edge.oneway and { edge.from } or { edge.from, edge.to }
+                for _, from in ipairs(ends) do
+                    local node = World:GetNode(from)
+                    local yards = node and node.mapID == spot.mapID and addon.TravelGraph.DistanceProvider(spot, node)
+                    if yards and yards <= PORTAL_SPOT_YARDS and (not bestYards or yards < bestYards) then
+                        best, bestYards = { from = from, to = from == edge.from and edge.to or edge.from, source = edge }, yards
+                    end
+                end
+            end
+        end
+        if not best then return nil end
+        return gamePortalName(best) or (portalNamed(best.from) and addon:GetNodeName(best.from))
+            or L["NODE_PORTAL_ZONE"]:format(arrivalName(best.to))
     end
     -- The portal a walk or flight is heading for: the next leg's, or the one after a single walk (a portal room's door,
     -- then in to the portal), or nil. Not further: a way through (Undercity's sewer) is a stage of its own.

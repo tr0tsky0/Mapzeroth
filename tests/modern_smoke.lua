@@ -1321,3 +1321,23 @@ do
     check(zephyr(7) and zephyr(8), "Revered or better: Zephyr's port is there")
     check(not zephyr(6) and not zephyr(nil), "Honored, or no standing known: it isn't")
 end
+
+-- A quest spot standing on a portal (the game's next waypoint for a quest elsewhere is the portal on the way) is named
+-- for that portal, not "Your quest" (Modern navigator, 2026-12-19); one away from any portal keeps its own name.
+do
+    local horde = makeCtx({ faction = "Horde", level = 80 })
+    useRetailDistances()
+    local function lastText(start, quest)
+        local plan = addon.Journey:Plan(addon.Journey:Build(horde, start, { quest }), quest.id)
+        local steps = plan and plan.steps or {}
+        return steps[#steps] and steps[#steps].text or "no route"
+    end
+    local onPortal = lastText({ id = "START_ORG_Q1", mapID = 85, x = 0.40, y = 0.80 },
+        { id = "QUEST_85_1", mapID = 85, x = 0.5073, y = 0.3655 })       -- Orgrimmar's portal to Deepholm
+    local open = lastText({ id = "START_ORG_Q2", mapID = 85, x = 0.40, y = 0.80 },
+        { id = "QUEST_85_2", mapID = 85, x = 0.4500, y = 0.6000 })
+    useTestDistances()
+    check(not onPortal:find(addon.L["QUEST_NAME"], 1, true) and onPortal:find("Portal", 1, true),
+        "a quest spot on a portal is named for the portal: " .. onPortal)
+    check(open:find(addon.L["QUEST_NAME"], 1, true), "one away from portals is still your quest: " .. open)
+end

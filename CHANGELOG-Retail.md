@@ -6,6 +6,7 @@
 - **Boots of the Bay and Potion of Deepholm.** Routes can use the Boots of the Bay to Booty Bay and a Potion of Deepholm to the Temple of Earth.
 
 ### Fixed
+- **Routes to a quest in another zone** name the portal the step goes to, not "Your quest", where the game's quest arrow points at that portal.
 - **Portals to Undercity from Grom'gol and Vengeance Landing** land by Zidormi in present Tirisfal whatever side you're on, as they do in game. Only Orgrimmar's portal lands on your own side.
 
 ## 2.7.0
