@@ -28,6 +28,7 @@ local SIZES = {
     outdoor = { [0] = 466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 3, 200, 133 + 1 / 3 },
 }
 
+local DROP_PASSED = 2          -- yd: a drop marker behind the player's spot on the line, or this little ahead, counts as passed
 local SCALE = 0.7              -- lines and markers, against their size on a zone map
 local MARGIN = 3               -- keep the route off the rim
 local INTERVAL = 0.1           -- seconds between redraws
@@ -192,10 +193,24 @@ local function rebuild(mapID)
         end
         state.pieces[#state.pieces + 1] = { style = piece.style, step = piece.step, points = points }
     end
+    -- A drop's place on its walk ("step:piece", the key draw keeps the walked part under, and yards along), so it can
+    -- go once the player is past it.
+    local function onPiece(step, x, y)
+        local ordinal = 0
+        for _, piece in ipairs(state.pieces) do
+            if piece.step == step then
+                ordinal = ordinal + 1
+                for _, p in ipairs(piece.points) do
+                    if p.x == x and p.y == y then return step .. ":" .. ordinal, p.along end
+                end
+            end
+        end
+    end
     for _, marker in ipairs(markers) do
         local copy = {}
         for k, v in pairs(marker) do copy[k] = v end
         copy.x, copy.y = marker.x * xScale, marker.y * yScale
+        if copy.kind == "drop" then copy.piece, copy.along = onPiece(copy.step, copy.x, copy.y) end
         state.markers[#state.markers + 1] = copy
     end
 end
@@ -253,7 +268,7 @@ local function draw(frame)
     local LOOK = RouteLines.LOOK
     local holiday = state.plan.holiday
     local moving = state.current ~= nil and Theme:MotionOn()
-    local ordinal = {}
+    local ordinal, walkedTo = {}, {}       -- walkedTo: "step:piece" -> yards along it the player has come
     for _, piece in ipairs(state.pieces) do
         local look = LOOK[piece.style] or LOOK.foot
         local thickness = look.thickness * SCALE * unit
@@ -275,6 +290,7 @@ local function draw(frame)
                 local a, b = piece.points[seg], piece.points[seg + 1]
                 first = seg
                 cut = { x = a.x + t * (b.x - a.x), y = a.y + t * (b.y - a.y), along = a.along + t * (b.along - a.along) }
+                walkedTo[key] = cut.along
             end
         end
         for i = first, #piece.points - 1 do
@@ -302,7 +318,11 @@ local function draw(frame)
     local beaconAt
     for _, marker in ipairs(state.markers) do
         local x, y = toPixels(marker.x, marker.y)
-        if MapRoute.InsideShape(x, y, radius, quarters) then
+        -- A drop is gone once passed: on a step already done, or behind the player on the one being walked.
+        local passed = marker.kind == "drop" and state.current ~= nil and (marker.step < state.current
+            or (marker.step == state.current and marker.piece and walkedTo[marker.piece] ~= nil
+                and marker.along <= walkedTo[marker.piece] + DROP_PASSED))
+        if not passed and MapRoute.InsideShape(x, y, radius, quarters) then
             local badge = acquireBadge(frame)
             badge:SetScale(unit * SCALE)
             badge:ClearAllPoints()

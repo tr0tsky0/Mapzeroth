@@ -339,6 +339,42 @@ do
     MinimapLines:Follow(plan, 1)
 end
 
+-- A drop off a ledge on the step being walked is marked until the player is past it, and gone on a step already done.
+do
+    local function drops()
+        local n = 0
+        for _, m in ipairs(MinimapLines.state.markers) do if m.kind == "drop" then n = n + 1 end end
+        return n
+    end
+    local function dropShown()           -- a marker where the ledge is: 1700 yards to the map's height
+        local want = (playerY - 0.47) * 1700 / (MinimapLines:YardsAcross() / 140)
+        for _, m in ipairs(markers()) do
+            if math.abs(m.x) < 0.5 and math.abs(m.y - want) < 0.5 then return true end
+        end
+        return false
+    end
+    local ledge = { mapID = 1453, x = 0.5, y = 0.47, drop = 8 }        -- 51 yards north
+    local step = { method = "fly", path = { { mapID = 1453, x = 0.5, y = 0.5 }, ledge, { mapID = 1453, x = 0.5, y = 0.44 } } }
+    local trip = { steps = { step, walk(0.44, 0.43) } }
+    playerX, playerY = 0.5, 0.5
+    MinimapLines:Follow(trip, 1)
+    local shown = {}
+    for _, m in ipairs(markers()) do shown[#shown + 1] = ("%.1f,%.1f"):format(m.x, m.y) end
+    check(drops() == 1 and dropShown(), "a drop ahead on the step being walked is marked: " .. drops() .. " " .. table.concat(shown, " "))
+    playerY = 0.48
+    MinimapLines:Update()
+    check(dropShown(), "still marked just before it")
+    playerY = 0.46
+    MinimapLines:Update()
+    check(not dropShown(), "gone once the player is past it")
+    playerY = 0.5
+    MinimapLines.state.walked = {}
+    MinimapLines:Follow(trip, 2)
+    MinimapLines:Update()
+    check(not dropShown(), "and gone on a step already done")
+    MinimapLines:Follow(plan, 1)
+end
+
 -- Whatever goes wrong while drawing stays out of the minimap.
 C_Map.GetPlayerMapPosition = function() error("no position") end
 local ok = pcall(function() MinimapLines:Update() end)
