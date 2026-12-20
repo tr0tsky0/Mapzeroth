@@ -44,6 +44,8 @@ TOWN_EDGE_YD = 20.0
 # Capitals by their own terrain area (the MCNK header's, walked up the AreaTable): city map key -> area id
 CITY_AREA = {"stormwind": 1519, "orgrimmar": 1637, "thunder_bluff": 1638, "darnassus": 1657}
 NEUTRAL_EDGE_YD = 40.0      # yd beyond a neutral town's reach its flight masters still count as in it
+SHARED_TAXI_YD = 200.0      # a flight master with one of the other faction this near stands on shared, neutral ground
+                            # (Thorium Point: no inn, so no town, yet both its flight masters are friendly to all)
 UNDERGROUND_YD = 15.0       # Ironforge and Undercity stand under another zone's terrain: their polygons this far below it
 THREADS = 20
 # class codes per polygon (nb_set_class): bits
@@ -250,6 +252,12 @@ def hostile_masks(g, all_nodes, towns, instance, area, ground_z):
         hood = [r for x, y, r in neutral if np.hypot(n["x"] - x, n["y"] - y) <= r]
         if hood:
             report.append("%s (%s) in a neutral town: not hostile" % (n["id"], n["owner"]))
+            continue
+        pair = [m["id"] for m in all_nodes if m["instance"] == instance and m["id"].startswith("TAXI_")
+                and m["owner"] in ("Alliance", "Horde") and m["owner"] != n["owner"]
+                and np.hypot(n["x"] - m["x"], n["y"] - m["y"]) <= SHARED_TAXI_YD]
+        if pair:
+            report.append("%s (%s) beside %s: shared ground, not hostile" % (n["id"], n["owner"], ", ".join(pair)))
             continue
         other = "Horde" if n["owner"] == "Alliance" else "Alliance"
         masks[other] |= np.hypot(cx - n["x"], cy - n["y"]) <= HOSTILE_YD
