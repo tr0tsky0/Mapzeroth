@@ -177,7 +177,7 @@ local function roadLine(step, mapID)
     if (ground or (RoadNet and addon.RoadData)) and step.path and #step.path >= 2 and xScale then
         local points = ground or RoadNet:Expand(step.path)
         if ground or #points > #step.path then          -- a road went in somewhere: there is a line to follow
-            line = { x = {}, y = {}, along = {}, drop = {}, n = 0, at = 1 }
+            line = { x = {}, y = {}, along = {}, drop = {}, swim = {}, climb = {}, n = 0, at = 1 }
             for _, point in ipairs(points) do
                 local px, py = Navigation.MapPoint(point, mapID)
                 if not px then
@@ -187,6 +187,7 @@ local function roadLine(step, mapID)
                 local n = line.n + 1
                 line.x[n], line.y[n] = px * xScale, py * yScale
                 line.drop[n] = point.drop and true or nil
+                line.swim[n], line.climb[n] = point.swim, point.climb      -- the ground router's (travel colours)
                 line.along[n] = n == 1 and 0
                     or line.along[n - 1] + math.sqrt((line.x[n] - line.x[n - 1]) ^ 2 + (line.y[n] - line.y[n - 1]) ^ 2)
                 line.n = n
@@ -228,6 +229,8 @@ end
 -- A drop (RoadNet's: a short fall off a ledge, one way) this many yards ahead along the line, or just passed: the arrow
 -- points at its edge, not past it, and the window says to drop down there.
 local DROP_NEAR, DROP_PAST = 30, 4
+-- The travel colours (setting travelColors) are those of the ground this many yards on: what's just coming.
+local TINT_AHEAD = 6
 
 -- For a walk step: the yards left along its road, the turn toward a spot LOOK_AHEAD yards on, and whether that spot
 -- is a drop's edge close ahead (nil when it has no road line here, or the player is off it).
@@ -255,7 +258,10 @@ local function roadPointer(step, sample)
         if dropAt then tx, ty = line.x[dropAt], line.y[dropAt] else tx, ty = pointAlong(line, s + LOOK_AHEAD, i) end
         heading = turnToward(tx - px, -(ty - py), sample.facing)
     end
-    return left, heading, dropAt ~= nil
+    -- The ground a little way on (travel colours): whether its leg is swum, and its climb.
+    local k = i
+    while k < line.n - 1 and line.along[k + 1] < s + TINT_AHEAD do k = k + 1 end
+    return left, heading, dropAt ~= nil, line.swim[k], line.climb[k]
 end
 
 -- Re-plans nobody asked for (the ground router's answers coming in, the player off a walk's line): at most one every
@@ -331,15 +337,16 @@ end
 
 -- A walk step's yards left and turn: along its road where there is one, else straight to its end.
 local function walkPointer(step, sample)
-    local left, heading, drop = roadPointer(step, sample)
-    if left then return left, heading, drop end
+    local left, heading, drop, swim, climb = roadPointer(step, sample)
+    if left then return left, heading, drop, swim, climb end
     local node = nodeOf(step.nodeID)
     return distance(sample, node), Navigation:Heading(sample, node)
 end
 
 -- Between updates, for the arrow: the yards to the current step's destination and which way to turn, read from
 -- where the player is now, on a step on foot (or flying yourself); nil otherwise. A third answer, true, when the
--- way drops off a ledge close ahead (the arrow then points at its edge). Moves nothing on.
+-- way drops off a ledge close ahead (the arrow then points at its edge). Then, from the ground router's line, whether the
+-- ground just ahead is swum and its climb (NavGround.Climbs), for the travel colours. Moves nothing on.
 function Navigation:Pointer()
     if not active or active.finished or active.offRoute then return nil end
     local step = active.steps[active.index]

@@ -128,6 +128,8 @@ addon:RegisterLocale("zhCN", {
     OPT_HIDE_MAP_BUTTON_DESC = "隐藏世界地图角落的 Mapzeroth 按钮。/mapzeroth 仍可打开窗口。",
     OPT_DROP_TOMTOM   = "移除在 TomTom 中删除的站点",
     OPT_DROP_TOMTOM_DESC = "沿 TomTom 路径点路线前进时，在 TomTom 中删除一个路径点会将其从路线中移除，并重新规划其余部分。关闭：路线保留它，这样你出发后可以清理地图。",
+    OPT_TRAVEL_COLORS = "按地形为路线着色",
+    OPT_TRAVEL_COLORS_DESC = "导航箭头和当前步骤的小地图线条会显示前方地形的颜色：蓝色为游泳，琥珀色为跳下，越陡越从绿色变为红色。",
     OPT_ASK_WAYPOINT  = "前往新的地图标记",
     OPT_ASK_WAYPOINT_DESC = "当你在世界地图上放置地图标记，或点击聊天中的地图标记链接时，Mapzeroth 可以询问是否带你前往，或直接开始路线。关闭：你的地图标记仍位于列表顶部。",
     OPT_QUEST_ROUTE   = "任务上的路线按钮",

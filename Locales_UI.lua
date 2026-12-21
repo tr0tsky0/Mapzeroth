@@ -134,6 +134,8 @@ addon:RegisterLocale("enUS", {
     OPT_HIDE_MAP_BUTTON_DESC = "Hides the Mapzeroth button in the world map's corner. /mapzeroth still opens the window.",
     OPT_DROP_TOMTOM   = "Drop stops removed from TomTom",
     OPT_DROP_TOMTOM_DESC = "While you follow a route through your TomTom waypoints, deleting one of them in TomTom takes it off the route and plans the rest again. Off: the route keeps it, so you can tidy your map once you're on your way.",
+    OPT_TRAVEL_COLORS = "Colour the way by the ground",
+    OPT_TRAVEL_COLORS_DESC = "The navigator's arrow and the minimap line of the step you're on take the colour of the ground ahead: blue to swim, amber for a drop, green to red as it gets steeper.",
     OPT_ASK_WAYPOINT  = "Route to new map waypoints",
     OPT_ASK_WAYPOINT_DESC = "When you place a waypoint on the world map, or click a map pin link in chat, Mapzeroth can ask whether to route you there, or start the route straight away. Off: Your Waypoint is still at the top of the list.",
     OPT_QUEST_ROUTE   = "Route buttons on quests",

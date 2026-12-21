@@ -129,6 +129,8 @@ addon:RegisterLocale("frFR", {
     OPT_HIDE_MAP_BUTTON_DESC = "Masque le bouton Mapzeroth dans le coin de la carte du monde. /mapzeroth ouvre toujours la fenêtre.",
     OPT_DROP_TOMTOM   = "Retirer les arrêts supprimés de TomTom",
     OPT_DROP_TOMTOM_DESC = "Pendant que vous suivez un itinéraire par vos points TomTom, supprimer un point dans TomTom le retire de l'itinéraire et replanifie le reste. Désactivé : l'itinéraire le garde, pour que vous puissiez ranger votre carte une fois en route.",
+    OPT_TRAVEL_COLORS = "Colorer le chemin selon le terrain",
+    OPT_TRAVEL_COLORS_DESC = "La flèche du navigateur et la ligne de la minicarte de l'étape en cours prennent la couleur du terrain devant vous : bleu pour nager, ambre pour une chute, du vert au rouge à mesure que ça monte.",
     OPT_ASK_WAYPOINT  = "Itinéraire vers les nouveaux points de repère",
     OPT_ASK_WAYPOINT_DESC = "Quand vous placez un point de repère sur la carte du monde, ou cliquez sur un lien de repère dans la discussion, Mapzeroth peut demander s'il doit vous y guider, ou lancer l'itinéraire tout de suite. Désactivé : Votre point de repère reste en haut de la liste.",
     OPT_QUEST_ROUTE   = "Boutons d'itinéraire sur les quêtes",

@@ -128,6 +128,8 @@ addon:RegisterLocale("ptBR", {
     OPT_HIDE_MAP_BUTTON_DESC = "Oculta o botão do Mapzeroth no canto do mapa-múndi. /mapzeroth continua abrindo a janela.",
     OPT_DROP_TOMTOM   = "Remover paradas apagadas do TomTom",
     OPT_DROP_TOMTOM_DESC = "Enquanto você segue uma rota pelos seus pontos do TomTom, apagar um deles no TomTom o tira da rota e planeja o resto de novo. Desligado: a rota o mantém, para você limpar o mapa depois de sair.",
+    OPT_TRAVEL_COLORS = "Colorir o caminho pelo terreno",
+    OPT_TRAVEL_COLORS_DESC = "A seta do navegador e a linha do minimapa da etapa atual ganham a cor do terreno à frente: azul para nadar, âmbar para uma queda, de verde a vermelho conforme fica mais íngreme.",
     OPT_ASK_WAYPOINT  = "Rota para novos pontos de referência do mapa",
     OPT_ASK_WAYPOINT_DESC = "Quando você marca um ponto de referência no mapa-múndi, ou clica num link de marcador de mapa no chat, o Mapzeroth pode perguntar se deve levar você até lá ou iniciar a rota na hora. Desligado: Seu ponto de referência continua no topo da lista.",
     OPT_QUEST_ROUTE   = "Botões de rota nas missões",

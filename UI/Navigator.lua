@@ -481,12 +481,21 @@ function Navigator:Render(model)
     tripUpdate(model)
 end
 
+-- Travel colours (setting travelColors, MapRoute.TravelColor): the arrow in the colour of the ground just ahead, else
+-- the theme's (skin.arrow's) as usual.
+local function tintArrow(drop, swim, climb)
+    local r, g, b
+    if addon.Options:Get("travelColors") then r, g, b = addon.MapRoute.TravelColor(swim, climb, drop and true or nil) end
+    if r then ui.arrow:SetVertexColor(r, g, b) else ui.arrow:SetVertexColor(Theme:Color("accent")) end
+end
+
 -- Between updates on foot: turn the arrow and count the yards down from where the player is now, nothing else.
 -- (The arrow's showing and the text beside it are laid out by Render; this only changes what it already shows.)
 function Navigator:Point()
     if not (ui and ui.pointing) then return end
-    local distance, heading, drop = Navigation:Pointer()
+    local distance, heading, drop, swim, climb = Navigation:Pointer()
     if heading and ui.arrow:IsShown() then ui.arrow:SetRotation(heading) end
+    tintArrow(drop, swim, climb)
     if drop then
         ui.status:SetText(L["NAV_DROP_DOWN"])        -- a ledge close ahead, the way down (RoadNet's drops)
     elseif distance then

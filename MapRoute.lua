@@ -64,6 +64,34 @@ function MapRoute.GroundDrawn(step)
     MapRoute.LinesChanged()                      -- the map's pieces are worked out again (RouteLines' piecesFor)
 end
 
+-- Travel colours (setting travelColors, off by default): the navigator's arrow and the minimap's line of the step
+-- being followed take the colour of the ground ahead. Swum: blue. A drop off a ledge: amber. Else by the climb (height
+-- per yard on the ground, NavGround.Climbs): green on the flat or going down, through yellow to red at CLIMB_STEEP
+-- and up. Only the ground router's lines (Forever) know swim and climb; on others there is no colour (nil): the
+-- usual one stays.
+MapRoute.CLIMB_STEEP = 0.6                  -- about 31 degrees
+MapRoute.TRAVEL_COLORS = {
+    swim = { 0.25, 0.6, 1 },
+    drop = { 1, 0.6, 0.1 },
+    flat = { 0.3, 0.85, 0.3 },
+    mid = { 1, 0.85, 0.2 },
+    steep = { 1, 0.25, 0.2 },
+}
+function MapRoute.TravelColor(swim, climb, drop)
+    local C = MapRoute.TRAVEL_COLORS
+    local c
+    if drop then c = C.drop
+    elseif swim then c = C.swim
+    elseif climb then
+        local t = math.max(0, math.min(1, climb / MapRoute.CLIMB_STEEP))
+        local a, b
+        if t < 0.5 then a, b, t = C.flat, C.mid, t * 2 else a, b, t = C.mid, C.steep, t * 2 - 1 end
+        return a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t
+    end
+    if c then return c[1], c[2], c[3] end
+    return nil
+end
+
 -- The open map and the minimap draw the plan again, once a frame at most (several lines can land in one).
 MapRoute.lineGen = 0
 local redrawQueued = false
@@ -136,7 +164,13 @@ function MapRoute:Pieces(plan, mapID, project)
             end
             for _, point in ipairs(self:DrawnPath(step)) do
                 local x, y = place(point)
-                if x then run[#run + 1] = { x = x, y = y } else offMap = true flush() end
+                if x then
+                    -- the ground router's swim, climb and drop of the leg from here (travel colours)
+                    run[#run + 1] = { x = x, y = y, swim = point.swim, climb = point.climb, drop = point.drop and true or nil }
+                else
+                    offMap = true
+                    flush()
+                end
                 if x and point.drop then drops[#drops + 1] = { kind = "drop", step = index, fall = point.drop, x = x, y = y } end
             end
             flush()

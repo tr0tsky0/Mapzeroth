@@ -1005,14 +1005,28 @@ end
 
 -- router.c_classify: class yards of a drawn line (each leg raycast from its corner's polygon; a leg the ray can't
 -- finish counts whole, in 2D, for its start polygon's class).
+-- The share of a leg's class yards that is swum (0 to 1). Kept on the leg's first point as `sw` (travel colours:
+-- Navigation's arrow, the minimap's line).
+local function swimShare(cls)
+    local s, t = 0, 0
+    for k, y in pairs(cls) do
+        t = t + y
+        if k % 2 == 1 then s = s + y end
+    end
+    return t > 0 and s / t or 0
+end
+
 local function classify(c, pts, pa)
     local cls = {}
     for k = 1, #pts - 1 do
         local sp = pts[k][4] or pa
-        if not legRay(c, sp, pts[k], pts[k + 1], cls) then
+        local leg = {}
+        if not legRay(c, sp, pts[k], pts[k + 1], leg) then
             local cl = polyClass(c, sp)
-            cls[cl] = (cls[cl] or 0) + sqrt((pts[k][1] - pts[k + 1][1]) ^ 2 + (pts[k][2] - pts[k + 1][2]) ^ 2)
+            leg[cl] = (leg[cl] or 0) + sqrt((pts[k][1] - pts[k + 1][1]) ^ 2 + (pts[k][2] - pts[k + 1][2]) ^ 2)
         end
+        pts[k].sw = swimShare(leg)
+        addCls(cls, leg)
     end
     return cls
 end
@@ -1750,6 +1764,7 @@ local function shortcuts(q, pts, pa, band)
             best[polyClass(c, sp)] = sqrt((pts[i][1] - pts[j][1]) ^ 2 + (pts[i][2] - pts[j][2]) ^ 2)
         end
         addCls(ocls, best)
+        pts[i].sw = swimShare(best)
         out[#out + 1] = pts[j]
         i = j
     end
@@ -2433,7 +2448,9 @@ function NavGround.Result(q, pts, cls, cost, hops, gl, sd, settled, jumps)
     for _, p in ipairs(pts) do
         local last = out[#out]
         if not last or sqrt((p[1] - last[1]) ^ 2 + (p[2] - last[2]) ^ 2) > 0.01 then
-            out[#out + 1] = { p[1], p[2], p[3] }
+            out[#out + 1] = { p[1], p[2], p[3], sw = p.sw }
+        elseif p.sw then
+            last.sw = p.sw          -- a stretch's first point after a jump's landing: its leg's swim share
         end
         Tick()
     end
@@ -2961,7 +2978,32 @@ function NavGround:HubWalks(ctx)
     return nil
 end
 
--- A walk step's line on the ground: its points { world = { continent, x, y }, drop = true at a drop's edge }, its
+-- Each point's climb: height gained per yard on the ground (negative going down) from it over the next CLIMB_RUN
+-- yards of the line, or up to a jump (a drop, a lift, a door), whichever is first; a jump's own start point has none.
+-- A single short leg's heights are too jumpy to colour by. For the travel colours (MapRoute.TravelColor).
+NavGround.CLIMB_RUN = 12
+function NavGround.Climbs(pts)
+    local n = #pts
+    for i = 1, n do
+        local p = pts[i]
+        p.climb = nil
+        if p.z and not p.jump and i < n then
+            local run, j = 0, i
+            while j < n do
+                local a, b = pts[j], pts[j + 1]
+                run = run + sqrt((b.world.x - a.world.x) ^ 2 + (b.world.y - a.world.y) ^ 2)
+                j = j + 1
+                if run >= NavGround.CLIMB_RUN or b.jump then break end
+            end
+            local zj = pts[j].z
+            if zj and run > 0.5 then p.climb = (zj - p.z) / run end
+        end
+    end
+    return pts
+end
+
+-- A walk step's line on the ground: its points { world = { continent, x, y }, drop = true at a drop's edge, z, swim
+-- (the leg from it is mostly swum), jump (a drop, lift or door starts there), climb (NavGround.Climbs) }, its
 -- seconds at RUN and its priced cost; nil until drawn. The first call starts the drawing over frames (each part of
 -- the step's path in turn); onDrawn() is called when it's done. A step drawn again after the options change is
 -- drawn afresh (the key).
@@ -3046,20 +3088,25 @@ function NavGround:StepLine(step, ctx, onDrawn)
             if a[1] ~= b[1] then return nil end
             local r = self:Route(a[1], { a[2], a[3] }, { b[2], b[3] }, opts)
             if r.status ~= "ok" then return nil end
-            local drops = {}
+            local drops, jumpAt = {}, {}
             for _, j in ipairs(r.jumps) do
-                if j[3] == 1 then drops[floor(j[1][1] * 10 + 0.5) .. ":" .. floor(j[1][2] * 10 + 0.5)] = true end
+                local at = floor(j[1][1] * 10 + 0.5) .. ":" .. floor(j[1][2] * 10 + 0.5)
+                if j[3] == 1 then drops[at] = true end
+                jumpAt[at] = true
             end
             for _, p in ipairs(r.points) do
                 local last = pts[#pts]
                 if not (last and abs(last.world.x - p[1]) < 0.01 and abs(last.world.y - p[2]) < 0.01) then
+                    local at = floor(p[1] * 10 + 0.5) .. ":" .. floor(p[2] * 10 + 0.5)
                     pts[#pts + 1] = {
                         world = { continent = a[1].instance, x = p[1], y = p[2] },
-                        drop = drops[floor(p[1] * 10 + 0.5) .. ":" .. floor(p[2] * 10 + 0.5)] or nil,
+                        drop = drops[at] or nil,
+                        z = p[3], swim = p.sw and p.sw >= 0.5 or nil, jump = jumpAt[at] or nil,
                     }
                 end
                 Tick()
             end
+            NavGround.Climbs(pts)
             seconds = seconds + r.seconds
             cost = cost + r.cost
         end

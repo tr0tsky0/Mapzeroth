@@ -129,6 +129,8 @@ addon:RegisterLocale("koKR", {
     OPT_HIDE_MAP_BUTTON_DESC = "세계 지도 모서리의 Mapzeroth 버튼을 숨깁니다. /mapzeroth로는 계속 창을 열 수 있습니다.",
     OPT_DROP_TOMTOM   = "TomTom에서 삭제한 경유지 빼기",
     OPT_DROP_TOMTOM_DESC = "TomTom 웨이포인트 경로를 따라가는 동안 TomTom에서 웨이포인트를 삭제하면 경로에서 빼고 나머지를 다시 계획합니다. 끔: 경로가 그대로 유지되어, 출발한 뒤 지도를 정리할 수 있습니다.",
+    OPT_TRAVEL_COLORS = "지형에 따라 경로 색칠",
+    OPT_TRAVEL_COLORS_DESC = "내비게이터 화살표와 현재 단계의 미니맵 선이 앞쪽 지형의 색을 띱니다: 수영은 파랑, 낙하는 호박색, 가파를수록 초록에서 빨강.",
     OPT_ASK_WAYPOINT  = "새 지도 표시로 경로 찾기",
     OPT_ASK_WAYPOINT_DESC = "세계 지도에 지도 표시를 두거나 대화창의 지도 표시 링크를 누르면, Mapzeroth가 그곳으로 안내할지 묻거나 바로 경로를 시작합니다. 끔: 내 지도 표시는 계속 목록 맨 위에 있습니다.",
     OPT_QUEST_ROUTE   = "퀘스트 경로 버튼",

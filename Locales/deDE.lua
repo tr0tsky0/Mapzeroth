@@ -130,6 +130,8 @@ addon:RegisterLocale("deDE", {
     OPT_HIDE_MAP_BUTTON_DESC = "Verbirgt den Mapzeroth-Knopf in der Ecke der Weltkarte. /mapzeroth öffnet das Fenster weiterhin.",
     OPT_DROP_TOMTOM   = "Aus TomTom entfernte Stopps weglassen",
     OPT_DROP_TOMTOM_DESC = "Während Ihr einer Route durch Eure TomTom-Wegpunkte folgt, nimmt das Löschen eines Wegpunkts in TomTom ihn aus der Route und plant den Rest neu. Aus: Die Route behält ihn, damit Ihr Eure Karte unterwegs aufräumen könnt.",
+    OPT_TRAVEL_COLORS = "Weg nach Gelände färben",
+    OPT_TRAVEL_COLORS_DESC = "Der Pfeil des Navigators und die Minikartenlinie des aktuellen Schritts nehmen die Farbe des Geländes vor Euch an: Blau zum Schwimmen, Bernstein für einen Sprung hinab, Grün bis Rot, je steiler es wird.",
     OPT_ASK_WAYPOINT  = "Route zu neuen Kartenwegpunkten",
     OPT_ASK_WAYPOINT_DESC = "Wenn Ihr einen Wegpunkt auf der Weltkarte setzt oder im Chat auf einen Kartenmarkierungs-Link klickt, kann Mapzeroth fragen, ob es Euch dorthin führen soll, oder die Route gleich starten. Aus: Euer Wegpunkt steht weiterhin oben in der Liste.",
     OPT_QUEST_ROUTE   = "Routen-Knöpfe an Quests",

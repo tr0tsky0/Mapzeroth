@@ -456,6 +456,11 @@ function OptionsPanel:Build()
                 return TOGGLE_ROW
             end,
             function(y)
+                if addon.RULESET ~= "forever" then return 0 end         -- swim and climb: the ground router's lines
+                widgets.travelColors = toggleRow(box, y, "travelColors", L["OPT_TRAVEL_COLORS"], L["OPT_TRAVEL_COLORS_DESC"])
+                return TOGGLE_ROW
+            end,
+            function(y)
                 widgets.dropTomTom = toggleRow(box, y, "dropRemovedTomTom", L["OPT_DROP_TOMTOM"], L["OPT_DROP_TOMTOM_DESC"])
                 return TOGGLE_ROW
             end,
@@ -536,6 +541,7 @@ function OptionsPanel:Sync()
     widgets.hideMinimap:SetValue(Options:Get("hideMinimapButton"))
     widgets.hideMapButton:SetValue(Options:Get("hideMapButton"))
     widgets.dropTomTom:SetValue(Options:Get("dropRemovedTomTom"))
+    if widgets.travelColors then widgets.travelColors:SetValue(Options:Get("travelColors")) end
     widgets.showNavigator:SetValue(Options:Get("showNavigator"))
     widgets.waypointRoute:SetValue(Options:Get("waypointRoute"))
     widgets.questRoute:SetValue(Options:Get("questTrackerRoute"))

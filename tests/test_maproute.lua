@@ -111,3 +111,27 @@ check(first.mapID == start.mapID and first.x == start.x and first.y == start.y, 
 local lastStep = route.steps[#route.steps]
 local finish = lastStep.path[#lastStep.path]
 check(finish.mapID == b.mapID and finish.x == b.x and finish.y == b.y, "and the last is where the route ends")
+
+-- Travel colours: a drop before swimming before the climb; green on the flat and going down, red from CLIMB_STEEP up,
+-- yellow halfway; nothing known, no colour.
+do
+    local MR, C = addon.MapRoute, addon.MapRoute.TRAVEL_COLORS
+    local function is(c, r, g, b) return math.abs(c[1] - r) < 1e-9 and math.abs(c[2] - g) < 1e-9 and math.abs(c[3] - b) < 1e-9 end
+    check(is(C.drop, MR.TravelColor(true, 0.9, true)), "a drop is amber")
+    check(is(C.swim, MR.TravelColor(true, 0.9, nil)), "swum is blue")
+    check(is(C.flat, MR.TravelColor(nil, 0, nil)) and is(C.flat, MR.TravelColor(nil, -1, nil)), "flat or down is green")
+    check(is(C.mid, MR.TravelColor(nil, MR.CLIMB_STEEP / 2, nil)), "halfway is yellow")
+    check(is(C.steep, MR.TravelColor(nil, 5, nil)), "steep is red")
+    check(MR.TravelColor(nil, nil, nil) == nil, "nothing known: no colour")
+end
+
+-- NavGround.Climbs: height per yard over the next CLIMB_RUN yards, stopping at a jump.
+do
+    local NG = addon.NavGround
+    local function pt(x, z, jump) return { world = { x = x, y = 0 }, z = z, jump = jump } end
+    local pts = NG.Climbs({ pt(0, 0), pt(6, 3), pt(12, 6), pt(30, 6, true), pt(31, -20), pt(40, -20) })
+    check(math.abs(pts[1].climb - 0.5) < 1e-9, "12 yd up 6: 0.5, got " .. tostring(pts[1].climb))
+    check(math.abs(pts[2].climb - 3 / 24) < 1e-9, "on to the jump's edge: 3 up in 24, got " .. tostring(pts[2].climb))
+    check(pts[4].climb == nil, "none from a jump's start")
+    check(pts[5].climb == 0 and pts[6].climb == nil, "flat after it; none from the last point")
+end

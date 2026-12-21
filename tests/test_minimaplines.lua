@@ -44,7 +44,7 @@ local function newFrame()
     f.CreateLine = function(_, _, layer)
         local line = { _shown = true, _layer = layer }
         line.SetThickness = function(self, t) self._thickness = t end
-        line.SetVertexColor = function(self, r, g, b, a) self._alpha = a end
+        line.SetVertexColor = function(self, r, g, b, a) self._alpha, self._rgb = a, { r, g, b } end
         line.SetTexture = function(self, file) self._texture = file end
         line.SetTexCoord = function(self, left, right) self._u = { left, right } end
         line.SetStartPoint = function(self, _, _, x, y) self._x1, self._y1 = x, y end
@@ -372,6 +372,35 @@ do
     MinimapLines:Follow(trip, 2)
     MinimapLines:Update()
     check(not dropShown(), "and gone on a step already done")
+    MinimapLines:Follow(plan, 1)
+end
+
+-- Travel colours (setting travelColors): the step being followed, each leg in its ground's colour; off, the usual.
+do
+    local C = addon.MapRoute.TRAVEL_COLORS
+    local step = { method = "fly", path = {
+        { mapID = 1453, x = 0.5, y = 0.5, swim = true },
+        { mapID = 1453, x = 0.5, y = 0.49, climb = 0 },
+        { mapID = 1453, x = 0.5, y = 0.48, climb = 1 },
+        { mapID = 1453, x = 0.5, y = 0.47 } } }
+    local function colours()
+        local seen = {}
+        for _, line in ipairs(visible()) do
+            if line._rgb then seen[("%.2f,%.2f,%.2f"):format(line._rgb[1], line._rgb[2], line._rgb[3])] = true end
+        end
+        return seen
+    end
+    local function key(c) return ("%.2f,%.2f,%.2f"):format(c[1], c[2], c[3]) end
+    playerX, playerY = 0.5, 0.5
+    Options:Set("travelColors", true)
+    MinimapLines:Follow({ steps = { step } }, 1)
+    MinimapLines:Update()
+    local seen = colours()
+    check(seen[key(C.swim)] and seen[key(C.flat)] and seen[key(C.steep)], "on: swum blue, flat green, steep red")
+    Options:Set("travelColors", false)
+    MinimapLines:Update()
+    seen = colours()
+    check(not (seen[key(C.swim)] or seen[key(C.steep)]), "off: none of them")
     MinimapLines:Follow(plan, 1)
 end
 

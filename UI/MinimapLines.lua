@@ -189,7 +189,7 @@ local function rebuild(mapID)
         for i, p in ipairs(piece.points) do
             local x, y = p.x * xScale, p.y * yScale
             if i > 1 then along = along + math.sqrt((x - points[i - 1].x) ^ 2 + (y - points[i - 1].y) ^ 2) end
-            points[i] = { x = x, y = y, along = along }
+            points[i] = { x = x, y = y, along = along, swim = p.swim, climb = p.climb, drop = p.drop }
         end
         state.pieces[#state.pieces + 1] = { style = piece.style, step = piece.step, points = points }
     end
@@ -293,8 +293,15 @@ local function draw(frame)
                 walkedTo[key] = cut.along
             end
         end
+        -- Travel colours (MapRoute.TravelColor): the step being followed, each leg in the colour of its ground.
+        local tint = now and addon.Options:Get("travelColors")
         for i = first, #piece.points - 1 do
             local p, q = piece.points[i], piece.points[i + 1]
+            local r, g, b = r, g, b
+            if tint then
+                local tr, tg, tb = MapRoute.TravelColor(p.swim, p.climb, p.drop)
+                if tr then r, g, b = tr, tg, tb end
+            end
             if i == first and cut then p = cut end
             local ax, ay = toPixels(p.x, p.y)
             local bx, by = toPixels(q.x, q.y)

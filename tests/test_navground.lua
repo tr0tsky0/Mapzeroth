@@ -56,6 +56,31 @@ do
     check(#worse == 0, "the second pass never draws a longer line or changes the cost: " .. table.concat(worse, "; "))
     check(fewer > 0, "and leaves fewer corners on some walk")
 end
+-- Travel colours: each leg's swim share sits on its first point (sw), and adds up to the route's swum yards; heights
+-- come with every point.
+do
+    local legs, swumBySw, swum, withZ, total = 0, 0, 0, 0, 0
+    for k = 1, math.min(#hubs - 1, 12) do
+        local from, to = { hubs[k][2], hubs[k][3] }, { hubs[#hubs - k + 1][2], hubs[#hubs - k + 1][3] }
+        local r = NG:Route(2991, from, to, { level = 10, mode = "fastest", faction = "Alliance" })
+        if r.status == "ok" then
+            swum = swum + r.swum
+            for i = 1, #r.points - 1 do
+                local p, q = r.points[i], r.points[i + 1]
+                local len = math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 + (p[3] - q[3]) ^ 2)
+                if p.sw then legs = legs + 1; swumBySw = swumBySw + p.sw * len end
+            end
+            for _, p in ipairs(r.points) do
+                total = total + 1
+                if p[3] then withZ = withZ + 1 end
+            end
+        end
+    end
+    check(legs > 0, "legs carry their swim share")
+    check(withZ == total, "every point has its height")
+    check(math.abs(swumBySw - swum) <= 0.1 * swum + 5, ("the shares add up to the swum yards: %.1f against %.1f")
+        :format(swumBySw, swum))
+end
 local prices = NG:WalkPrices(ctx, a, { b })
 local straight = math.sqrt((hubs[1][2] - hubs[2][2]) ^ 2 + (hubs[1][3] - hubs[2][3]) ^ 2)
 if straight <= NG.REACH then
