@@ -157,12 +157,15 @@ function MapRoute:Pieces(plan, mapID, project)
         else
             local run, offMap = {}, false
             local lone = {}
+            -- `source`: the line the piece was cut from, so a spot remembered on it (MapRoute.Walked) is dropped
+            -- when the step's line is another one (a ground line landing over the stand-in).
+            local drawn = self:DrawnPath(step)
             local function flush()
-                if #run >= 2 then pieces[#pieces + 1] = { style = style, step = index, points = run }
+                if #run >= 2 then pieces[#pieces + 1] = { style = style, step = index, points = run, source = drawn }
                 elseif #run == 1 then lone[#lone + 1] = run[1] end
                 run = {}
             end
-            for _, point in ipairs(self:DrawnPath(step)) do
+            for _, point in ipairs(drawn) do
                 local x, y = place(point)
                 if x then
                     -- the ground router's swim, climb and drop of the leg from here (travel colours)

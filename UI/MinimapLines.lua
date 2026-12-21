@@ -191,7 +191,7 @@ local function rebuild(mapID)
             if i > 1 then along = along + math.sqrt((x - points[i - 1].x) ^ 2 + (y - points[i - 1].y) ^ 2) end
             points[i] = { x = x, y = y, along = along, swim = p.swim, climb = p.climb, drop = p.drop }
         end
-        state.pieces[#state.pieces + 1] = { style = piece.style, step = piece.step, points = points }
+        state.pieces[#state.pieces + 1] = { style = piece.style, step = piece.step, points = points, source = piece.source }
     end
     -- A drop's place on its walk ("step:piece", the key draw keeps the walked part under, and yards along), so it can
     -- go once the player is past it.
@@ -284,9 +284,15 @@ local function draw(frame)
             -- Kept by step (and which of its pieces), so a rebuild on another map doesn't forget how far they came.
             ordinal[piece.step] = (ordinal[piece.step] or 0) + 1
             local key = piece.step .. ":" .. ordinal[piece.step]
-            local seg, t = MapRoute.Walked(piece.points, playerX, playerY, state.walked[key])
+            -- Only a spot on this same line: one kept from the line before (the stand-in a re-plan draws, then the
+            -- ground line landing in its place) is a segment number on other points, often far ahead, and since the
+            -- spot never moves back the line stayed gone from the player to there for the whole step (Shaun,
+            -- Desolace, 2026-12-21).
+            local last = state.walked[key]
+            if last and last.source ~= piece.source then last = nil end
+            local seg, t = MapRoute.Walked(piece.points, playerX, playerY, last)
             if seg then
-                state.walked[key] = { seg = seg, t = t }
+                state.walked[key] = { seg = seg, t = t, source = piece.source }
                 local a, b = piece.points[seg], piece.points[seg + 1]
                 first = seg
                 cut = { x = a.x + t * (b.x - a.x), y = a.y + t * (b.y - a.y), along = a.along + t * (b.along - a.along) }
