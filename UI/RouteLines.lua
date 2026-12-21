@@ -214,8 +214,11 @@ local function walkedPart(piece, player, key)
         if i > 1 then along = along + math.sqrt((x - points[i - 1].x) ^ 2 + (y - points[i - 1].y) ^ 2) end
         points[i] = { x = x, y = y, along = along }
     end
-    local seg, t = addon.MapRoute.Walked(points, player.x, player.y, state.walked[key])
-    if seg then state.walked[key] = { seg = seg, t = t } end
+    -- Only a spot on this same line (MinimapLines says why).
+    local last = state.walked[key]
+    if last and last.source ~= piece.source then last = nil end
+    local seg, t = addon.MapRoute.Walked(points, player.x, player.y, last)
+    if seg then state.walked[key] = { seg = seg, t = t, source = piece.source } end
     return seg, t
 end
 

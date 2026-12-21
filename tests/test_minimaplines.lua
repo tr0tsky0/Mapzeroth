@@ -339,6 +339,36 @@ do
     MinimapLines:Follow(plan, 1)
 end
 
+-- A stand-in line walked far along, then the real line landing in its place with its points in other places: the
+-- spot kept on the stand-in (a segment number) isn't carried over, or the line went missing from the player to that
+-- segment of the new one for the rest of the step (Shaun, Desolace, 2026-12-21).
+do
+    local MapRoute = addon.MapRoute
+    local realDrawn = MapRoute.DrawnPath
+    local standIn, real = {}, {}
+    for i = 0, 20 do standIn[#standIn + 1] = { mapID = 1453, x = 0.5, y = 0.5 - i * 0.01 } end       -- 21 points north
+    real = { { mapID = 1453, x = 0.5, y = 0.5 }, { mapID = 1453, x = 0.5, y = 0.45 }, { mapID = 1453, x = 0.5, y = 0.44 },
+             { mapID = 1453, x = 0.5, y = 0.3 } }
+    local line = standIn
+    MapRoute.DrawnPath = function(self, step)
+        if step.method == "walk" then return line end
+        return realDrawn(self, step)
+    end
+    MinimapLines:Follow({ steps = { { method = "walk", path = { standIn[1], standIn[#standIn] } } } }, 1)
+    playerY = 0.39                                          -- segment 11 of the stand-in
+    MinimapLines:Update()
+    line = real                                             -- lands, the player on its first segment
+    playerY = 0.46
+    MapRoute.LinesChanged()
+    MinimapLines:Update()
+    minX, maxX, minY, maxY = extent()
+    check(#visible() > 0 and math.abs(minY) < 0.5, "a landed line starts at the player, not where the stand-in was walked to: "
+        .. #visible() .. " " .. minY)
+    MapRoute.DrawnPath = realDrawn
+    playerY = 0.5
+    MinimapLines:Follow(plan, 1)
+end
+
 -- A drop off a ledge on the step being walked is marked until the player is past it, and gone on a step already done.
 do
     local function drops()
