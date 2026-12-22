@@ -99,7 +99,7 @@ addon:RegisterLocale("zhCN", {
     OPT_DROPS_SOME = "少量伤害",
     OPT_DROPS_TRUST = "相信我",
     OPT_ROUGH = "越野程度",
-    OPT_ROUGH_DESC = "步行路线为了更快可以走多少陡峭崎岖的地形和跳落。不限会走任何地形上最快的路。适量会避开几乎不省时间的崎岖地形。少量会绕开它，除非绕路远得多。走道路还是野外由步行路线设置决定。",
+    OPT_ROUGH_DESC = "步行路线为了更快可以走多少陡峭的上坡。不限会走任何地形上最快的路。适量会避开几乎不省时间的上坡。少量会绕开它们，除非绕路远得多。下坡从不计入。走道路还是野外由步行路线设置决定。",
     OPT_ROUGH_ANY = "不限",
     OPT_ROUGH_SOME = "适量",
     OPT_ROUGH_LITTLE = "少量",

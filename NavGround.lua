@@ -45,7 +45,8 @@ NavGround.REGION_BYTE_SCALE = 2.05 -- the estimate against collectgarbage: 3,001
 local CONTINENTS = { [0] = "EasternKingdoms", [1] = "Kalimdor", [2991] = "ZephrasIsle" }
 NavGround.CONTINENTS = CONTINENTS
 local C_SWIM, C_ROAD, C_HOST_A, C_HOST_H = 1, 2, 4, 8
-local C_ROUGH = 16                -- steep, broken ground: only with an offroading level's data loaded (LoadRough)
+local C_UP = 16                   -- in class yards: the uphill yards over rough ground, on top of each polygon's own class
+                                  -- (only with an offroading level's data loaded: LoadRough)
 local KIND_CUT = 9
 local NONE24, NONE32 = 16777215, 4294967295
 
@@ -201,10 +202,12 @@ local function loadAddon(name)
     return clock() - t
 end
 
--- Offroading (the groundRough option): how much steep, broken ground a walk may take. Each level but "any" has its own
+-- Offroading (the groundRough option): how much climbing of steep ground a walk may take. Going down it or along it
+-- counts for nothing: a way down is just walked or jumped (Shaun, 2026-12-21). Each level but "any" has its own
 -- LoadOnDemand addon per continent (<data addon>Rough<level>, tools/navsim/roughpack.py): the edge prices, overlays and
--- hub tables with rough yards and drops priced up, so a search costs what it does without. c.rough[level] is its
--- data: { mult = a rough yard's price multiplied by, fac = as c.fac }, or false when there's none to load.
+-- hub tables with uphill yards priced up, so a search costs what it does without. c.rough[level] is its data:
+-- { mult = a straight uphill yard's price multiplied by, fac = as c.fac }, or false when there's none to load.
+-- c.up: a byte per polygon, 0 or 1 + the way uphill in 255ths of a turn (rough.py).
 NavGround.ROUGH_SETTING = { any = 0, some = 1, little = 2 }
 
 function NavGround:LoadRough(c, level)
@@ -223,10 +226,7 @@ function NavGround:LoadRough(c, level)
         fac[f] = { ep = N["ep_" .. f], cix = N["cix_" .. f], cpool = N["cpool_" .. f], zix = N["zix_" .. f],
                    zpool = N["zpool_" .. f], hp = N["hp_" .. f] }
     end
-    if not c.roughBits then
-        c.roughBits = N.rgh
-        c.rcache, c.p2r, c.rcount, c.rbytes = {}, {}, 0, 0       -- decoded without the rough bit
-    end
+    c.up = c.up or N.up
     c.rough[level] = { mult = N.rough, fac = fac }
     return c.rough[level]
 end
@@ -491,15 +491,6 @@ local function region(c, r)
             Tick()
         end
         R.bytes = est * NavGround.REGION_BYTE_SCALE
-        local bits = c.roughBits
-        if bits then
-            local p0 = R.p0
-            for i = 1, np do
-                local p = p0 + i - 1
-                local b = p % 8
-                if floor(sbyte(bits, (p - b) / 8 + 1) / 2 ^ b) % 2 == 1 then PC[i] = PC[i] + C_ROUGH end
-            end
-        end
     else
         R.bytes = 400
     end
@@ -598,6 +589,7 @@ local function polyCentre(c, p)
     end
     return cen
 end
+NavGround.PolyCentre = polyCentre        -- for tests
 
 -- Polygon p's links: its region's flat list (ls) and the range of its links, k0 .. k1 - 1 (link k: neighbour ls[k * 2 + 1], linkMeta ls[k * 2 + 2]).
 local function polyLinks(c, p)
@@ -669,26 +661,38 @@ end
 local OFF_DEFAULT = { 1.0, 1.67, 2.33, 3.0 }
 
 -- A yard's price of polygon class cls in band b (0-3) for faction f ("A" / "H"): routegraph.class_price.
--- mult: what a rough yard's price is multiplied by (the query's q.mult; nil: 1).
+-- C_UP: what an uphill yard costs on top. mult: a straight uphill yard's price multiplied by (q.mult; nil: 1).
 local function classPrice(c, b, f, cls, mult)
     local off = c.off or OFF_DEFAULT
-    local p = 1.0
-    if cls >= C_ROUGH then
-        cls = cls - C_ROUGH
-        p = mult or 1.0
-    end
-    if cls % 4 < 2 then p = p * off[b + 1] end
+    if cls == C_UP then return ((mult or 1.0) - 1.0) * off[b + 1] end
+    local p = (cls % 4 >= 2) and 1.0 or off[b + 1]
     if cls % 2 == 1 then p = p * 1.5 end
     if (f == "A" and cls % 8 >= 4) or (f == "H" and cls >= 8) then p = p * 10.0 end
     return p
 end
 NavGround.ClassPrice = classPrice
 
--- The price of class yards (cls[0..15]) in a zone's band.
+-- The way uphill over each code of c.up: unit vectors.
+local UPX, UPY = {}, {}
+for k = 1, 255 do
+    local a = (k - 1) * 2 * math.pi / 255
+    UPX[k], UPY[k] = math.cos(a), math.sin(a)
+end
+
+-- The uphill share of a move towards (dx, dy), l yards long, over polygon p: the cosine between them on rough ground,
+-- 0 along the slope, down it or on other ground.
+local function upShare(c, p, dx, dy, l)
+    local k = c.up and sbyte(c.up, p + 1) or 0
+    if k == 0 or l < 1e-6 then return 0 end
+    local u = (dx * UPX[k] + dy * UPY[k]) / l
+    return u > 0 and u or 0
+end
+
+-- The price of class yards (cls[0..15], C_UP) in a zone's band.
 local function priceOf(q, cls, zone)
     local b = q.bandOf[zone] or 0
     local t = 0
-    for k = 0, q.c.roughBits and 31 or 15 do
+    for k = 0, C_UP do
         local y = cls[k]
         if y and y ~= 0 then t = t + y * classPrice(q.c, b, q.f, k, q.mult) end
     end
@@ -993,6 +997,8 @@ local function rayPriced(c, sp, a, b, prices, limit, maxPath)
     local ax, ay, bx, by = a[1], a[2], b[1], b[2]
     local L = sqrt((ax - bx) ^ 2 + (ay - by) ^ 2 + (a[3] - b[3]) ^ 2)
     local cls, total = {}, 0
+    local dx, dy = bx - ax, by - ay
+    local flat = sqrt(dx * dx + dy * dy)
     for k = 1, #path do
         local p = path[k]
         local xs, ys = polyVerts(c, p)
@@ -1002,6 +1008,11 @@ local function rayPriced(c, sp, a, b, prices, limit, maxPath)
             local y = (t1 - t0) * L
             cls[cl] = (cls[cl] or 0) + y
             total = total + y * prices[cl]
+            local up = upShare(c, p, dx, dy, flat)
+            if up > 0 then
+                cls[C_UP] = (cls[C_UP] or 0) + y * up
+                total = total + y * up * prices[C_UP]
+            end
             if total > limit then return false end
         end
         Tick()
@@ -1014,12 +1025,16 @@ local function legClasses(c, sp, a, b, into)
     local ok, path = raycast(c, sp, a[1], a[2], b[1], b[2])
     if not ok then return false end
     local L = sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2 + (a[3] - b[3]) ^ 2)
+    local dx, dy = b[1] - a[1], b[2] - a[2]
+    local flat = sqrt(dx * dx + dy * dy)
     for k = 1, #path do
         local xs, ys = polyVerts(c, path[k])
         local t0, t1 = clipSeg(a[1], a[2], b[1], b[2], xs, ys)
         if t0 then
             local cl = polyClass(c, path[k])
             into[cl] = (into[cl] or 0) + (t1 - t0) * L
+            local up = upShare(c, path[k], dx, dy, flat)
+            if up > 0 then into[C_UP] = (into[C_UP] or 0) + (t1 - t0) * L * up end
         end
         Tick()
     end
@@ -1068,7 +1083,7 @@ end
 local function swimShare(cls)
     local s, t = 0, 0
     for k, y in pairs(cls) do
-        t = t + y
+        if k ~= C_UP then t = t + y end         -- (uphill yards are other classes' again)
         if k % 2 == 1 then s = s + y end
     end
     return t > 0 and s / t or 0
@@ -1632,7 +1647,7 @@ local function dsearch(q, regs, pa, a, pb, b, band, guide)
             local z = regionZone(c, regionOf(c, p))
             local cl = polyClass(c, p)
             -- as router.detour_walk: a swum polygon's price counts its swimming twice (class price and base.swim)
-            v = classPrice(c, band[z] or 0, q.f, cl, q.mult) * (cl % 2 == 1 and 1.5 or 1)
+            v = classPrice(c, band[z] or 0, q.f, cl) * (cl % 2 == 1 and 1.5 or 1)
             P[o + 8] = v
         end
         return v
@@ -1646,6 +1661,13 @@ local function dsearch(q, regs, pa, a, pb, b, band, guide)
     local H = newHeap()
     local function d3(x1, y1, z1, x, y, z) return sqrt((x1 - x) ^ 2 + (y1 - y) ^ 2 + (z1 - z) ^ 2) end
     local bx, by, bz = b[1], b[2], b[3]
+    -- What climbing adds from (x, y) to (mx, my), l yards, over polygon p. (Rough ground is never road or water, so p's
+    -- price is its zone's off-road one.)
+    local steep = c.up and q.mult > 1 and q.mult - 1 or nil
+    local function climb(p, x, y, mx, my, l)
+        local up = upShare(c, p, mx - x, my - y, sqrt((mx - x) ^ 2 + (my - y) ^ 2))
+        return up > 0 and l * up * steep * pp(p) or 0
+    end
     local HW = NavGround.HWEIGHT
     local function h(v, x, y, z)
         local gd = guide and guide[regionOf(c, v)]
@@ -1679,8 +1701,14 @@ local function dsearch(q, regs, pa, a, pb, b, band, guide)
                             mx, my, mz = portalMid(c, u, v)
                             PV[ov + 3], PV[ov + 4], PV[ov + 5] = mx, my, mz
                         end
-                        local cost = gu + d3(ux, uy, uz, mx, my, mz) * 0.5 * (pp(u) + pp(v))
-                        if v == pb then cost = cost + d3(mx, my, mz, bx, by, bz) * pp(v) end
+                        local l = d3(ux, uy, uz, mx, my, mz)
+                        local cost = gu + l * 0.5 * (pp(u) + pp(v))
+                        if steep then cost = cost + 0.5 * (climb(u, ux, uy, mx, my, l) + climb(v, ux, uy, mx, my, l)) end
+                        if v == pb then
+                            l = d3(mx, my, mz, bx, by, bz)
+                            cost = cost + l * pp(v)
+                            if steep then cost = cost + climb(v, mx, my, bx, by, l) end
+                        end
                         if cost < (PV[ov + 1] or huge) then
                             PV[ov + 1], PV[ov + 2] = cost, u
                             H:push(cost + (v == pb and 0 or HW * h(v, mx, my, mz)), v, v)
@@ -1729,7 +1757,7 @@ local function shortcuts(q, pts, pa, band)
         local t = priceTabs[b]
         if not t then
             t = {}
-            for k = 0, c.roughBits and 31 or 15 do t[k] = classPrice(c, b, q.f, k, q.mult) end
+            for k = 0, C_UP do t[k] = classPrice(c, b, q.f, k, q.mult) end
             priceTabs[b] = t
         end
         return t
@@ -1745,7 +1773,7 @@ local function shortcuts(q, pts, pa, band)
             cum[k + 1] = cum[k] + legPrice(sp, cls)
         else
             local d = sqrt((pts[k][1] - pts[k + 1][1]) ^ 2 + (pts[k][2] - pts[k + 1][2]) ^ 2)
-            cum[k + 1] = cum[k] + d * classPrice(c, band[regionZone(c, regionOf(c, sp))] or 0, q.f, polyClass(c, sp), q.mult)
+            cum[k + 1] = cum[k] + d * classPrice(c, band[regionZone(c, regionOf(c, sp))] or 0, q.f, polyClass(c, sp))
         end
     end
     local out, ocls = { pts[1] }, {}
@@ -2531,7 +2559,7 @@ function NavGround.Result(q, pts, cls, cost, hops, gl, sd, settled, jumps)
         seconds = (yards + 0.5 * swum) / NavGround.RUN + lift, drops = drops, lifts = lifts, jumps = jumps or {},
         snapFrom = sd, snapTo = gl[3], settled = settled, poly = gl[1], hops = hops,
         classes = cls,                -- yards per polygon class (bits: 1 swim, 2 road, 4 hostile to Alliance, 8 to Horde,
-                                      -- 16 rough, with an offroading level loaded)
+                                      -- 16: uphill yards over rough ground on top, with an offroading level loaded)
     }
 end
 
@@ -2743,7 +2771,7 @@ function NavGround:QueryOpts(ctx)
     -- damage: every drop.
     local drops = { tier = NavGround.DROP_SETTING[addon.Options:Get("groundDrops") or "auto"] }
     if ctx and ctx.ghost then drops.tier = 2 end
-    -- Offroading: how much rough ground. It's about the attention a walk takes, not its risk, so a ghost keeps to it
+    -- Offroading: how much steep climbing. It's about the attention a walk takes, not its risk, so a ghost keeps to it
     -- too (Shaun, 2026-12-21).
     local rough = NavGround.ROUGH_SETTING[addon.Options:Get("groundRough") or "any"] or 0
     return { level = ctx and ctx.level, mode = mode, faction = ctx and ctx.faction, drops = drops, rough = rough }

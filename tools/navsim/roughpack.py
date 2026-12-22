@@ -5,8 +5,8 @@
 Run it after pack.py: the regions, vertices, edges and polygons are pack.py's own, and only what the prices change is
 here (rough.py says what counts as rough and what each level charges). The strings have pack.py's layouts:
   base       the hash of the pack.py data it goes with: NavGround.lua takes no other
-  rough      what a rough yard's price is multiplied by
-  rgh        a bit per polygon (pack.py's order, lowest bit first): rough ground
+  rough      what a straight uphill yard over rough ground's price is multiplied by
+  up         a byte per polygon (pack.py's order): 0, or for rough ground 1 + the way uphill in 255ths of a turn
   ep_*, cix_*, cpool_*, zix_*, zpool_*, hp_*    the edge prices, overlays and hub tables at this level
 """
 import json
@@ -63,36 +63,23 @@ class RoughPack(pack.Pack):
         road = (cls & N.C_ROAD) > 0
         host = N.C_HOST_A if f == 0 else N.C_HOST_H
         sw = np.where(cls & N.C_SWIM, RG.SWIM, 1.0) * np.where(cls & host, RG.HOSTILE, 1.0)
-        yards = rg.ecls + (rough.ROUGH_PRICE[level] - 1) * self.yards if level else rg.ecls
-        fix = rg.efix + rough.DROP_YD[level] * (rg.ekind == N.KIND["drop"])
-        return pack.rec(pack.u16(pack.q(yards @ (sw * road) + fix)), pack.u16(pack.q(yards @ (sw * ~road))))
+        off = rg.ecls @ (sw * ~road) + ((rough.ROUGH_PRICE[level] - 1) * self.yards if level else 0)
+        return pack.rec(pack.u16(pack.q(rg.ecls @ (sw * road) + rg.efix)), pack.u16(pack.q(off)))
 
     def pruned(self):
         return RG.prune_levels(self.rg, pack.PRUNE)
 
     def attach(self, poly, pt, reverse=False):
-        """c.attach with 32 class yards: its 16, then the rough part of them again. The walks are asked for a hub twice
-        in a row by every level, so they're kept."""
+        """c.attach, its walks kept: every level asks for the same ones."""
         k = (int(poly), float(pt[0]), float(pt[1]), reverse)
         if k not in self.walks:
-            r, whole = self.c.attach(poly, pt, reverse=reverse)
-            self.set_class(self.split)
-            _, part = self.c.attach(poly, pt, reverse=reverse)
-            self.set_class(self.cls)
-            out = {}
-            for v, (pts, a) in whole.items():
-                b = np.where(np.arange(16) == rough.NOT_ROUGH, 0, part[v][1])
-                out[v] = (pts, np.concatenate([a, np.minimum(a, b)]))
-            self.walks[k] = (r, out)
+            self.walks[k] = self.c.attach(poly, pt, reverse=reverse)
         return self.walks[k]
-
-    def set_class(self, cls):
-        self.c.mesh.set_class(cls)
-        self.c._cls = cls
 
     def class_price(self, cfg, faction):
         p = RG.class_price(cfg, faction)
-        return np.concatenate([p, (rough.ROUGH_PRICE[self.level] - 1) * p])
+        p[rough.UP] = (rough.ROUGH_PRICE[self.level] - 1) * RG.OFFROAD[cfg % len(RG.BANDS)]
+        return p
 
     def build_levels(self):
         rg = self.rg
@@ -100,17 +87,16 @@ class RoughPack(pack.Pack):
         for L in rg.levels.values():            # the level 0 overlays: hundreds of MB, worked out again below
             L["mats"], L["hops"] = {}, {}
         self.zones = sorted(rg.zone_ids, key=lambda z: rg.zone_ids[z])
-        self.cls = self.base.cls()
         base_hash = self.check_base()
-        mask = rough.mask(self.base, self.instance)
-        self.split = rough.split_class(self.cls, mask)
-        self.yards = rough.edge_yards(rg, self.base, mask)
+        code = rough.codes(self.base, self.instance)
+        ways = rough.ways(code)
+        self.yards = rough.edge_yards(rg, self.base, ways)
+        self.c.mesh.set_up(ways)
         self.walks = {}
-        rgh = np.packbits(mask[self.order], bitorder="little").tobytes()
-        self.log("  rough yards: %.1f%% of the edges' (%.0fs)" % (
-            100 * self.yards.sum() / rg.ecls.sum(), time.time() - t))
+        up = code[self.order].tobytes()
+        self.log("  rough: %.1f%% of the ground; uphill yards: %.1f%% of the edges' (%.0fs)" % (
+            100 * (code[self.base.keep] > 0).mean(), 100 * self.yards.sum() / rg.ecls.sum(), time.time() - t))
         W0 = rg.W
-        drop = (rg.ekind == N.KIND["drop"]).astype(np.float32)
         sizes = {}
         for level in range(1, len(rough.ROUGH_PRICE)):
             t = time.time()
@@ -118,9 +104,7 @@ class RoughPack(pack.Pack):
             self.out, self.sizes = {}, {}
             rg.W = W0.copy()
             for b in range(RG.NCFG):
-                for f, fac in enumerate(RG.FACTIONS):
-                    extra = self.yards @ RG.class_price(b, fac).astype(np.float32)
-                    rg.W[b, f] += (rough.ROUGH_PRICE[level] - 1) * extra + rough.DROP_YD[level] * drop
+                rg.W[b] += (rough.ROUGH_PRICE[level] - 1) * RG.OFFROAD[b % len(RG.BANDS)] * self.yards
             for f in range(2):
                 self.put("ep_" + pack.FACS[f], self.edge_prices(f, level), "edge prices" if f == 0 else "other")
             rg.overlays(self.log)
@@ -131,7 +115,7 @@ class RoughPack(pack.Pack):
             self.hubs()
             self.log("  hubs (%.0fs)" % (time.time() - t1))
             self.out = {k: v for k, v in self.out.items() if OWN.match(k)}
-            self.out.update(base=base_hash, rough=rough.ROUGH_PRICE[level], rgh=rgh)
+            self.out.update(base=base_hash, rough=rough.ROUGH_PRICE[level], up=up)
             h = pack.hashlib.sha1()
             for k in sorted(self.out):
                 h.update(k.encode() + pack.lua_value(self.out[k]))

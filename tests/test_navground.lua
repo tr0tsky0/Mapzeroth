@@ -401,8 +401,8 @@ if ek then
     done()
 end
 
--- Offroading (groundRough; tools/navsim/roughpack.py): "any" is the ground as it was; the other levels take less rough
--- ground and fewer drops for a little more walking, never leave a place without a way, and hold for a ghost too.
+-- Offroading (groundRough; tools/navsim/roughpack.py): "any" is the ground as it was; the other levels climb less
+-- steep ground for a little more walking (down it is free), never leave a place without a way, and hold for a ghost too.
 do
     check(addon.Options:Get("groundRough") == "any" and NG:QueryOpts({ level = 30 }).rough == 0, "offroading: any to start with")
     addon.Options:Set("groundRough", "little")
@@ -443,11 +443,12 @@ do
         local function roughYards(r)
             local y = 0
             for k, v in pairs(r.classes) do if k >= 16 then y = y + v end end
+            check(y <= r.yards * 2, "uphill yards are part of the walk's")
             return y
         end
-        local rough, yards, drops = {}, {}, {}
+        local rough, yards = {}, {}
         for level = 0, 2 do
-            rough[level], yards[level], drops[level] = 0, 0, 0
+            rough[level], yards[level] = 0, 0
             for i, r in ipairs(walks(level)) do
                 check(r.status == before[i].status, "every place still has a way at level " .. level)
                 if r.status == "ok" then
@@ -455,14 +456,31 @@ do
                         check(math.abs(r.cost - before[i].cost) < 1e-6 and math.abs(r.yards - before[i].yards) < 1e-6,
                             "any: the same walk with the levels loaded")
                     end
-                    rough[level], yards[level], drops[level] = rough[level] + roughYards(r), yards[level] + r.yards,
-                        drops[level] + r.drops
+                    rough[level], yards[level] = rough[level] + roughYards(r), yards[level] + r.yards
                 end
             end
         end
-        check(rough[1] < rough[0] and rough[2] < rough[1], ("less rough ground at each level: %.0f, %.0f, %.0f yd")
+        check(rough[1] <= rough[0] and rough[2] < rough[1], ("no more climbing at a stricter level, less at the last: %.0f, %.0f, %.0f yd")
             :format(rough[0], rough[1], rough[2]))
-        check(drops[2] <= drops[0], ("and no more drops: %d, %d, %d"):format(drops[0], drops[1], drops[2]))
+        -- Only the way up counts: a step up a rough polygon does, the same step down or along the slope doesn't.
+        local tried = 0
+        for p = 0, #z.up - 1 do
+            local code = z.up:byte(p + 1)
+            if code > 0 and tried < 50 then
+                local m = NG.PolyCentre(z, p)
+                local a = (code - 1) * 2 * math.pi / 255
+                local ux, uy = math.cos(a) * 0.1, math.sin(a) * 0.1
+                local function climbs(dx, dy)
+                    return NG.Classify(z, { { m[1] - dx, m[2] - dy, m[3] }, { m[1] + dx, m[2] + dy, m[3] } }, p)[16] or 0
+                end
+                if climbs(ux, uy) > 0 then
+                    tried = tried + 1
+                    check(math.abs(climbs(ux, uy) - 0.2) < 0.01, "straight up counts whole")
+                    check(climbs(-ux, -uy) == 0 and climbs(-uy, ux) < 0.001, "down and along the slope count nothing")
+                end
+            end
+        end
+        check(tried == 50, "rough polygons to try")
         check(yards[1] < yards[0] * 1.1 and yards[2] < yards[0] * 1.5, ("for a little more walking: %.0f, %.0f, %.0f yd")
             :format(yards[0], yards[1], yards[2]))
         -- The hub tables of a level are its searches' prices.

@@ -201,6 +201,7 @@ struct Handle {
     std::unordered_set<dtPolyRef> reach;
     std::vector<int> base;              // nb_index: tile t's first global polygon index (nb_export's numbering)
     std::vector<unsigned char> cls;     // nb_set_class: a class code (0..15) per global polygon index
+    std::vector<float> up;              // nb_set_up: the way uphill (Recast x, z; a unit vector) of each rough polygon
 };
 
 API void* nb_open(const char* path)
@@ -589,6 +590,26 @@ API void nb_set_class(void* hp, const unsigned char* cls, int P)
     h->cls.assign(cls, cls + P);
 }
 
+// The way uphill (Recast x, z; a unit vector, 0 0 where the ground isn't rough) per polygon (roughpack.py). With it set,
+// class 15 of every class-yards row counts the uphill yards: each rough polygon's yards times the cosine between the
+// leg and the way uphill, nothing for a leg along the slope or down it. They come on top of the polygon's own class
+// (no polygon may be of class 15 itself). P 0 takes it off.
+API void nb_set_up(void* hp, const float* up, int P)
+{
+    Handle* h = (Handle*)hp;
+    h->up.assign(up, up + (size_t)P * 2);
+}
+
+// The uphill share of a leg a-b over polygon gi.
+static inline float upShare(const Handle* h, int gi, const float* a, const float* b)
+{
+    if (h->up.empty()) return 0.0f;
+    const float dx = b[0] - a[0], dz = b[2] - a[2];
+    const float l = sqrtf(dx * dx + dz * dz);
+    if (l < 1e-6f) return 0.0f;
+    return std::max(0.0f, (dx * h->up[(size_t)gi * 2] + dz * h->up[(size_t)gi * 2 + 1]) / l);
+}
+
 // The part [t0, t1] of segment a-b (xz) inside convex polygon poly (Cyrus-Beck); false if it misses.
 static bool clipSeg(const float* a, const float* b, const float* verts, int nv, float& t0, float& t1)
 {
@@ -646,6 +667,7 @@ API void nb_raycast(void* hp, int n, const int* sp, const float* s, const int* e
             if (!clipSeg(a, b, vv, poly->vertCount, t0, t1)) continue;
             int c = h->cls.empty() ? 0 : h->cls[giOf(h, path[m])];
             o[1 + (c & 15)] += (t1 - t0) * L;
+            o[1 + 15] += (t1 - t0) * L * upShare(h, giOf(h, path[m]), a, b);
         }
     });
     for (auto q : qs) dtFreeNavMeshQuery(q);
@@ -684,6 +706,7 @@ API void nb_raycast_last(void* hp, int n, const int* sp, const float* s, const f
             if (!clipSeg(a, b, vv, poly->vertCount, t0, t1)) continue;
             int c = h->cls.empty() ? 0 : h->cls[giOf(h, path[m])];
             o[1 + (c & 15)] += (t1 - t0) * L;
+            o[1 + 15] += (t1 - t0) * L * upShare(h, giOf(h, path[m]), a, b);
         }
     });
     for (auto q : qs) dtFreeNavMeshQuery(q);
@@ -851,6 +874,7 @@ static void classLengths(Handle* h, dtNavMeshQuery* q, dtPolyRef start, const fl
             if (!clipSeg(a, b, vv, poly->vertCount, t0, t1)) continue;
             int c = h->cls.empty() ? 0 : h->cls[giOf(h, path[m])];
             co[c & 15] += (t1 - t0) * L;
+            co[15] += (t1 - t0) * L * upShare(h, giOf(h, path[m]), a, b);
             got += (t1 - t0) * L;
         }
     }

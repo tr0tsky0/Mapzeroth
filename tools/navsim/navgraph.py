@@ -66,6 +66,8 @@ def lib():
     d.nb_index.restype = c_int
     d.nb_exclude.argtypes = [p, i, c_int]
     d.nb_set_class.argtypes = [p, ub, c_int]
+    if hasattr(d, "nb_set_up"):                       # (a DLL built before roughpack.py hasn't got it)
+        d.nb_set_up.argtypes = [p, f, c_int]
     d.nb_raycast.argtypes = [p, c_int, i, f, i, f, f, c_int, c_int]
     d.nb_raycast_last.argtypes = [p, c_int, i, f, f, f, i, c_int, c_int]
     d.nb_path_batch.argtypes = [p, c_int, i, f, i, f, f, f, c_int, c_int]
@@ -142,6 +144,11 @@ class Mesh:
     def set_class(self, cls):
         c = np.ascontiguousarray(cls, np.uint8)
         self.lib.nb_set_class(self.h, UB(c), len(c))
+
+    def set_up(self, up):
+        """The way uphill (world x, y; unit vectors, 0 where not rough) per polygon: class 15 then counts uphill yards."""
+        u = f32(np.asarray(up)[:, [1, 0]])
+        self.lib.nb_set_up(self.h, F(u), len(u))
 
     def raycast(self, sp, s, ep, e, max_path=1024):
         n = len(sp)

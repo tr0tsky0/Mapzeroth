@@ -100,7 +100,7 @@ addon:RegisterLocale("frFR", {
     OPT_DROPS_SOME = "Quelques dégâts",
     OPT_DROPS_TRUST = "Faites-moi confiance",
     OPT_ROUGH = "Hors-piste",
-    OPT_ROUGH_DESC = "Quelle quantité de terrain raide et accidenté et combien de sauts un trajet à pied peut prendre pour aller plus vite. Sans limite prend le chemin le plus rapide sur n'importe quel terrain. Un peu évite le terrain difficile qui ne fait presque rien gagner. Très peu le contourne, sauf si le détour est beaucoup plus long. Routes ou pleine nature : c'est le réglage Trajets à pied.",
+    OPT_ROUGH_DESC = "Combien de montées raides un trajet à pied peut prendre pour aller plus vite. Sans limite prend le chemin le plus rapide sur n'importe quel terrain. Un peu évite les montées qui ne font presque rien gagner. Très peu les contourne, sauf si le détour est beaucoup plus long. Les descentes ne comptent jamais. Routes ou pleine nature : c'est le réglage Trajets à pied.",
     OPT_ROUGH_ANY = "Sans limite",
     OPT_ROUGH_SOME = "Un peu",
     OPT_ROUGH_LITTLE = "Très peu",
