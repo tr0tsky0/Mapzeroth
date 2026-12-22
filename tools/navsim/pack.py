@@ -64,6 +64,7 @@ import re
 import struct
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -88,6 +89,7 @@ HUB_REACH = 2000.0            # yd: hub pairs priced offline
 BORDER_SNAP = 100.0           # yd: a border crossing with no main ground within FAR_SNAP is moved onto the nearest this close
 VIA_SAVES = 20.0              # yd: fixed edges saving more ground than this are waypoints of the A* bound (NavGround.SHORTCUT)
 PRUNE = 0.02
+HUB_THREADS = int(os.environ.get("NAVSIM_HUB_THREADS", 8))
 NONE24 = 0xFFFFFF
 NONE32 = 0xFFFFFFFF
 DEST_PREFIXES = ("TRAINER", "BANK", "AUCTION", "BATTLEMASTER", "BOOK", "REAGENT", "STABLE", "RANKQUEST",
@@ -361,9 +363,19 @@ class Pack:
 
     # -------------------------------------------------------------- overlays
 
+    # What roughpack.py's levels do differently: the overlays, an end's walks to its region's vertices, class prices.
+    def pruned(self):
+        return RG.pruned(self.rg, PRUNE)
+
+    def attach(self, poly, pt, reverse=False):
+        return self.c.attach(poly, pt, reverse=reverse)
+
+    def class_price(self, cfg, faction):
+        return RG.class_price(cfg, faction)
+
     def overlays(self):
         rg = self.rg
-        P = RG.pruned(rg, PRUNE)
+        P = self.pruned()
         for name, letter in (("cell", "c"), ("zone", "z")):
             L = rg.levels[name]
             self.put(letter + "bs", u16(L["bstart"]).tobytes(), "overlays")
@@ -465,8 +477,8 @@ class Pack:
                 continue
             hubs.append(dict(n, x=moved[n["id"]][0], y=moved[n["id"]][1]) if n["id"] in moved else n)
             sp, spt, _ = s
-            rs, satt = c.attach(sp, spt)
-            rt, tatt = c.attach(sp, spt, reverse=True)
+            rs, satt = self.attach(sp, spt)
+            rt, tatt = self.attach(sp, spt, reverse=True)
             att_out.append((rs, {v: cls for v, (pts, cls) in satt.items()}))
             att_in.append((rt, {v: cls for v, (pts, cls) in tatt.items()}))
         H = len(hubs)
@@ -491,8 +503,11 @@ class Pack:
         xyv = N.f32(rg.vpt[:, :2])
         t0 = time.time()
         capped = 0
+        # the search stops once every vertex a target hangs on is settled
+        want = [N.i32(sorted({v for j in t for v in att_in[j][1]})) for t in tg]
+        workers = ThreadPoolExecutor(HUB_THREADS)      # (navbridge's searches run outside Python's lock)
         for f, fac in enumerate(RG.FACTIONS):
-            pr = np.array([RG.class_price(b, fac) for b in range(RG.NCFG)])
+            pr = np.array([self.class_price(b, fac) for b in range(RG.NCFG)])
             per = {}
             free_cfg = "0" * len(self.zones)
             free_vals = None
@@ -500,20 +515,21 @@ class Pack:
             for cfg in [free_cfg] + [x for x in cfgs if x != free_cfg]:
                 bands = {z: RG.CFG_DIGITS.index(ch) for z, ch in zip(self.zones, cfg)}
                 W = N.f32(rg.weights(bands, fac))
-                vals = []
-                for i in range(H):
+                def row(i):
+                    """Hub i's prices to its targets (its own arrays, so hubs run side by side)."""
                     rs, sa = att_out[i]
                     zb = bands.get(int(rg.rzone[rs]), 0)
                     sv = list(sa)
                     sd = [float(sa[v] @ pr[zb]) for v in sv]
                     dist = np.zeros(rg.V, np.float32)
                     pred = np.zeros(rg.V, np.int32)
-                    if sv:
+                    if sv and len(want[i]):
                         c.mesh.lib.ng_search(rg.V, N.LL(rg.start), N.I(rg.dst), N.F(W), N.F(xyv), len(sv),
-                                             N.I(N.i32(sv)), N.F(N.f32(sd)), None, 0, None, 0.0, 0.0, 0.0,
-                                             N.F(dist), N.I(pred))
+                                             N.I(N.i32(sv)), N.F(N.f32(sd)), None, len(want[i]), N.I(want[i]),
+                                             0.0, 0.0, 0.0, N.F(dist), N.I(pred))
                     else:
                         dist[:] = 1e30
+                    out = []
                     for j in tg[i]:
                         rt, ta = att_in[j]
                         zt = bands.get(int(rg.rzone[rt]), 0)
@@ -521,7 +537,9 @@ class Pack:
                         for v, cls in ta.items():
                             if dist[v] < RG.BIG / 2:
                                 best = min(best, float(dist[v]) + float(cls @ pr[zt]))
-                        vals.append(NONE24 if best >= 1e29 else min(int(round(best * SCALE)), NONE24 - 1))
+                        out.append(NONE24 if best >= 1e29 else min(int(round(best * SCALE)), NONE24 - 1))
+                    return out
+                vals = [v for r_ in workers.map(row, range(H)) for v in r_]
                 if cfg == free_cfg:
                     free_vals = list(vals)
                 elif router.DETOUR_CAP:
@@ -635,8 +653,15 @@ class Pack:
         self.write()
         self.log("  written (%.0fs total)" % (time.time() - t))
 
+    SUFFIX = ""                   # after the continent's name in the folder's
+    TITLE = ""                    # after its title
+
+    def key(self):
+        """The Lua key of this data in MapzerothNav."""
+        return b"%d" % self.instance
+
     def write(self):
-        name = NAMES[self.instance]
+        name = NAMES[self.instance] + self.SUFFIX
         folder = os.path.join(OUT, "%s_Nav%s" % (DEV_ADDON, name))
         os.makedirs(folder, exist_ok=True)
         for old in os.listdir(folder):
@@ -659,8 +684,8 @@ class Pack:
             files.append(cur)
         head = (b"-- Generated by tools/navsim/pack.py (Stage 3 ground routing data for NavGround.lua). Don't edit.\n"
                 b"MapzerothNav = MapzerothNav or {}\n"
-                b"local N = MapzerothNav[%d] or {}\n"
-                b"MapzerothNav[%d] = N\n") % (self.instance, self.instance)
+                b"local N = MapzerothNav[%s] or {}\n"
+                b"MapzerothNav[%s] = N\n") % (self.key(), self.key())
         names = []
         for i, chunk in enumerate([list(small.items())] + files):
             fn = "Nav%d.lua" % (i + 1)
@@ -673,7 +698,7 @@ class Pack:
         with open(os.path.join(folder, "NavDone.lua"), "wb") as f:
             f.write(head + b"N.loaded = true\n")
         toc = ["## Interface: 16001",
-               "## Title: Mapzeroth (dev) ground data: %s" % TITLES[self.instance],
+               "## Title: Mapzeroth (dev) ground data: %s" % (TITLES[self.instance] + self.TITLE),
                "## Notes: Walking routes for Mapzeroth's ground router. Loaded on demand.",
                "## Author: tr0tsky",
                "## Version: %s" % self.out["hash"],

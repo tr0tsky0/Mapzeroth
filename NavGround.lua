@@ -45,6 +45,7 @@ NavGround.REGION_BYTE_SCALE = 2.05 -- the estimate against collectgarbage: 3,001
 local CONTINENTS = { [0] = "EasternKingdoms", [1] = "Kalimdor", [2991] = "ZephrasIsle" }
 NavGround.CONTINENTS = CONTINENTS
 local C_SWIM, C_ROAD, C_HOST_A, C_HOST_H = 1, 2, 4, 8
+local C_ROUGH = 16                -- steep, broken ground: only with an offroading level's data loaded (LoadRough)
 local KIND_CUT = 9
 local NONE24, NONE32 = 16777215, 4294967295
 
@@ -192,22 +193,64 @@ function NavGround:DataAddon(instance)
     return name and (addonName .. "_Nav" .. name)
 end
 
+-- Loads a LoadOnDemand addon by name; returns the ms it took (one frame: it can't be sliced).
+local function loadAddon(name)
+    local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+    local t = clock()
+    if name and load then pcall(load, name) end
+    return clock() - t
+end
+
+-- Offroading (the groundRough option): how much steep, broken ground a walk may take. Each level but "any" has its own
+-- LoadOnDemand addon per continent (<data addon>Rough<level>, tools/navsim/roughpack.py): the edge prices, overlays and
+-- hub tables with rough yards and drops priced up, so a search costs what it does without. c.rough[level] is its
+-- data: { mult = a rough yard's price multiplied by, fac = as c.fac }, or false when there's none to load.
+NavGround.ROUGH_SETTING = { any = 0, some = 1, little = 2 }
+
+function NavGround:LoadRough(c, level)
+    if level == 0 or c.rough[level] ~= nil then return c.rough[level] end
+    c.rough[level] = false
+    local key = c.instance .. "r" .. level
+    if not (MapzerothNav and MapzerothNav[key]) and not self.noLoad then
+        self.loadMs[key] = loadAddon(self:DataAddon(c.instance) .. "Rough" .. level)
+    end
+    local N = MapzerothNav and MapzerothNav[key]
+    if not (N and N.loaded) then return false end
+    MapzerothNav[key] = nil
+    if N.base ~= c.N.hash then return false end         -- made for other ground data: its edges aren't these
+    local fac = {}
+    for f in pairs(c.fac) do
+        fac[f] = { ep = N["ep_" .. f], cix = N["cix_" .. f], cpool = N["cpool_" .. f], zix = N["zix_" .. f],
+                   zpool = N["zpool_" .. f], hp = N["hp_" .. f] }
+    end
+    if not c.roughBits then
+        c.roughBits = N.rgh
+        c.rcache, c.p2r, c.rcount, c.rbytes = {}, {}, 0, 0       -- decoded without the rough bit
+    end
+    c.rough[level] = { mult = N.rough, fac = fac }
+    return c.rough[level]
+end
+
+-- The prices a query reads: its offroading level's when they're loaded, else the plain ones. Returns the strings and
+-- the level they are.
+local function pricesOf(c, f, rough)
+    local r = rough and c.rough[rough]
+    if r and r.fac[f] then return r.fac[f], rough, r.mult end
+    return c.fac[f], 0, 1
+end
+
 -- The continent's data, loading its addon on first use. nil when it isn't there (not installed, another client).
 function NavGround:Continent(instance)
     local c = continents[instance]
     if c then return c end
     local N = MapzerothNav and MapzerothNav[instance]
     if not (N and N.loaded) and not self.noLoad then
-        local name = self:DataAddon(instance)
-        local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
-        local t = clock()
-        if name and load then pcall(load, name) end
-        NavGround.loadMs[instance] = clock() - t        -- the client reading the files: one frame, can't be sliced
+        NavGround.loadMs[instance] = loadAddon(self:DataAddon(instance))
         N = MapzerothNav and MapzerothNav[instance]
     end
     if not (N and N.loaded and N.version == 1) then return nil end
     MapzerothNav[instance] = nil
-    c = { N = N, instance = instance, scale = N.scale, rcache = {}, p2r = {}, rcount = 0, prices = {} }
+    c = { N = N, instance = instance, scale = N.scale, rcache = {}, p2r = {}, rcount = 0, prices = {}, rough = {} }
     -- Each faction's strings, and only the player's kept (the other's are left for the collector).
     local keep = ownFaction()
     c.fac = {}
@@ -448,6 +491,15 @@ local function region(c, r)
             Tick()
         end
         R.bytes = est * NavGround.REGION_BYTE_SCALE
+        local bits = c.roughBits
+        if bits then
+            local p0 = R.p0
+            for i = 1, np do
+                local p = p0 + i - 1
+                local b = p % 8
+                if floor(sbyte(bits, (p - b) / 8 + 1) / 2 ^ b) % 2 == 1 then PC[i] = PC[i] + C_ROUGH end
+            end
+        end
     else
         R.bytes = 400
     end
@@ -617,9 +669,15 @@ end
 local OFF_DEFAULT = { 1.0, 1.67, 2.33, 3.0 }
 
 -- A yard's price of polygon class cls in band b (0-3) for faction f ("A" / "H"): routegraph.class_price.
-local function classPrice(c, b, f, cls)
+-- mult: what a rough yard's price is multiplied by (the query's q.mult; nil: 1).
+local function classPrice(c, b, f, cls, mult)
     local off = c.off or OFF_DEFAULT
-    local p = (cls % 4 >= 2) and 1.0 or off[b + 1]
+    local p = 1.0
+    if cls >= C_ROUGH then
+        cls = cls - C_ROUGH
+        p = mult or 1.0
+    end
+    if cls % 4 < 2 then p = p * off[b + 1] end
     if cls % 2 == 1 then p = p * 1.5 end
     if (f == "A" and cls % 8 >= 4) or (f == "H" and cls >= 8) then p = p * 10.0 end
     return p
@@ -630,9 +688,9 @@ NavGround.ClassPrice = classPrice
 local function priceOf(q, cls, zone)
     local b = q.bandOf[zone] or 0
     local t = 0
-    for k = 0, 15 do
+    for k = 0, q.c.roughBits and 31 or 15 do
         local y = cls[k]
-        if y and y ~= 0 then t = t + y * classPrice(q.c, b, q.f, k) end
+        if y and y ~= 0 then t = t + y * classPrice(q.c, b, q.f, k, q.mult) end
     end
     return t
 end
@@ -1327,14 +1385,14 @@ end
 local function newQuery(c, opts)
     useTick = useTick + 1
     local f = opts.faction and factionLetter(opts.faction) or c.faction
-    local F = c.fac[f]
+    local F, rough, mult = pricesOf(c, f, opts.rough)
     if not F then error("NavGround: no " .. f .. " prices loaded") end
     local bands, key, cfgs, tiers = NavGround:Bands(c, opts.level, opts.mode, opts.drops)
     local off = c.off or OFF_DEFAULT
     local offOf = {}
     for z, b in pairs(bands) do offOf[z] = off[b + 1] end
     return { c = c, f = f, F = F, ep = F.ep, ez = c.N.ez, bandOf = bands, offOf = offOf, cfgOf = cfgs, tierOf = tiers,
-             cfg = key, stats = {} }
+             cfg = key, rough = rough, mult = mult, stats = {} }
 end
 
 NavGround.NewQuery, NavGround.PriceOf = newQuery, priceOf     -- for tests
@@ -1574,7 +1632,7 @@ local function dsearch(q, regs, pa, a, pb, b, band, guide)
             local z = regionZone(c, regionOf(c, p))
             local cl = polyClass(c, p)
             -- as router.detour_walk: a swum polygon's price counts its swimming twice (class price and base.swim)
-            v = classPrice(c, band[z] or 0, q.f, cl) * (cl % 2 == 1 and 1.5 or 1)
+            v = classPrice(c, band[z] or 0, q.f, cl, q.mult) * (cl % 2 == 1 and 1.5 or 1)
             P[o + 8] = v
         end
         return v
@@ -1661,7 +1719,7 @@ local function shortcuts(q, pts, pa, band)
         local z = regionZone(c, regionOf(c, sp))
         local b = band[z] or 0
         local t = 0
-        for k, y in pairs(cls) do t = t + y * classPrice(c, b, q.f, k) end
+        for k, y in pairs(cls) do t = t + y * classPrice(c, b, q.f, k, q.mult) end
         return t
     end
     -- each class's price in the band of polygon sp's zone
@@ -1671,7 +1729,7 @@ local function shortcuts(q, pts, pa, band)
         local t = priceTabs[b]
         if not t then
             t = {}
-            for k = 0, 15 do t[k] = classPrice(c, b, q.f, k) end
+            for k = 0, c.roughBits and 31 or 15 do t[k] = classPrice(c, b, q.f, k, q.mult) end
             priceTabs[b] = t
         end
         return t
@@ -1687,7 +1745,7 @@ local function shortcuts(q, pts, pa, band)
             cum[k + 1] = cum[k] + legPrice(sp, cls)
         else
             local d = sqrt((pts[k][1] - pts[k + 1][1]) ^ 2 + (pts[k][2] - pts[k + 1][2]) ^ 2)
-            cum[k + 1] = cum[k] + d * classPrice(c, band[regionZone(c, regionOf(c, sp))] or 0, q.f, polyClass(c, sp))
+            cum[k + 1] = cum[k] + d * classPrice(c, band[regionZone(c, regionOf(c, sp))] or 0, q.f, polyClass(c, sp), q.mult)
         end
     end
     local out, ocls = { pts[1] }, {}
@@ -1870,7 +1928,7 @@ local function draw(q, hops, sp, spt, tp, tpt, rs, rt, onStretch)
             local pts, pcls = drawStretch(q, all, pa, a, pb, b, band, guide)
             if pts then
                 local cost = 0
-                for k, y in pairs(pcls) do cost = cost + y * classPrice(c, bz, q.f, k) end
+                for k, y in pairs(pcls) do cost = cost + y * classPrice(c, bz, q.f, k, q.mult) end
                 if not best or cost < best[1] then best = { cost, pts, pcls } end
             end
         end
@@ -2472,7 +2530,8 @@ function NavGround.Result(q, pts, cls, cost, hops, gl, sd, settled, jumps)
         status = "ok", cost = cost, points = out, yards = yards, swum = swum,
         seconds = (yards + 0.5 * swum) / NavGround.RUN + lift, drops = drops, lifts = lifts, jumps = jumps or {},
         snapFrom = sd, snapTo = gl[3], settled = settled, poly = gl[1], hops = hops,
-        classes = cls,                -- yards per polygon class (bits: 1 swim, 2 road, 4 hostile to Alliance, 8 to Horde)
+        classes = cls,                -- yards per polygon class (bits: 1 swim, 2 road, 4 hostile to Alliance, 8 to Horde,
+                                      -- 16 rough, with an offroading level loaded)
     }
 end
 
@@ -2487,13 +2546,13 @@ end
 -- ------------------------------------------------------------------------------------------------ hubs
 
 -- The hub-to-hub walk prices for a band configuration: hub index -> { [target index] = cost }, decoded once per key.
-function NavGround:HubPrices(c, level, mode, faction, drops)
+function NavGround:HubPrices(c, level, mode, faction, drops, rough)
     local f = faction and factionLetter(faction) or c.faction
     local _, key = self:Bands(c, level, mode, drops)
     c.hubCache = c.hubCache or {}
-    local ck = f .. key
+    local F, r = pricesOf(c, f, rough)
+    local ck = f .. key .. "r" .. r
     if c.hubCache.key == ck then return c.hubCache.prices end
-    local F = c.fac[f]
     local s = F and F.hp and F.hp[key]
     if not s then return nil end
     local N = c.N
@@ -2684,7 +2743,10 @@ function NavGround:QueryOpts(ctx)
     -- damage: every drop.
     local drops = { tier = NavGround.DROP_SETTING[addon.Options:Get("groundDrops") or "auto"] }
     if ctx and ctx.ghost then drops.tier = 2 end
-    return { level = ctx and ctx.level, mode = mode, faction = ctx and ctx.faction, drops = drops }
+    -- Offroading: how much rough ground. A ghost takes any of it, as it does roads and drops.
+    local rough = NavGround.ROUGH_SETTING[addon.Options:Get("groundRough") or "any"] or 0
+    if ctx and ctx.ghost then rough = 0 end
+    return { level = ctx and ctx.level, mode = mode, faction = ctx and ctx.faction, drops = drops, rough = rough }
 end
 
 local function worldOf(place)
@@ -2759,14 +2821,24 @@ end
 
 -- Loading a continent: its data addon (one call: the client reads the files) and then its own set-up over frames.
 local loading = {}
--- quiet (a preload): nobody is waiting on it, so nothing is planned again when it's in.
-function NavGround:Ensure(instance, quiet)
-    if continents[instance] or loading[instance] or loadFailed[instance] or not CONTINENTS[instance] then
-        return continents[instance]
-    end
+-- quiet (a preload): nobody is waiting on it, so nothing is planned again when it's in. rough: the offroading level
+-- whose prices are wanted with it, loaded in the same job; the continent isn't handed out until they're in (or there
+-- are none).
+function NavGround:Ensure(instance, quiet, rough)
+    rough = rough or 0
+    local have = continents[instance]
+    if have and (rough == 0 or have.rough[rough] ~= nil) then return have end
+    if loading[instance] or loadFailed[instance] or not CONTINENTS[instance] then return nil end
     loading[instance] = true
     if not quiet then missed = true end
-    self:Sliced(function() return self:Continent(instance) end, function()
+    self:Sliced(function()
+        local c = self:Continent(instance)
+        if c then
+            Tick()                          -- another file read: not in the same frame if this one's spent
+            self:LoadRough(c, rough)
+        end
+        return c
+    end, function()
         loading[instance] = nil
         if not continents[instance] then
             loadFailed[instance] = true
@@ -2782,7 +2854,8 @@ function NavGround:Ensure(instance, quiet)
         loading[instance] = nil
         NavGround.Trace("failed", "load " .. tostring(CONTINENTS[instance]) .. ": " .. tostring(err))
     end, "load")
-    return continents[instance]
+    have = continents[instance]              -- worked out at once only where nothing drives frames
+    return have and (rough == 0 or have.rough[rough] ~= nil) and have or nil
 end
 
 -- The continent's data for a place's world position, with the player's faction's prices: c, x, y. Not loaded yet:
@@ -2800,7 +2873,7 @@ NavGround.HubSpot = hubSpot          -- tools: where the pack put a border point
 local function continentAt(place, ctx)
     local x, y, inst = worldOf(place)
     if not (x and inst and CONTINENTS[inst]) then return nil end
-    local c = NavGround:Ensure(inst)
+    local c = NavGround:Ensure(inst, nil, NavGround:QueryOpts(ctx).rough)
     if not (c and c.fac[factionLetter(ctx and ctx.faction)]) then return nil end
     -- a hub stands where the pack put it: a border crossing on a ledge the walkable ground doesn't reach was moved
     -- onto the nearest walkable ground (pack.py hubs)
@@ -2846,7 +2919,7 @@ function NavGround:WalkPrices(ctx, from, places)
     if #targets == 0 then return nil end
     local opts = self:QueryOpts(ctx)
     local _, bandKey = self:Bands(c, opts.level, opts.mode, opts.drops)
-    local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey
+    local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey .. "r" .. opts.rough
     local near2 = self.NEAR * self.NEAR
     for k = #priceCache, 1, -1 do
         local e = priceCache[k]
@@ -2897,7 +2970,7 @@ function NavGround:LoadPlayerContinent(quiet)
     local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
     if not pos then return end
     local ok, inst = pcall(C_Map.GetWorldPosFromMapPos, mapID, pos)
-    if ok and CONTINENTS[inst] then self:Ensure(inst, quiet) end
+    if ok and CONTINENTS[inst] then self:Ensure(inst, quiet, self:QueryOpts().rough) end
 end
 
 -- The player's continent's data, loaded PRELOAD_DELAY s after a loading screen (login, /reload, a new continent) and
@@ -2939,10 +3012,13 @@ function NavGround:HubWalks(ctx)
     local opts = self:QueryOpts(ctx)
     local f = factionLetter(opts.faction)
     local keys, list = {}, {}
-    for inst, c in pairs(continents) do
-        if c.fac[f] then
+    local insts = {}
+    for inst in pairs(continents) do insts[#insts + 1] = inst end      -- (Ensure may add to continents)
+    for _, inst in ipairs(insts) do
+        local c = self:Ensure(inst, nil, opts.rough)
+        if c and c.fac[f] then
             local _, k = self:Bands(c, opts.level, opts.mode, opts.drops)
-            keys[#keys + 1] = inst .. ":" .. f .. k
+            keys[#keys + 1] = inst .. ":" .. f .. k .. "r" .. opts.rough
             list[#list + 1] = c
         end
     end
@@ -2956,7 +3032,7 @@ function NavGround:HubWalks(ctx)
         self:Sliced(function()
             local out = {}
             for _, c in ipairs(list) do
-                local prices = self:HubPrices(c, opts.level, opts.mode, opts.faction, opts.drops)
+                local prices = self:HubPrices(c, opts.level, opts.mode, opts.faction, opts.drops, opts.rough)
                 if prices then
                     local hubs = c.N.hubs
                     for h, row in pairs(prices) do
@@ -3023,8 +3099,8 @@ function NavGround:StepLine(step, ctx, onDrawn)
     ctx = ctx or { level = UnitLevel and UnitLevel("player"), faction = UnitFactionGroup and UnitFactionGroup("player"),
                    ghost = UnitIsGhost and UnitIsGhost("player") or nil }
     local opts = self:QueryOpts(ctx)
-    local key = ("%s|%s|%s|%s|%d"):format(tostring(opts.level), opts.mode, tostring(opts.faction),
-        tostring(opts.drops and opts.drops.tier), #step.path)
+    local key = ("%s|%s|%s|%s|%d|%d"):format(tostring(opts.level), opts.mode, tostring(opts.faction),
+        tostring(opts.drops and opts.drops.tier), opts.rough, #step.path)
     local g = step.ground
     if g and g.key == key then return g.done and g or nil end
     -- One search from the step's first point to its last. The planner's nodes between them are only how its graph
@@ -3133,6 +3209,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
             tinsert(log, 1, {
                 at = date and date("%Y-%m-%d %H:%M:%S") or nil, instance = parts[1][1].instance,
                 from = { sx, sy }, to = { ex, ey }, level = opts.level, mode = opts.mode, faction = opts.faction,
+                rough = opts.rough,
                 text = step.text, cost = cost, seconds = seconds, points = #pts,
                 settled = st.settled, drawSettled = st.drawSettled,
             })

@@ -107,3 +107,17 @@ NAVSIM_SPEED_N=5000 python tools/navsim/stage2c.py speed final --draw    # every
 python tools/navsim/stage2c.py quality; python tools/navsim/stage2c.py sizes
 python tools/navsim/stage2c.py report             # the STAGE 2C section of stage2_report.txt
 ```
+
+## Offroading levels (trial)
+
+The Offroading setting's Some and Little, as LoadOnDemand addons beside `pack.py`'s: the same regions and edges, with
+rough yards and drops priced up (edge prices, overlays and hub tables of their own). Rough is ground whose terrain
+averages over 25 degrees across 12.5 yd, off roads and out of water (`rough.py` holds the angle and each level's
+prices). Any reads `pack.py`'s data alone. Rerun after every `pack.py` run: NavGround.lua takes only levels made for
+the ground data it has.
+
+```
+python tools/navsim/roughpack.py [instance ...]    # navdata/Mapzeroth-Dev_Nav<Name>Rough1 and Rough2, ~5-7 min each
+```
+
+`tools/package.py` doesn't ship these addons yet.

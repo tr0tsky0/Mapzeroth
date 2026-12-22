@@ -537,6 +537,14 @@ def pruned(rg, tol=1e-4):
     if os.path.isfile(path) and os.path.getmtime(path) >= os.path.getmtime(route_path(rg.instance)):
         with open(path, "rb") as f:
             return pickle.load(f)
+    out = prune_levels(rg, tol)
+    with open(path, "wb") as f:
+        pickle.dump(out, f, protocol=4)
+    return out
+
+
+def prune_levels(rg, tol):
+    """pruned's work, not cached."""
     out = {}
     for name in rg.levels:
         L = rg.levels[name]
@@ -555,8 +563,6 @@ def pruned(rg, tol=1e-4):
                     done[h] = prune_block(blk.reshape(k, k), tol).ravel()
                 res[o:o + k * k] = done[h]
             out[name][key] = res
-    with open(path, "wb") as f:
-        pickle.dump(out, f, protocol=4)
     return out
 
 

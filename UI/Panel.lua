@@ -1971,6 +1971,10 @@ function Panel:Init()
     self.inited = true
     addon.Options:OnChange(function(key)
         if key == "scale" then Panel:ApplyScale() end
+        -- A route on show is planned again with the new choice, as Fastest and Safest do.
+        if key == "groundRough" and state.view == "route" and state.entry and not state.pinned then
+            Panel:ShowRoute(state.entry)
+        end
         -- Icons or chips beside the steps (and a theme's icons) change how the steps are laid out.
         if (key == "stepMarkers" or key == "theme") and ui and state.view == "route" and state.plan then
             Panel:RenderSteps()

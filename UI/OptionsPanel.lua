@@ -408,6 +408,13 @@ function OptionsPanel:Build()
                     { id = "some", label = L["OPT_DROPS_SOME"] }, { id = "trust", label = L["OPT_DROPS_TRUST"] } })
                 return TOGGLE_ROW
             end,
+            function(y)
+                if addon.RULESET ~= "forever" then return 0 end         -- steep ground: Forever's walk data
+                widgets.rough = dropdownRow(y, "groundRough", L["OPT_ROUGH"], L["OPT_ROUGH_DESC"], {
+                    { id = "any", label = L["OPT_ROUGH_ANY"] }, { id = "some", label = L["OPT_ROUGH_SOME"] },
+                    { id = "little", label = L["OPT_ROUGH_LITTLE"] } })
+                return TOGGLE_ROW
+            end,
         } },
         { L["OPT_SECTION_START"], {
             function(y)
@@ -535,6 +542,7 @@ function OptionsPanel:Sync()
     widgets.avoidTram:SetValue(Options:Get("avoidTram"))
     if widgets.walk then widgets.walk:SetValue(Options:WalkMode()) end
     if widgets.drops then widgets.drops:SetValue(Options:Get("groundDrops")) end
+    if widgets.rough then widgets.rough:SetValue(Options:Get("groundRough")) end
     widgets.assumeFlights:SetValue(Options:Get("assumeFlightsFound"))
     widgets.stepMarkers:SetValue(Options:Get("stepMarkers"))
     widgets.units:SetValue(Options:Get("units"))

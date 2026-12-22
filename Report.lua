@@ -65,7 +65,8 @@ function Report:Text()
     add(("Mapzeroth report: %s %s interface %s build %s"):format(version, addon.RULESET, tostring(interface), tostring(build)))
     local NG = addon.NavGround
     if NG and NG.Active then
-        add("ground router " .. (NG:Active() and "on" or "off") .. " mode " .. tostring(addon.Options:Get("groundMode")))
+        add("ground router " .. (NG:Active() and "on" or "off") .. " mode " .. tostring(addon.Options:Get("groundMode"))
+            .. " drops " .. tostring(addon.Options:Get("groundDrops")) .. " offroading " .. tostring(addon.Options:Get("groundRough")))
     end
     local mapID = C_Map and C_Map.GetBestMapForUnit("player")
     local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")

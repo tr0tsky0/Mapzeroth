@@ -400,3 +400,84 @@ if ek then
         :format(hostileYards(into, 8)))
     done()
 end
+
+-- Offroading (groundRough; tools/navsim/roughpack.py): "any" is the ground as it was; the other levels take less rough
+-- ground and fewer drops for a little more walking, never leave a place without a way, and a ghost ignores them.
+do
+    check(addon.Options:Get("groundRough") == "any" and NG:QueryOpts({ level = 30 }).rough == 0, "offroading: any to start with")
+    addon.Options:Set("groundRough", "little")
+    check(NG:QueryOpts({ level = 30 }).rough == 2 and NG:QueryOpts({ level = 30, ghost = true }).rough == 0,
+        "a level is asked for, and never by a ghost")
+    addon.Options:Set("groundRough", "any")
+    local z = loadData("ZephrasIsle", 2991, "Alliance")
+    local have = z and io.open(ADDON_ROOT .. "/navdata/Mapzeroth-Dev_NavZephrasIsleRough2/NavDone.lua", "r")
+    if not have then
+        print("test_navground: no offroading data (run tools/navsim/roughpack.py): skipped")
+    else
+        have:close()
+        local o = { level = 60, mode = "fastest", faction = "Alliance", drops = { tier = 2 } }
+        local hubs = NG:Hubs(z)
+        local function walks(rough)
+            o.rough = rough
+            local out = {}
+            for i = 1, #hubs do
+                for j = 1, #hubs do
+                    if i ~= j then
+                        out[#out + 1] = NG:Route(z, { hubs[i][2], hubs[i][3] }, { hubs[j][2], hubs[j][3] }, o)
+                    end
+                end
+            end
+            return out
+        end
+        local before = walks(0)
+        local missing = walks(2)
+        check(missing[1].cost == before[1].cost, "a level whose data isn't loaded: the plain prices")
+        for level = 1, 2 do
+            local folder = ADDON_ROOT .. "/navdata/Mapzeroth-Dev_NavZephrasIsleRough" .. level .. "/"
+            for line in io.lines(folder .. "Mapzeroth-Dev_NavZephrasIsleRough" .. level .. ".toc") do
+                line = line:gsub("\r$", "")
+                if line ~= "" and not line:match("^#") then assert(loadfile(folder .. line))("x", {}) end
+            end
+            check(NG:LoadRough(z, level), "offroading level " .. level .. " loads and goes with the ground data")
+        end
+        local function roughYards(r)
+            local y = 0
+            for k, v in pairs(r.classes) do if k >= 16 then y = y + v end end
+            return y
+        end
+        local rough, yards, drops = {}, {}, {}
+        for level = 0, 2 do
+            rough[level], yards[level], drops[level] = 0, 0, 0
+            for i, r in ipairs(walks(level)) do
+                check(r.status == before[i].status, "every place still has a way at level " .. level)
+                if r.status == "ok" then
+                    if level == 0 then
+                        check(math.abs(r.cost - before[i].cost) < 1e-6 and math.abs(r.yards - before[i].yards) < 1e-6,
+                            "any: the same walk with the levels loaded")
+                    end
+                    rough[level], yards[level], drops[level] = rough[level] + roughYards(r), yards[level] + r.yards,
+                        drops[level] + r.drops
+                end
+            end
+        end
+        check(rough[1] < rough[0] and rough[2] < rough[1], ("less rough ground at each level: %.0f, %.0f, %.0f yd")
+            :format(rough[0], rough[1], rough[2]))
+        check(drops[2] <= drops[0], ("and no more drops: %d, %d, %d"):format(drops[0], drops[1], drops[2]))
+        check(yards[1] < yards[0] * 1.1 and yards[2] < yards[0] * 1.5, ("for a little more walking: %.0f, %.0f, %.0f yd")
+            :format(yards[0], yards[1], yards[2]))
+        -- The hub tables of a level are its searches' prices.
+        local table2 = NG:HubPrices(z, 60, "fastest", "Alliance", { tier = 2 }, 2)
+        local n, off = 0, 0
+        o.rough = 2
+        for i, row in pairs(table2) do
+            for j, v in pairs(row) do
+                local r = NG:Route(z, { hubs[i + 1][2], hubs[i + 1][3] }, { hubs[j + 1][2], hubs[j + 1][3] }, o)
+                n = n + 1
+                -- (two hubs at one spot are no walk to a search, and a few yards round the building to the tables)
+                if r.status == "ok" and r.yards > 0 and math.abs(r.cost - v) > 0.01 * v + 1 then off = off + 1 end
+            end
+        end
+        check(n > 0 and off == 0, ("hub prices agree with the searches (%d of %d off)"):format(off, n))
+    end
+    if z then done() end
+end
