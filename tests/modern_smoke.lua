@@ -413,6 +413,26 @@ maps[1275] = { name = "Twilight Highlands", mapType = 3, parentMapID = 13 }
 local toHighbank = texts("Alliance", { 84, 0.6800, 0.3000 }, { 241, 0.7950, 0.7790 })
 check(toHighbank:find("Go to Portal to Twilight Highlands / Use Portal to Twilight Highlands", 1, true)
       and not toHighbank:find("portal to Highbank", 1, true), "the Earthshrine's Twilight Highlands portal: " .. toHighbank)
+-- Stormwind's portal to Darkshore is "Portal to Darnassus" in the game, whichever side of Darkshore you're on (Shaun,
+-- 2026-12-21).
+do
+    local n = 0
+    for _, edge in ipairs(addon.Edges) do
+        if edge.from == "PORTAL_STORMWIND_DARNASSUS" and edge.method == "portal" then
+            n = n + 1
+            check(edge.portal and edge.portal.map == 89, "Stormwind's Darnassus portal to " .. edge.to .. " has its game name")
+        end
+    end
+    check(n == 2, "one for each side of Darkshore: " .. n)
+    local was = maps[89]
+    maps[89] = { name = "Darnassus", mapType = 3, parentMapID = 12 }
+    addon:ClearNodeNameCache()
+    local toDarkshore = texts("Alliance", { 84, 0.2400, 0.5600 }, { 62, 0.4600, 0.1880 })
+    check(toDarkshore:find("Use Portal to Darnassus", 1, true) and not toDarkshore:find("ortal to Darkshore", 1, true),
+        "the Stormwind portal to Darkshore: " .. toDarkshore)
+    maps[89] = was
+    addon:ClearNodeNameCache()
+end
 C_Map.GetAreaInfo = getAreaInfo
 addon:ClearNodeNameCache()
 
