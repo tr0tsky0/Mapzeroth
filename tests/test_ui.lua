@@ -725,6 +725,14 @@ facing = 1
 addon.Navigator:Point()
 check(w.miniArrow._rotation == w.arrow._rotation and w.miniArrow._rotation ~= nil, "and turning with the player between updates")
 check(not w.restore._shown, "its button is out of sight")
+check(#w.minimize.bars == 1 and #w.restore.bars == 2, "a minus and a plus, drawn in the theme's colour")
+local painted
+rawset(w.restore.bars[1], "SetVertexColor", function(_, r, g, b) painted = { r, g, b } end)
+for _, id in ipairs({ "cartographer", "moderndark" }) do
+    Theme:Set(id)
+    local r, g, b = Theme:Color("accent")
+    check(painted[1] == r and painted[2] == g and painted[3] == b, "repainted with the theme: " .. id)
+end
 local over = true
 rawset(w.mini, "IsMouseOver", function() return over end)
 addon.Navigator.OnUpdate(w.events, 0.1)

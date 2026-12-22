@@ -250,7 +250,7 @@ local function build()
     ui.skip:SetScript("OnClick", function() Navigator:Skip() end)
 
     -- Down to just the arrow. In the bottom corner, which only a step without an arrow uses (arrange hides it then).
-    ui.minimize = Theme:IconButton(frame, 20, "minimize", L["NAV_MINIMIZE"])
+    ui.minimize = Theme:SignButton(frame, 20, "minus", L["NAV_MINIMIZE"])
     ui.minimize:SetPoint("BOTTOMRIGHT", -PAD, 12)
     ui.minimize:SetScript("OnClick", function() Navigator:SetSmall(not wantsSmall()) end)
     ui.minimize:Hide()
@@ -266,7 +266,7 @@ local function build()
     ui.miniArrow = Theme:Arrow(ui.mini, ARROW)
     ui.miniArrow:SetPoint("CENTER")
     -- A click brings the window back, a drag moves the arrow.
-    ui.restore = Theme:IconButton(ui.mini, 20, "restore", L["NAV_RESTORE"])
+    ui.restore = Theme:SignButton(ui.mini, 20, "plus", L["NAV_RESTORE"], true)
     ui.restore:SetPoint("TOPRIGHT")
     ui.restore:RegisterForDrag("LeftButton")
     ui.restore:SetScript("OnMouseDown", function() ui.miniDragged = nil end)

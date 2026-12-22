@@ -67,8 +67,6 @@ local ICONS = "Interface\\Icons\\"
 local BUTTON_ICONS = {
     edit = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up",       -- the game's own "edit a note" pen
     reroute = "Interface\\Buttons\\UI-RefreshButton",                -- the game's own circling arrow (group finder's refresh)
-    minimize = "Interface\\Buttons\\UI-MinusButton-Up",             -- the game's own minus and plus (list headings)
-    restore = "Interface\\Buttons\\UI-PlusButton-Up",
     skip = ARROW,                                                    -- our own arrow; the navigator turns it to point right
 }
 local STEP_ICONS = {
@@ -355,6 +353,13 @@ skin.text = function(fs, opts)
         if methodStyle == "foot" then fs:SetTextColor(Theme:Color("dim")) else fs:SetTextColor(Theme:StyleColor(methodStyle)) end
     end
     setShadow(fs, current.noShadow or (style == "primary" and current.button ~= "blizzard"))
+end
+
+-- A plus or minus (Theme:SignButton) in the accent, paler under the mouse.
+skin.sign = function(button)
+    local r, g, b = Theme:Color("accent")
+    if button.mzHover then r, g, b = r + (1 - r) * 0.5, g + (1 - g) * 0.5, b + (1 - b) * 0.5 end
+    for _, bar in ipairs(button.bars) do bar:SetVertexColor(r, g, b) end
 end
 
 skin.taximark = function(mark)
@@ -1027,6 +1032,39 @@ function Theme:IconButton(parent, size, icon, tooltip)
     button:SetScript("OnEnter", function() hover(true) end)
     button:SetScript("OnLeave", function() hover(false) end)
     return register(button, "iconbutton", { icon = icon })
+end
+
+-- A small plus or minus with nothing behind it (the navigator's minimize and restore), drawn from bars so it takes the
+-- theme's colours. sign: "plus" or "minus"; edge: a dark line round it, to show over the game world.
+local SIGN_LENGTH, SIGN_THICK = 12, 2
+function Theme:SignButton(parent, size, sign, tooltip, edge)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(size, size)
+    button.sign, button.bars = sign, {}
+    local function bar(w, h)
+        if edge then
+            local dark = button:CreateTexture(nil, "ARTWORK", nil, 1)
+            dark:SetTexture(FLAT)
+            dark:SetVertexColor(0, 0, 0)
+            dark:SetSize(w + 2, h + 2)
+            dark:SetPoint("CENTER")
+        end
+        local light = button:CreateTexture(nil, "ARTWORK", nil, 2)
+        light:SetTexture(FLAT)
+        light:SetSize(w, h)
+        light:SetPoint("CENTER")
+        button.bars[#button.bars + 1] = light
+    end
+    bar(SIGN_LENGTH, SIGN_THICK)
+    if sign == "plus" then bar(SIGN_THICK, SIGN_LENGTH) end
+    local function hover(on)
+        button.mzHover = on
+        if current then skin.sign(button) end
+        if on then Theme:ShowTooltip(button, { { tooltip, "body" } }) else Theme:HideTooltip(button) end
+    end
+    button:SetScript("OnEnter", function() hover(true) end)
+    button:SetScript("OnLeave", function() hover(false) end)
+    return register(button, "sign")
 end
 
 -- A line of accent text that shows a tooltip when pointed at or clicked: lines(), called each time, gives the tooltip's
