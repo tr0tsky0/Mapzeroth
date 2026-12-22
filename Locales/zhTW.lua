@@ -181,6 +181,8 @@ addon:RegisterLocale("zhTW", {
     NAV_REROUTED      = "路線已更新",
     NAV_RECALC        = "從這裡重新規劃路線",
     NAV_SKIP          = "跳到下一步",
+    NAV_MINIMIZE      = "只顯示箭頭。將滑鼠移到箭頭上即可恢復此視窗。",
+    NAV_RESTORE       = "點擊恢復導航視窗。拖曳可移動箭頭。",
     CHAT_SHARE_LINE   = "[Mapzeroth] %s - %s (%.1f, %.1f)",
     TIP_CHAT_SHARE    = "Shift-點擊分享到聊天",
     NAV_WAIT_FLIGHT   = "與飛行管理員對話",

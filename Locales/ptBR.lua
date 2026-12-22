@@ -181,6 +181,8 @@ addon:RegisterLocale("ptBR", {
     NAV_REROUTED      = "Rota atualizada",
     NAV_RECALC        = "Recalcular a rota a partir daqui",
     NAV_SKIP          = "Pular para o próximo passo",
+    NAV_MINIMIZE      = "Mostrar só a seta. Passe o mouse sobre a seta para trazer esta janela de volta.",
+    NAV_RESTORE       = "Clique para trazer o navegador de volta. Arraste para mover a seta.",
     CHAT_SHARE_LINE   = "[Mapzeroth] %s - %s (%.1f, %.1f)",
     TIP_CHAT_SHARE    = "Shift-clique para compartilhar no chat",
     NAV_WAIT_FLIGHT   = "Fale com o mestre de voo",

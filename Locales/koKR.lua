@@ -182,6 +182,8 @@ addon:RegisterLocale("koKR", {
     NAV_REROUTED      = "경로 갱신됨",
     NAV_RECALC        = "여기서 경로 다시 계산",
     NAV_SKIP          = "다음 단계로 건너뛰기",
+    NAV_MINIMIZE      = "화살표만 표시합니다. 화살표에 마우스를 올리면 이 창을 다시 열 수 있습니다.",
+    NAV_RESTORE       = "클릭하면 내비게이터가 돌아옵니다. 끌면 화살표가 이동합니다.",
     CHAT_SHARE_LINE   = "[Mapzeroth] %s - %s (%.1f, %.1f)",
     TIP_CHAT_SHARE    = "Shift-클릭으로 대화창에 공유",
     NAV_WAIT_FLIGHT   = "비행 조련사에게 말을 거세요",

@@ -181,6 +181,8 @@ addon:RegisterLocale("zhCN", {
     NAV_REROUTED      = "路线已更新",
     NAV_RECALC        = "从这里重新规划路线",
     NAV_SKIP          = "跳到下一步",
+    NAV_MINIMIZE      = "只显示箭头。将鼠标移到箭头上即可恢复此窗口。",
+    NAV_RESTORE       = "点击恢复导航窗口。拖动可移动箭头。",
     CHAT_SHARE_LINE   = "[Mapzeroth] %s - %s (%.1f, %.1f)",
     TIP_CHAT_SHARE    = "Shift-点击分享到聊天",
     NAV_WAIT_FLIGHT   = "与飞行管理员对话",

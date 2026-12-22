@@ -183,6 +183,8 @@ addon:RegisterLocale("deDE", {
     NAV_REROUTED      = "Route aktualisiert",
     NAV_RECALC        = "Route von hier aus neu planen",
     NAV_SKIP          = "Zum nächsten Schritt springen",
+    NAV_MINIMIZE      = "Nur den Pfeil zeigen. Fahre mit der Maus über den Pfeil, um dieses Fenster zurückzuholen.",
+    NAV_RESTORE       = "Klicken, um den Navigator zurückzuholen. Ziehen, um den Pfeil zu verschieben.",
     CHAT_SHARE_LINE   = "[Mapzeroth] %s - %s (%.1f, %.1f)",
     TIP_CHAT_SHARE    = "Umschalt-Klick zum Teilen im Chat",
     NAV_WAIT_FLIGHT   = "Sprecht mit dem Flugmeister",

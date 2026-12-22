@@ -150,7 +150,7 @@ Guide:Add("route", {
 -- With a trip on, its own window; else a preview of the route's first step.
 local function tripWindow()
     local w = addon.Navigator.widgets
-    return w and w.frame
+    if w then return w.frame, w.mini end           -- whichever is shown (the arrow on its own: Navigator:SetSmall)
 end
 
 Guide:Add("trip", {

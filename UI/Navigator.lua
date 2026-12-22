@@ -20,6 +20,8 @@ local INNER = WIDTH - 2 * PAD
 local INTERVAL = 0.5            -- seconds between updates
 local POINTER_INTERVAL = 0.05   -- and between turns of the arrow (and the yards beside it) on foot, in between
 local ARROW = 54                -- the direction arrow, in pixels
+local MINI_ROOM = 14            -- round the arrow on its own, for the button at its corner
+local MINI_Y = 110              -- where it starts: this far above the middle of the screen, clear of the character
 local LINGER = 5                -- seconds "arrived" stays up before the window closes itself
 
 local ui
@@ -57,6 +59,7 @@ end
 
 local function setShown(on)
     local frame = ui.frame
+    if not on then ui.mini:Hide() end                           -- not protected: goes at once, in combat too
     if InCombatLockdown() then
         ui.pending = on
         if not on and frame:IsShown() then closingNotice() end
@@ -66,8 +69,69 @@ local function setShown(on)
     frame:SetShown(on)
 end
 
+-- The arrow on its own (the window's minimize button): it stands in for the window while a step on foot has a way to
+-- point; any other step (a flight, a hearthstone to click, a boat, arrival) brings the window back for as long as it
+-- lasts. Kept in the saved variables, like where the arrow was dragged to (navArrowPos: from the middle of the screen,
+-- in UIParent's units). It has no secure button, so unlike the window it can come and go in combat. The arrow takes no
+-- mouse at all, so clicks and mouseovers reach the world under it; only the small button at its corner does, and that
+-- shows only while the cursor is near.
+local function wantsSmall()
+    return MapzerothRebuildDB ~= nil and MapzerothRebuildDB.navSmall == true
+end
+
+local function placeMini()
+    local at = MapzerothRebuildDB and MapzerothRebuildDB.navArrowPos
+    local scale = addon.Options:Get("scale")
+    ui.mini:ClearAllPoints()
+    ui.mini:SetPoint("CENTER", UIParent, "CENTER", (at and at.x or 0) / scale, (at and at.y or MINI_Y) / scale)
+end
+
+local function saveMini()
+    local x, y = ui.mini:GetCenter()
+    local midX, midY = UIParent:GetCenter()
+    if not (x and midX) then return end
+    local scale = addon.Options:Get("scale")
+    MapzerothRebuildDB = MapzerothRebuildDB or {}
+    MapzerothRebuildDB.navArrowPos = { x = x * scale - midX, y = y * scale - midY }
+    placeMini()
+end
+
+-- The corner button, only with the cursor near (not while it steers the camera: hidden then, it sits where it was).
+local function hoverMini()
+    if not ui.mini:IsShown() then return end
+    local near = ui.miniMoving or (ui.mini:IsMouseOver() and not (IsMouselooking and IsMouselooking()))
+    ui.restore:SetShown(near and true or false)
+end
+
+-- Which of the two this update shows. In combat the window can't change: it stays as it is beside the arrow, and the
+-- first update after combat puts it right.
+local function arrange(model)
+    local onFoot = model and model.kind == "walk" and not (model.finished or model.offRoute) and model.heading or nil
+    local small = onFoot ~= nil and not ui.away and wantsSmall()
+    ui.minimize:SetShown(onFoot ~= nil)
+    if small then ui.miniArrow:SetRotation(onFoot) end
+    ui.mini:SetShown(small)
+    if not small then ui.restore:Hide() end
+    if not model or ui.away or InCombatLockdown() then return end
+    if small then
+        ui.frame:Hide()
+    elseif not ui.frame:IsShown() then
+        Navigator:Place()
+        ui.frame:Show()
+    end
+end
+
+-- The window's minimize button and the arrow's restore button.
+function Navigator:SetSmall(on)
+    MapzerothRebuildDB = MapzerothRebuildDB or {}
+    MapzerothRebuildDB.navSmall = on and true or nil
+    if ui and Navigation:IsActive() then self:Tick() end
+end
+
 function Navigator:ApplyScale()
     if not ui then return end
+    ui.mini:SetScale(addon.Options:Get("scale"))
+    placeMini()
     if InCombatLockdown() then
         ui.rescale = true
         return
@@ -84,6 +148,7 @@ local function onUpdate(_, elapsed)
     elseif ui.pointerTimer >= POINTER_INTERVAL then
         ui.pointerTimer = 0
         Navigator:Point()
+        hoverMini()
     end
 end
 Navigator.OnUpdate = onUpdate           -- for tests
@@ -183,6 +248,50 @@ local function build()
     ui.skip:SetPoint("TOPRIGHT", -(PAD + 56), -12)
     ui.skip.icon:SetRotation(-math.pi / 2)              -- the navigator's own arrow, pointing right
     ui.skip:SetScript("OnClick", function() Navigator:Skip() end)
+
+    -- Down to just the arrow. In the bottom corner, which only a step without an arrow uses (arrange hides it then).
+    ui.minimize = Theme:IconButton(frame, 20, "minimize", L["NAV_MINIMIZE"])
+    ui.minimize:SetPoint("BOTTOMRIGHT", -PAD, 12)
+    ui.minimize:SetScript("OnClick", function() Navigator:SetSmall(not wantsSmall()) end)
+    ui.minimize:Hide()
+
+    -- LOW: the game's windows, and the map, open over it.
+    ui.mini = CreateFrame("Frame", nil, UIParent)
+    ui.mini:SetSize(ARROW + 2 * MINI_ROOM, ARROW + 2 * MINI_ROOM)
+    ui.mini:SetFrameStrata("LOW")
+    ui.mini:SetClampedToScreen(true)
+    ui.mini:SetMovable(true)
+    ui.mini:EnableMouse(false)
+    ui.mini:Hide()
+    ui.miniArrow = Theme:Arrow(ui.mini, ARROW)
+    ui.miniArrow:SetPoint("CENTER")
+    -- A click brings the window back, a drag moves the arrow.
+    ui.restore = Theme:IconButton(ui.mini, 20, "restore", L["NAV_RESTORE"])
+    ui.restore:SetPoint("TOPRIGHT")
+    ui.restore:RegisterForDrag("LeftButton")
+    ui.restore:SetScript("OnMouseDown", function() ui.miniDragged = nil end)
+    ui.restore:SetScript("OnDragStart", function()
+        ui.miniMoving, ui.miniDragged = true, true
+        ui.mini:StartMoving()
+    end)
+    ui.restore:SetScript("OnDragStop", function()
+        ui.miniMoving = nil
+        ui.mini:StopMovingOrSizing()
+        saveMini()
+    end)
+    ui.restore:SetScript("OnClick", function()
+        if not ui.miniDragged then Navigator:SetSmall(false) end        -- letting go of a drag isn't a click
+    end)
+    -- Hidden in the middle of a drag (the step ended): the drag ends there.
+    ui.restore:SetScript("OnHide", function(self)
+        Theme:HideTooltip(self)
+        if ui.miniMoving then
+            ui.miniMoving = nil
+            ui.mini:StopMovingOrSizing()
+            saveMini()
+        end
+    end)
+    ui.restore:Hide()
 
     ui.step = Theme:Text(frame, "body")
     ui.step:SetPoint("TOPLEFT", PAD, -38)
@@ -375,6 +484,7 @@ function Navigator:Render(model)
         return
     end
     addon.Equipment:Sync(model)             -- put back what an equip step replaced, once the trip is past using it
+    arrange(model)
     if not model then
         running(false)
         setShown(false)
@@ -486,7 +596,9 @@ end
 local function tintArrow(drop, swim, climb)
     local r, g, b
     if addon.Options:Get("travelColors") then r, g, b = addon.MapRoute.TravelColor(swim, climb, drop and true or nil) end
-    if r then ui.arrow:SetVertexColor(r, g, b) else ui.arrow:SetVertexColor(Theme:Color("accent")) end
+    if not r then r, g, b = Theme:Color("accent") end
+    ui.arrow:SetVertexColor(r, g, b)
+    ui.miniArrow:SetVertexColor(r, g, b)
 end
 
 -- Between updates on foot: turn the arrow and count the yards down from where the player is now, nothing else.
@@ -494,7 +606,10 @@ end
 function Navigator:Point()
     if not (ui and ui.pointing) then return end
     local distance, heading, drop, swim, climb = Navigation:Pointer()
-    if heading and ui.arrow:IsShown() then ui.arrow:SetRotation(heading) end
+    if heading then
+        if ui.arrow:IsShown() then ui.arrow:SetRotation(heading) end
+        ui.miniArrow:SetRotation(heading)
+    end
     tintArrow(drop, swim, climb)
     if drop then
         ui.status:SetText(L["NAV_DROP_DOWN"])        -- a ledge close ahead, the way down (RoadNet's drops)
@@ -612,6 +727,7 @@ function Navigator:Preview(plan, destination)
     ui.stop.label:SetText(L["NAV_STOP"])
     ui.recalc:Show()
     ui.skip:Show()
+    ui.minimize:Show()
     ui.bar:Hide()
     ui.use:Hide()
     ui.arrow:Show()

@@ -182,6 +182,8 @@ addon:RegisterLocale("itIT", {
     NAV_REROUTED      = "Percorso aggiornato",
     NAV_RECALC        = "Ricalcola il percorso da qui",
     NAV_SKIP          = "Salta al passo successivo",
+    NAV_MINIMIZE      = "Mostra solo la freccia. Passa il mouse sulla freccia per riavere questa finestra.",
+    NAV_RESTORE       = "Clicca per riavere il navigatore. Trascina per spostare la freccia.",
     CHAT_SHARE_LINE   = "[Mapzeroth] %s - %s (%.1f, %.1f)",
     TIP_CHAT_SHARE    = "Maiusc-clic per condividere in chat",
     NAV_WAIT_FLIGHT   = "Parla con il maestro di volo",

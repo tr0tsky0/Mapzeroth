@@ -190,6 +190,8 @@ addon:RegisterLocale("enUS", {
     NAV_REROUTED      = "Route updated",
     NAV_RECALC        = "Plan the route again from here",
     NAV_SKIP          = "Skip to the next step",
+    NAV_MINIMIZE      = "Show only the arrow. Point at the arrow to get this window back.",
+    NAV_RESTORE       = "Click to bring the navigator back. Drag to move the arrow.",
     CHAT_SHARE_LINE   = "[Mapzeroth] %s - %s (%.1f, %.1f)",
     TIP_CHAT_SHARE    = "Shift-click to share in chat",
     NAV_WAIT_FLIGHT   = "Speak to the flight master",

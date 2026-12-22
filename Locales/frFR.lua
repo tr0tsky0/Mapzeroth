@@ -182,6 +182,8 @@ addon:RegisterLocale("frFR", {
     NAV_REROUTED      = "Itinéraire mis à jour",
     NAV_RECALC        = "Recalculer l'itinéraire depuis ici",
     NAV_SKIP          = "Passer à l'étape suivante",
+    NAV_MINIMIZE      = "N'afficher que la flèche. Survolez la flèche pour retrouver cette fenêtre.",
+    NAV_RESTORE       = "Cliquez pour retrouver le navigateur. Faites glisser pour déplacer la flèche.",
     CHAT_SHARE_LINE   = "[Mapzeroth] %s - %s (%.1f, %.1f)",
     TIP_CHAT_SHARE    = "Maj-clic pour partager dans le chat",
     NAV_WAIT_FLIGHT   = "Parlez au maître de vol",

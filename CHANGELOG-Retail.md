@@ -1,5 +1,10 @@
 # Changelog: Mapzeroth for Retail
 
+## Unreleased
+
+### Added
+- **Just the arrow.** The trip window has a minimize button that swaps it for the arrow on its own, near the middle of the screen, while you're on foot. Clicks go straight through the arrow. Point at it for a small button: click to bring the window back, drag to move the arrow. The window comes back by itself for steps with nothing to point at, such as a flight or a hearthstone to use.
+
 ## 2.8.0
 
 ### Added

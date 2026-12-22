@@ -155,7 +155,7 @@ if type(my.RegisterFade) == "function" then
         key = "navigator",
         frames = function()
             local ui = addon.Navigator and addon.Navigator.widgets
-            return ui and ui.frame and { ui.frame } or none
+            return ui and ui.frame and { ui.frame, ui.mini } or none
         end,
     })
 end

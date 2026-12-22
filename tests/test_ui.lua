@@ -708,6 +708,72 @@ check(w.step._text == "Destination reached", "landing at the destination ends th
 addon.Navigator:Stop()
 check(not addon.Navigation:IsActive() and not w.frame._shown, "Stop clears the trip and closes the navigator")
 
+-- Minimized: on foot the arrow stands in for the window; a step with nothing to point at brings the window back.
+local facing = 0
+GetPlayerFacing = function() return facing end
+C_Map.GetBestMapForUnit = function() return 1453 end
+C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.60, 0.60 end } end
+local walkPlan = function() return { steps = { { method = "walk", fromID = "YOU", nodeID = "TAXI_2", seconds = 60, text = "Walk" },
+    { method = "hearthstone", fromID = "TAXI_2", nodeID = "TAXI_6", seconds = 25, source = { itemID = 6948 }, text = "Use" } } } end
+addon.Navigation:Start({ name = "Ironforge" }, walkPlan())
+addon.Navigator:Show()
+check(nav._shown and w.arrow._shown and w.minimize._shown and not w.mini._shown, "on foot the window has its arrow and a minimize button")
+w.minimize._scripts.OnClick(w.minimize)
+check(w.mini._shown and not nav._shown, "minimized, only the arrow is left")
+check(w.miniArrow._rotation == w.arrow._rotation, "pointing the same way")
+facing = 1
+addon.Navigator:Point()
+check(w.miniArrow._rotation == w.arrow._rotation and w.miniArrow._rotation ~= nil, "and turning with the player between updates")
+check(not w.restore._shown, "its button is out of sight")
+local over = true
+rawset(w.mini, "IsMouseOver", function() return over end)
+addon.Navigator.OnUpdate(w.events, 0.1)
+check(w.restore._shown, "until the cursor is near")
+IsMouselooking = function() return true end
+addon.Navigator.OnUpdate(w.events, 0.1)
+check(not w.restore._shown, "but not while it steers the camera")
+IsMouselooking = nil
+addon.Navigator:Skip()
+check(nav._shown and w.use._shown and not w.mini._shown and not w.minimize._shown, "a hearthstone step brings the window back, with its button")
+-- A new trip starts minimized, in combat too (the arrow isn't protected); the window waits for the fight to end.
+addon.Navigator:Stop()
+check(not nav._shown and not w.mini._shown, "Stop clears both")
+InCombatLockdown = function() return true end
+addon.Navigation:Start({ name = "Ironforge" }, walkPlan())
+addon.Navigator:Show()
+check(w.mini._shown and not nav._shown, "minimized is remembered, and the arrow shows in combat")
+w.restore._scripts.OnClick(w.restore)
+check(not w.mini._shown and not nav._shown, "restored in combat: the window can't show yet")
+InCombatLockdown = function() return false end
+w.events._scripts.OnEvent(w.events, "PLAYER_REGEN_ENABLED")
+check(nav._shown and not w.mini._shown, "and does once it ends")
+InCombatLockdown = function() return true end
+w.minimize._scripts.OnClick(w.minimize)
+check(w.mini._shown and nav._shown and w.step._text == "Walk", "minimized in combat: the arrow at once, the window still working")
+InCombatLockdown = function() return false end
+addon.Navigator:Tick()
+check(w.mini._shown and not nav._shown, "until the first update after the fight")
+addon.Navigator:ToggleWindow()
+check(not w.mini._shown and not nav._shown, "Hide navigator hides the arrow too")
+addon.Navigator:ToggleWindow()
+check(w.mini._shown and not nav._shown, "and Show navigator brings the arrow back, still minimized")
+-- Dragged by its button: kept from the middle of the screen, whatever the scale; letting go isn't a click.
+rawset(UIParent, "GetCenter", function() return 500, 400 end)
+rawset(w.mini, "GetCenter", function() return 520, 430 end)
+w.restore._scripts.OnMouseDown(w.restore)
+w.restore._scripts.OnDragStart(w.restore)
+w.restore._scripts.OnDragStop(w.restore)
+w.restore._scripts.OnClick(w.restore)
+local at, scale = MapzerothRebuildDB.navArrowPos, addon.Options:Get("scale")
+check(at and at.x == 520 * scale - 500 and at.y == 430 * scale - 400, "dragging the arrow saves its place")
+check(w.mini._shown and MapzerothRebuildDB.navSmall, "without bringing the window back")
+w.restore._scripts.OnMouseDown(w.restore)
+w.restore._scripts.OnClick(w.restore)
+check(nav._shown and not w.mini._shown and not MapzerothRebuildDB.navSmall, "a click does")
+addon.Navigator:Stop()
+MapzerothRebuildDB.navArrowPos = nil
+GetPlayerFacing = nil
+
 -- Classic reads the quest log's own background from the game.
 QuestScrollFrame = { Background = { GetAtlas = function() return "questlog-background" end } }
 Theme:Set("classic")
