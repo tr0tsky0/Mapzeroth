@@ -290,7 +290,12 @@ local function draw(frame)
             -- Desolace, 2026-12-21).
             local last = state.walked[key]
             if last and last.source ~= piece.source then last = nil end
-            local seg, t = MapRoute.Walked(piece.points, playerX, playerY, last)
+            -- The arrow's own spot on the line, so the two can't disagree (Shaun, Maraudon, 2026-12-22); its own
+            -- reckoning when the piece isn't the arrow's whole line, or the player is well off it.
+            local seg, t, count = addon.Navigation.OnLine(state.plan.steps[piece.step], mapID, playerX, playerY)
+            if not seg or count ~= #piece.points then
+                seg, t = MapRoute.Walked(piece.points, playerX, playerY, last)
+            end
             if seg then
                 state.walked[key] = { seg = seg, t = t, source = piece.source }
                 local a, b = piece.points[seg], piece.points[seg + 1]

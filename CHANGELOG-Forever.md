@@ -5,6 +5,9 @@
 ### Added
 - **Just the arrow.** The trip window has a minimize button that swaps it for the arrow on its own, near the middle of the screen, while you're on foot. Clicks go straight through the arrow. Point at it for a small button: click to bring the window back, drag to move the arrow. The window comes back by itself for steps with nothing to point at, such as a flight or a hearthstone to use.
 
+### Fixed
+- **The arrow keeps to your part of the route.** Where a route doubles back close to itself, as in Maraudon's caves, the arrow could follow the wrong stretch while the minimap line showed the right one. Both now start from the same spot, and a shortcut moves both.
+
 ## 2.1.0
 
 ### Added

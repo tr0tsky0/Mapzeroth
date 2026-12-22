@@ -149,19 +149,22 @@ end
 -- A walk along the road: where it is drawn (RoadNet, on a dataset with roads), the arrow points a little way ahead
 -- along that line instead of straight at the step's end, and the yards are those left along it. The line is put on the
 -- player's map once per step (and again if they cross onto another map), in yards; each reading looks for the player
--- on it from where they were last time, a few segments either way, so a road that doubles back doesn't pull them
--- ahead. Well off the line (cutting across), it's the straight way, as on a dataset without roads.
+-- on it near where they were last time, so a road that doubles back doesn't pull them ahead (placeOn). Well off the
+-- line (cutting across), it's the straight way, as on a dataset without roads.
 
 local LOOK_AHEAD = 35        -- yards along the road the arrow points to
 local OFF_ROAD = 60          -- yards from the road beyond which the arrow points straight at the step's end
-local SEARCH_BACK, SEARCH_AHEAD = 2, 25      -- segments looked at around the last spot, before the whole line
+local PLACE_NEAR = 40        -- yards along the line, either way from the last spot, looked at first
+local PLACE_ON = 8           -- yards from the line within which the player is on it, whatever else is near
+local PLACE_CLOSER = 2       -- times nearer another part of the line must be for the spot to move there
 
 local function clampUnit(t)
     if t < 0 then return 0 elseif t > 1 then return 1 end
     return t
 end
 
--- The step's road line on map `mapID`, in yards: { x = {}, y = {}, along = {} (yards from its start), n, at }, or false
+-- The step's road line on map `mapID`, in yards: { x = {}, y = {}, along = {} (yards from its start), n,
+-- s (the player's last spot, yards along) }, or false
 -- when it can't be placed (or there is no road line).
 local function roadLine(step, mapID)
     -- The ground router's line (development option groundRouter), once drawn: followed as a road's is.
@@ -177,7 +180,7 @@ local function roadLine(step, mapID)
     if (ground or (RoadNet and addon.RoadData)) and step.path and #step.path >= 2 and xScale then
         local points = ground or RoadNet:Expand(step.path)
         if ground or #points > #step.path then          -- a road went in somewhere: there is a line to follow
-            line = { x = {}, y = {}, along = {}, drop = {}, swim = {}, climb = {}, n = 0, at = 1 }
+            line = { x = {}, y = {}, along = {}, drop = {}, swim = {}, climb = {}, n = 0, s = 0 }
             for _, point in ipairs(points) do
                 local px, py = Navigation.MapPoint(point, mapID)
                 if not px then
@@ -199,19 +202,54 @@ local function roadLine(step, mapID)
     return line
 end
 
--- The nearest spot on segments first..last of the line to (px, py): segment, fraction along it, squared yards off.
-local function nearestOn(line, px, py, first, last)
+-- The nearest spot on the line to (px, py), between `from` and `to` yards along it if given: segment, fraction along
+-- it, squared yards off.
+local function nearestOn(line, px, py, from, to)
     local bestI, bestT, bestD
-    for i = first, last do
-        local ax, ay = line.x[i], line.y[i]
-        local dx, dy = line.x[i + 1] - ax, line.y[i + 1] - ay
-        local len2 = dx * dx + dy * dy
-        local t = len2 > 0 and clampUnit(((px - ax) * dx + (py - ay) * dy) / len2) or 0
-        local ox, oy = ax + t * dx - px, ay + t * dy - py
-        local d = ox * ox + oy * oy
-        if not bestD or d < bestD then bestI, bestT, bestD = i, t, d end
+    for i = 1, line.n - 1 do
+        local a, b = line.along[i], line.along[i + 1]
+        if to and a > to then break end
+        if not from or b >= from then
+            local ax, ay = line.x[i], line.y[i]
+            local dx, dy = line.x[i + 1] - ax, line.y[i + 1] - ay
+            local len2 = dx * dx + dy * dy
+            local t = len2 > 0 and clampUnit(((px - ax) * dx + (py - ay) * dy) / len2) or 0
+            if from and b > a then t = math.max((from - a) / (b - a), math.min((to - a) / (b - a), t)) end
+            t = clampUnit(t)
+            local ox, oy = ax + t * dx - px, ay + t * dy - py
+            local d = ox * ox + oy * oy
+            if not bestD or d < bestD then bestI, bestT, bestD = i, t, d end
+        end
     end
     return bestI, bestT, bestD
+end
+
+-- Where the player at (px, py), yards, is on the line, kept on it for the next reading: segment, fraction along it,
+-- squared yards off; nil when more than OFF_ROAD from all of it. It stays near the last spot while they are on the
+-- line there, or no other part is much nearer: a leg on the far side of a cave wall isn't where they are. A shortcut
+-- onto another part, ahead or behind, is, and so is the way back from a wrong one: the spot used to stay on any leg
+-- within OFF_ROAD, so in Maraudon's caves the arrow followed one 50 yd off while the player stood on another (Shaun,
+-- 2026-12-22).
+local function placeOn(line, px, py)
+    local i, t, d = nearestOn(line, px, py, line.s - PLACE_NEAR, line.s + PLACE_NEAR)
+    if not d or d > PLACE_ON * PLACE_ON then
+        local i2, t2, d2 = nearestOn(line, px, py)
+        if not d or d > OFF_ROAD * OFF_ROAD or d2 * PLACE_CLOSER * PLACE_CLOSER < d then i, t, d = i2, t2, d2 end
+    end
+    if d > OFF_ROAD * OFF_ROAD then return nil end
+    line.s = line.along[i] + t * (line.along[i + 1] - line.along[i])
+    return i, t, d
+end
+
+-- Where the player at (px, py), yards on map `mapID`, is on a walk step's line, for the minimap's line to start where
+-- the arrow points from: segment, fraction along it, and the line's number of points; nil off it or with no line.
+function Navigation.OnLine(step, mapID, px, py)
+    if not (step and kindOf(step.method) == "walk") then return nil end
+    local line = roadLine(step, mapID)
+    if not line then return nil end
+    local i, t = placeOn(line, px, py)
+    if not i then return nil end
+    return i, t, line.n
 end
 
 -- The spot `s` yards along the line.
@@ -240,12 +278,9 @@ local function roadPointer(step, sample)
     if not line then return nil end
     local xScale, yScale = yardsPerUnit(sample.mapID)
     local px, py = sample.x * xScale, sample.y * yScale
-    local last = line.n - 1
-    local i, t, d = nearestOn(line, px, py, math.max(1, line.at - SEARCH_BACK), math.min(last, line.at + SEARCH_AHEAD))
-    if d > OFF_ROAD * OFF_ROAD then i, t, d = nearestOn(line, px, py, 1, last) end
-    if d > OFF_ROAD * OFF_ROAD then return nil end
-    line.at = i
-    local s = line.along[i] + t * (line.along[i + 1] - line.along[i])
+    local i, _, d = placeOn(line, px, py)
+    if not i then return nil end
+    local s = line.s
     local left = line.along[line.n] - s + math.sqrt(d)
     local dropAt
     for j = i, line.n do
@@ -324,7 +359,7 @@ local function offGroundLine(step, sample)
     local line = roadLine(step, sample.mapID)
     if not line then return false end
     local xScale, yScale = yardsPerUnit(sample.mapID)
-    local _, _, d = nearestOn(line, sample.x * xScale, sample.y * yScale, 1, line.n - 1)
+    local _, _, d = nearestOn(line, sample.x * xScale, sample.y * yScale)
     if d <= NG.OFF_LINE * NG.OFF_LINE then
         step.groundOffSince = nil
         return false
@@ -369,11 +404,9 @@ function Navigation:PinSpot(sample, ahead)
         if line then
             local xScale, yScale = yardsPerUnit(sample.mapID)
             local px, py = sample.x * xScale, sample.y * yScale
-            local last = line.n - 1
-            local i, t, d = nearestOn(line, px, py, math.max(1, line.at - SEARCH_BACK), math.min(last, line.at + SEARCH_AHEAD))
-            if d > OFF_ROAD * OFF_ROAD then i, t, d = nearestOn(line, px, py, 1, last) end
-            if d <= OFF_ROAD * OFF_ROAD then
-                local s = line.along[i] + t * (line.along[i + 1] - line.along[i])
+            local i = placeOn(line, px, py)
+            if i then
+                local s = line.s
                 local tx, ty
                 for j = i, line.n do
                     if line.along[j] > s + ahead then break end

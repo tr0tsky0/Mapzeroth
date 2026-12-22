@@ -434,6 +434,29 @@ do
     MinimapLines:Follow(plan, 1)
 end
 
+-- The step being followed starts at the arrow's own spot on its line (Navigation.OnLine), even one the minimap had
+-- gone past, while the line is the arrow's whole one.
+do
+    local realOnLine = addon.Navigation.OnLine
+    local count = 3
+    addon.Navigation.OnLine = function() return 1, 0.25, count end
+    playerX, playerY = 0.5, 0.5
+    local step = { method = "walk", path = { { mapID = 1453, x = 0.5, y = 0.5 }, { mapID = 1453, x = 0.5, y = 0.49 },
+        { mapID = 1453, x = 0.5, y = 0.48 } } }
+    MinimapLines:Follow({ steps = { step } }, 1)
+    local piece = MinimapLines.state.pieces[1]
+    MinimapLines.state.walked["1:1"] = { seg = 2, t = 0.5, source = piece.source }
+    MinimapLines:Update()
+    local spot = MinimapLines.state.walked["1:1"]
+    check(spot.seg == 1 and spot.t == 0.25, "the line starts where the arrow is on it: " .. spot.seg .. ", " .. spot.t)
+    count = 9
+    MinimapLines.state.walked["1:1"] = { seg = 2, t = 0.5, source = piece.source }
+    MinimapLines:Update()
+    check(MinimapLines.state.walked["1:1"].seg == 2, "a piece that isn't the arrow's whole line keeps its own reckoning")
+    addon.Navigation.OnLine = realOnLine
+    MinimapLines:Follow(plan, 1)
+end
+
 -- Whatever goes wrong while drawing stays out of the minimap.
 C_Map.GetPlayerMapPosition = function() error("no position") end
 local ok = pcall(function() MinimapLines:Update() end)

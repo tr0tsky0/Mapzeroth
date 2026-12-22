@@ -222,6 +222,41 @@ do
     N:Stop()
 end
 
+-- A line that doubles back (the caves at Maraudon, Shaun, 2026-12-22): 110 yd north, then 160 yd south-east past the
+-- start. The arrow keeps to the leg the player is on, and comes back to it after a place on the other leg; a real
+-- shortcut onto the other leg moves it there. The minimap's line starts from the same spot (Navigation.OnLine).
+do
+    local realExpand, realRoadData = addon.RoadNet.Expand, addon.RoadData
+    addon.RoadData = addon.RoadData or {}
+    local xs, ys = N.YardsPerUnit(target.mapID)
+    local function yd(east, south) return { mapID = target.mapID, x = 0.5 + east / xs, y = 0.5 + south / ys } end
+    local start, finish = yd(0, 0), yd(80, 30)
+    local points = {}
+    for i = 0, 10 do points[#points + 1] = yd(0, -11 * i) end
+    for i = 1, 16 do points[#points + 1] = yd(5 * i, -110 + 8.75 * i) end
+    addon.RoadNet.Expand = function() return points end
+    local walk = step("walk", "YOU", "TAXI_2", 60)
+    walk.path = { start, finish }
+    local function stand(east, south)
+        local p = yd(east, south)
+        p.facing, p.now = NORTH, 0
+        return N:Update(p)
+    end
+    N:Start(entry, { steps = { walk } })
+    m = stand(0, 0)
+    check(near(m.heading, 0), "at the start, up the first leg: " .. m.heading)
+    m = stand(30, -20)                                   -- nearer the far leg (19 yd) than the near one (30 yd)
+    check(m.distance > 200, "a little nearer the far leg isn't a shortcut onto it: " .. m.distance)
+    m = stand(45, -31)                                   -- on the far leg
+    check(m.distance < 100 and m.heading < -math.pi / 2, "a shortcut onto the far leg is followed on from there: " .. m.distance)
+    m = stand(0, -10)                                    -- back on the first one, under 60 yd from the far leg
+    check(near(m.heading, 0) and m.distance > 200, "back on the first leg, the arrow points up it again: " .. m.heading)
+    local seg, t = N.OnLine(walk, target.mapID, 0.5 * xs, 0.5 * ys - 10)
+    check(seg == 1 and math.abs(t - 10 / 11) < 1e-3, "and the minimap's line starts there: " .. tostring(seg))
+    addon.RoadNet.Expand, addon.RoadData = realExpand, realRoadData
+    N:Stop()
+end
+
 -- Which flight was chosen. Two flights on the route, Stormwind > Ironforge > Sentinel Hill.
 local twoFlights = { steps = { step("taxi", "TAXI_2", "TAXI_6", 200), step("taxi", "TAXI_6", "TAXI_4", 100) } }
 local far = { x = 0.5, y = 0.5 }
