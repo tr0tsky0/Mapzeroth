@@ -99,7 +99,7 @@ addon:RegisterLocale("ptBR", {
     OPT_DROPS_SOME = "Algum dano",
     OPT_DROPS_TRUST = "Confie em mim",
     OPT_ROUGH = "Fora de estrada",
-    OPT_ROUGH_DESC = "Quanto terreno íngreme e acidentado e quantos saltos uma caminhada pode usar para ser mais rápida. Qualquer usa o caminho mais rápido por qualquer terreno. Um pouco evita terreno difícil que quase não poupa tempo. Pouco dá a volta, a não ser que a volta seja muito mais longa. Estradas ou campo aberto se escolhe em Rotas a pé. A volta ao seu cadáver sempre segue o caminho mais rápido.",
+    OPT_ROUGH_DESC = "Quanto terreno íngreme e acidentado e quantos saltos uma caminhada pode usar para ser mais rápida. Qualquer usa o caminho mais rápido por qualquer terreno. Um pouco evita terreno difícil que quase não poupa tempo. Pouco dá a volta, a não ser que a volta seja muito mais longa. Estradas ou campo aberto se escolhe em Rotas a pé.",
     OPT_ROUGH_ANY = "Qualquer",
     OPT_ROUGH_SOME = "Um pouco",
     OPT_ROUGH_LITTLE = "Pouco",

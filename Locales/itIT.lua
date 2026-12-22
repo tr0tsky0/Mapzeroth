@@ -100,7 +100,7 @@ addon:RegisterLocale("itIT", {
     OPT_DROPS_SOME = "Qualche danno",
     OPT_DROPS_TRUST = "Fidati",
     OPT_ROUGH = "Fuoristrada",
-    OPT_ROUGH_DESC = "Quanto terreno ripido e accidentato e quanti salti può prendere un percorso a piedi per essere più rapido. Qualsiasi prende la via più rapida su ogni terreno. Un po' evita il terreno difficile che fa risparmiare poco tempo. Poco lo aggira, a meno che il giro sia molto più lungo. Strade o campo aperto si sceglie in Percorsi a piedi. Il ritorno al tuo cadavere segue sempre la via più rapida.",
+    OPT_ROUGH_DESC = "Quanto terreno ripido e accidentato e quanti salti può prendere un percorso a piedi per essere più rapido. Qualsiasi prende la via più rapida su ogni terreno. Un po' evita il terreno difficile che fa risparmiare poco tempo. Poco lo aggira, a meno che il giro sia molto più lungo. Strade o campo aperto si sceglie in Percorsi a piedi.",
     OPT_ROUGH_ANY = "Qualsiasi",
     OPT_ROUGH_SOME = "Un po'",
     OPT_ROUGH_LITTLE = "Poco",

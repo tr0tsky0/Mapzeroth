@@ -93,7 +93,7 @@ addon:RegisterLocale("enUS", {
     OPT_DROPS_SOME = "Some damage",
     OPT_DROPS_TRUST = "Trust me",
     OPT_ROUGH = "Offroading",
-    OPT_ROUGH_DESC = "How much steep, broken ground and how many drops a walk may take to be quicker. Any takes the quickest way over whatever is there. Some skips rough ground that barely saves time. Little goes round it unless the way round is much longer. Roads or open country is the Walking routes setting's choice. Back to your corpse always goes the fastest way.",
+    OPT_ROUGH_DESC = "How much steep, broken ground and how many drops a walk may take to be quicker. Any takes the quickest way over whatever is there. Some skips rough ground that barely saves time. Little goes round it unless the way round is much longer. Roads or open country is the Walking routes setting's choice.",
     OPT_ROUGH_ANY = "Any",
     OPT_ROUGH_SOME = "Some",
     OPT_ROUGH_LITTLE = "Little",

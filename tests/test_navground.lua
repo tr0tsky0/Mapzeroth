@@ -402,12 +402,12 @@ if ek then
 end
 
 -- Offroading (groundRough; tools/navsim/roughpack.py): "any" is the ground as it was; the other levels take less rough
--- ground and fewer drops for a little more walking, never leave a place without a way, and a ghost ignores them.
+-- ground and fewer drops for a little more walking, never leave a place without a way, and hold for a ghost too.
 do
     check(addon.Options:Get("groundRough") == "any" and NG:QueryOpts({ level = 30 }).rough == 0, "offroading: any to start with")
     addon.Options:Set("groundRough", "little")
-    check(NG:QueryOpts({ level = 30 }).rough == 2 and NG:QueryOpts({ level = 30, ghost = true }).rough == 0,
-        "a level is asked for, and never by a ghost")
+    check(NG:QueryOpts({ level = 30 }).rough == 2 and NG:QueryOpts({ level = 30, ghost = true }).rough == 2,
+        "a level is asked for, by a ghost as well")
     addon.Options:Set("groundRough", "any")
     local z = loadData("ZephrasIsle", 2991, "Alliance")
     local have = z and io.open(ADDON_ROOT .. "/navdata/Mapzeroth-Dev_NavZephrasIsleRough2/NavDone.lua", "r")

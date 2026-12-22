@@ -101,7 +101,7 @@ addon:RegisterLocale("deDE", {
     OPT_DROPS_SOME = "Etwas Schaden",
     OPT_DROPS_TRUST = "Vertrau mir",
     OPT_ROUGH = "Querfeldein",
-    OPT_ROUGH_DESC = "Wie viel steiles, zerklüftetes Gelände und wie viele Sprünge ein Fußweg nehmen darf, um schneller zu sein. Beliebig nimmt den schnellsten Weg über jedes Gelände. Etwas meidet raues Gelände, das kaum Zeit spart. Wenig geht außen herum, außer der Umweg ist viel länger. Ob Straße oder offenes Land, bestimmt die Einstellung Fußwege. Zurück zu deiner Leiche geht es immer auf dem schnellsten Weg.",
+    OPT_ROUGH_DESC = "Wie viel steiles, zerklüftetes Gelände und wie viele Sprünge ein Fußweg nehmen darf, um schneller zu sein. Beliebig nimmt den schnellsten Weg über jedes Gelände. Etwas meidet raues Gelände, das kaum Zeit spart. Wenig geht außen herum, außer der Umweg ist viel länger. Ob Straße oder offenes Land, bestimmt die Einstellung Fußwege.",
     OPT_ROUGH_ANY = "Beliebig",
     OPT_ROUGH_SOME = "Etwas",
     OPT_ROUGH_LITTLE = "Wenig",

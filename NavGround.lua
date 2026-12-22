@@ -2743,9 +2743,9 @@ function NavGround:QueryOpts(ctx)
     -- damage: every drop.
     local drops = { tier = NavGround.DROP_SETTING[addon.Options:Get("groundDrops") or "auto"] }
     if ctx and ctx.ghost then drops.tier = 2 end
-    -- Offroading: how much rough ground. A ghost takes any of it, as it does roads and drops.
+    -- Offroading: how much rough ground. It's about the attention a walk takes, not its risk, so a ghost keeps to it
+    -- too (Shaun, 2026-12-21).
     local rough = NavGround.ROUGH_SETTING[addon.Options:Get("groundRough") or "any"] or 0
-    if ctx and ctx.ghost then rough = 0 end
     return { level = ctx and ctx.level, mode = mode, faction = ctx and ctx.faction, drops = drops, rough = rough }
 end
 
