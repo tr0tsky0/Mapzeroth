@@ -135,7 +135,7 @@ local strings = {
     OPT_DROP_TOMTOM   = "Quitar paradas borradas de TomTom",
     OPT_DROP_TOMTOM_DESC = "Mientras sigues una ruta por tus puntos de TomTom, borrar uno en TomTom lo quita de la ruta y vuelve a planear el resto. Desactivado: la ruta lo mantiene, para que puedas despejar el mapa una vez en camino.",
     OPT_TRAVEL_COLORS = "Colorear el camino según el terreno",
-    OPT_TRAVEL_COLORS_DESC = "La flecha del navegador y la línea del minimapa del paso actual toman el color del terreno que tienes delante: azul para nadar, ámbar para una caída, de verde a rojo cuanto más empinado.",
+    OPT_TRAVEL_COLORS_DESC = "La flecha del navegador y la línea del minimapa del paso actual toman el color del terreno que tienes delante: azul para nadar, ámbar para una caída, verde en llano o cuesta abajo, de amarillo a rojo cuanto más empinada sea la subida.",
     OPT_ASK_WAYPOINT  = "Ruta a nuevos puntos de ruta del mapa",
     OPT_ASK_WAYPOINT_DESC = "Cuando pones un punto de ruta en el mapa del mundo, o pulsas un enlace de marcador de mapa en el chat, Mapzeroth puede preguntar si quieres una ruta hasta allí o iniciarla directamente. Desactivado: Tu punto de ruta sigue arriba en la lista.",
     OPT_QUEST_ROUTE   = "Botones de ruta en las misiones",
@@ -397,6 +397,8 @@ local strings = {
     NEWS_OK = "Entendido",
     NEWS_GUIDE = "Un recorrido guiado por Mapzeroth: la ventana, la ventana de viaje, las misiones y la configuración, en un minuto.",
     NEWS_GROUND = "Las rutas a pie siguen el terreno real: rodean acantilados, muros y montañas, cruzan puentes y túneles, y se dibujan por donde caminarás.",
+    NEWS_OFFROAD = "Las rutas a pie ahora rodean las subidas empinadas que apenas ahorran tiempo. Campo a través, en la configuración, en A pie, decide cuánto quieres subir.",
+    NEWS_COLORS = "Nueva opción: Colorear el camino según el terreno. Azul para nadar, ámbar para una caída, verde en llano o cuesta abajo, de amarillo a rojo para una subida.",
     OPT_ABOUT_TOUR = "Hacer el recorrido",
     OPT_ABOUT_TOUR_HINT = "Empieza al cerrar la configuración.",
 }

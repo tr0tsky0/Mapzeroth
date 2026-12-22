@@ -1094,11 +1094,12 @@ local function classify(c, pts, pa)
     for k = 1, #pts - 1 do
         local sp = pts[k][4] or pa
         local leg = {}
-        if not legRay(c, sp, pts[k], pts[k + 1], leg) then
+        local ok, from = legRay(c, sp, pts[k], pts[k + 1], leg)
+        if ok then sp = from else
             local cl = polyClass(c, sp)
             leg[cl] = (leg[cl] or 0) + sqrt((pts[k][1] - pts[k + 1][1]) ^ 2 + (pts[k][2] - pts[k + 1][2]) ^ 2)
         end
-        pts[k].sw = swimShare(leg)
+        pts[k].sw, pts[k].poly = swimShare(leg), sp
         addCls(cls, leg)
     end
     return cls
@@ -1850,7 +1851,7 @@ local function shortcuts(q, pts, pa, band)
             best[polyClass(c, sp)] = sqrt((pts[i][1] - pts[j][1]) ^ 2 + (pts[i][2] - pts[j][2]) ^ 2)
         end
         addCls(ocls, best)
-        pts[i].sw = swimShare(best)
+        pts[i].sw, pts[i].poly = swimShare(best), sp
         out[#out + 1] = pts[j]
         i = j
     end
@@ -2534,9 +2535,9 @@ function NavGround.Result(q, pts, cls, cost, hops, gl, sd, settled, jumps)
     for _, p in ipairs(pts) do
         local last = out[#out]
         if not last or sqrt((p[1] - last[1]) ^ 2 + (p[2] - last[2]) ^ 2) > 0.01 then
-            out[#out + 1] = { p[1], p[2], p[3], sw = p.sw }
+            out[#out + 1] = { p[1], p[2], p[3], sw = p.sw, poly = p.poly }
         elseif p.sw then
-            last.sw = p.sw          -- a stretch's first point after a jump's landing: its leg's swim share
+            last.sw, last.poly = p.sw, p.poly          -- a stretch's first point after a jump's landing: its leg's swim share
         end
         Tick()
     end
@@ -3106,6 +3107,68 @@ function NavGround.Climbs(pts)
     return pts
 end
 
+-- The ground's heights under a straight leg a-b that starts in polygon sp: { yards along, z, ... } where it crosses
+-- from one polygon to the next, ends included; nil when the leg leaves the mesh.
+local function legHeights(c, sp, a, b)
+    local ok, path = raycast(c, sp, a[1], a[2], b[1], b[2])
+    if not ok then return nil end
+    local dx, dy = b[1] - a[1], b[2] - a[2]
+    local yards = sqrt(dx * dx + dy * dy)
+    local out = { 0, a[3] }
+    for k = 1, #path - 1 do
+        local xs, ys, zs = polyVerts(c, path[k])
+        local _, t = clipSeg(a[1], a[2], b[1], b[2], xs, ys)
+        if t and t * yards > out[#out - 1] then
+            -- the height where it leaves this polygon, on the edge it leaves by (the nearest one)
+            local x, y = a[1] + dx * t, a[2] + dy * t
+            local best, z = huge, nil
+            local j = #xs
+            for i = 1, #xs do
+                local ex, ey = xs[i] - xs[j], ys[i] - ys[j]
+                local len = ex * ex + ey * ey
+                local u = len > 0 and max(0, min(1, ((x - xs[j]) * ex + (y - ys[j]) * ey) / len)) or 0
+                local d = (xs[j] + ex * u - x) ^ 2 + (ys[j] + ey * u - y) ^ 2
+                if d < best then best, z = d, zs[j] + (zs[i] - zs[j]) * u end
+                j = i
+            end
+            out[#out + 1], out[#out + 2] = t * yards, z
+        end
+        Tick()
+    end
+    out[#out + 1], out[#out + 2] = yards, b[3]
+    return out
+end
+
+-- Where a leg's ground changes how steeply it climbs: { x, y, z } spots between a and b, for the travel colours. A leg
+-- is often hundreds of yards, straight over hills, and one climb for the whole of it coloured the way down a hill by
+-- the way up (Shaun, 2026-12-21). Measured every CLIMB_RUN yards; stretches within about CLIMB_BAND of each other, and
+-- everything flat or going down, stay in one piece.
+NavGround.CLIMB_BAND = 0.1
+local function climbSpots(c, sp, a, b)
+    local run, band = NavGround.CLIMB_RUN, NavGround.CLIMB_BAND
+    local yards = sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+    if yards < 2 * run then return nil end
+    local h = legHeights(c, sp, a, b)
+    if not h then return nil end
+    local out, k, z0, was = {}, 1, a[3], nil
+    local n = floor(yards / run)
+    for i = 1, n do
+        local s = i == n and yards or i * run           -- the last piece takes what's left over
+        while h[k + 2] < s and h[k + 4] do k = k + 2 end
+        local s0, s1 = h[k], h[k + 2]
+        local z = s1 > s0 and h[k + 1] + (h[k + 3] - h[k + 1]) * min(1, (s - s0) / (s1 - s0)) or h[k + 3]
+        local from = (i - 1) * run
+        local level = floor(max(0, (z - z0) / (s - from)) / band + 0.5)
+        if was and level ~= was then
+            local t = from / yards
+            out[#out + 1] = { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, z0 }
+        end
+        was, z0 = level, z
+    end
+    return out
+end
+NavGround.ClimbSpots = climbSpots
+
 -- A walk step's line on the ground: its points { world = { continent, x, y }, drop = true at a drop's edge, z, swim
 -- (the leg from it is mostly swum), jump (a drop, lift or door starts there), climb (NavGround.Climbs) }, its
 -- seconds at RUN and its priced cost; nil until drawn. The first call starts the drawing over frames (each part of
@@ -3198,7 +3261,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
                 if j[3] == 1 then drops[at] = true end
                 jumpAt[at] = true
             end
-            for _, p in ipairs(r.points) do
+            for k, p in ipairs(r.points) do
                 local last = pts[#pts]
                 if not (last and abs(last.world.x - p[1]) < 0.01 and abs(last.world.y - p[2]) < 0.01) then
                     local at = floor(p[1] * 10 + 0.5) .. ":" .. floor(p[2] * 10 + 0.5)
@@ -3207,6 +3270,12 @@ function NavGround:StepLine(step, ctx, onDrawn)
                         drop = drops[at] or nil,
                         z = p[3], swim = p.sw and p.sw >= 0.5 or nil, jump = jumpAt[at] or nil,
                     }
+                end
+                local here, nextP = pts[#pts], r.points[k + 1]
+                if nextP and p.poly and not here.jump and not here.swim then
+                    for _, m in ipairs(climbSpots(a[1], p.poly, p, nextP) or {}) do
+                        pts[#pts + 1] = { world = { continent = a[1].instance, x = m[1], y = m[2] }, z = m[3] }
+                    end
                 end
                 Tick()
             end

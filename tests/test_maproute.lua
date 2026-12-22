@@ -134,4 +134,5 @@ do
     check(math.abs(pts[2].climb - 3 / 24) < 1e-9, "on to the jump's edge: 3 up in 24, got " .. tostring(pts[2].climb))
     check(pts[4].climb == nil, "none from a jump's start")
     check(pts[5].climb == 0 and pts[6].climb == nil, "flat after it; none from the last point")
+    check(NG.Climbs({ pt(0, 10), pt(20, 0) })[1].climb < 0, "going down is negative: green")
 end

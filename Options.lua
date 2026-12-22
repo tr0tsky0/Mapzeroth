@@ -90,11 +90,11 @@ local definitions = {
     -- zone (Shaun, 2026-12-14), or fixed: "safe" (no damage, 15 yd), "some" (35 yd), "trust" (55 yd). Health isn't
     -- checked (Forever's is a secret number).
     groundDrops = { default = "auto", choices = { auto = true, safe = true, some = true, trust = true } },
-    -- Offroading (trial, Shaun 2026-12-21): how much steep climbing a walk may take to be quicker
+    -- Offroading (Shaun, 2026-12-21; "some" by default since 2.1.0): how much steep climbing a walk may take to be quicker
     -- (NavGround.ROUGH_SETTING). "any": whatever is quickest; "some" and "little" charge for uphill yards on steep
     -- ground, so a climb has to save more to be taken. Going down it, along it or off a ledge isn't charged. Apart
     -- from groundMode, which is about roads and danger.
-    groundRough = { default = "any", choices = { any = true, some = true, little = true } },
+    groundRough = { default = "some", choices = { any = true, some = true, little = true } },
 }
 
 -- "showPick_<key>": whether the picker offers that pick (a top pick or one of Nearest's) (Sections.lua names the

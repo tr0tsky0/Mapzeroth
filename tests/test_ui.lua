@@ -2651,7 +2651,12 @@ do
     Guide:SetFresh(false)
     Guide:Greet()
     g = Guide.DB()
-    local version = addon.WHATS_NEW[1].forever
+    local shipped = addon.WHATS_NEW
+    local version = "99.0.0"
+    addon.WHATS_NEW = { { forever = version, lines = { "NEWS_GUIDE" }, stops = { "intro" } } }
+    MapzerothRebuildDB.guide = nil
+    Guide:Greet()
+    g = Guide.DB()
     check(not g.newPlayer and g.notesSeen == version, "a player from before sees what's new: " .. tostring(g.notesSeen))
     check(notice.title:GetText() == addon.L["NEWS_TITLE"]:format(version), "titled with the version")
     check(notice.buttons[1].label:GetText() == addon.L["NEWS_SHOW"] and notice.buttons[2]:IsShown()
@@ -2661,5 +2666,6 @@ do
     Guide:Stop("skip")
     Guide:Greet()
     check(not Guide:NoticeShown(), "and it shows once")
+    addon.WHATS_NEW = shipped
     Guide:SetFresh(nil)
 end

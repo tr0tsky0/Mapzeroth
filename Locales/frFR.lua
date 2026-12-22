@@ -135,7 +135,7 @@ addon:RegisterLocale("frFR", {
     OPT_DROP_TOMTOM   = "Retirer les arrêts supprimés de TomTom",
     OPT_DROP_TOMTOM_DESC = "Pendant que vous suivez un itinéraire par vos points TomTom, supprimer un point dans TomTom le retire de l'itinéraire et replanifie le reste. Désactivé : l'itinéraire le garde, pour que vous puissiez ranger votre carte une fois en route.",
     OPT_TRAVEL_COLORS = "Colorer le chemin selon le terrain",
-    OPT_TRAVEL_COLORS_DESC = "La flèche du navigateur et la ligne de la minicarte de l'étape en cours prennent la couleur du terrain devant vous : bleu pour nager, ambre pour une chute, du vert au rouge à mesure que ça monte.",
+    OPT_TRAVEL_COLORS_DESC = "La flèche du navigateur et la ligne de la minicarte de l'étape en cours prennent la couleur du terrain devant vous : bleu pour nager, ambre pour une chute, vert sur le plat ou en descente, du jaune au rouge plus la montée est raide.",
     OPT_ASK_WAYPOINT  = "Itinéraire vers les nouveaux points de repère",
     OPT_ASK_WAYPOINT_DESC = "Quand vous placez un point de repère sur la carte du monde, ou cliquez sur un lien de repère dans la discussion, Mapzeroth peut demander s'il doit vous y guider, ou lancer l'itinéraire tout de suite. Désactivé : Votre point de repère reste en haut de la liste.",
     OPT_QUEST_ROUTE   = "Boutons d'itinéraire sur les quêtes",
@@ -397,6 +397,8 @@ addon:RegisterLocale("frFR", {
     NEWS_OK = "Compris",
     NEWS_GUIDE = "Une visite guidée de Mapzeroth : la fenêtre, la fenêtre de trajet, les quêtes et les options, en une minute environ.",
     NEWS_GROUND = "Les trajets à pied suivent le vrai terrain : ils contournent falaises, murs et montagnes, passent ponts et tunnels, et sont tracés là où vous marcherez.",
+    NEWS_OFFROAD = "Les trajets à pied contournent maintenant les montées raides qui ne font presque rien gagner. Hors-piste, dans les options sous À pied, règle ce que vous acceptez de grimper.",
+    NEWS_COLORS = "Nouvelle option : Colorer le chemin selon le terrain. Bleu pour nager, ambre pour une chute, vert sur le plat ou en descente, du jaune au rouge pour une montée.",
     OPT_ABOUT_TOUR = "Faire la visite",
     OPT_ABOUT_TOUR_HINT = "Commence à la fermeture des options.",
 })

@@ -7,6 +7,7 @@ local addonName, addon = ...
 --   stops             (optional) guided tour stops "Show me" runs (UI/GuideStops.lua); "intro" is the whole tour
 
 addon.WHATS_NEW = {
+    { forever = "2.1.0", lines = { "NEWS_OFFROAD", "NEWS_COLORS" } },
     { forever = "2.0.0", lines = { "NEWS_GROUND", "NEWS_GUIDE" }, stops = { "intro" } },
     { modern = "2.7.0", lines = { "NEWS_GUIDE" }, stops = { "intro" } },
 }

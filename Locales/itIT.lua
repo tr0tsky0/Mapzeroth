@@ -135,7 +135,7 @@ addon:RegisterLocale("itIT", {
     OPT_DROP_TOMTOM   = "Togli le tappe rimosse da TomTom",
     OPT_DROP_TOMTOM_DESC = "Mentre segui un percorso tra i tuoi punti TomTom, eliminarne uno in TomTom lo toglie dal percorso e ripianifica il resto. Disattivato: il percorso lo mantiene, così puoi riordinare la mappa una volta in viaggio.",
     OPT_TRAVEL_COLORS = "Colora il percorso in base al terreno",
-    OPT_TRAVEL_COLORS_DESC = "La freccia del navigatore e la linea della minimappa del passo attuale prendono il colore del terreno davanti: blu per nuotare, ambra per un salto giù, dal verde al rosso man mano che sale.",
+    OPT_TRAVEL_COLORS_DESC = "La freccia del navigatore e la linea della minimappa del passo attuale prendono il colore del terreno davanti: blu per nuotare, ambra per un salto giù, verde in piano o in discesa, dal giallo al rosso quanto più è ripida la salita.",
     OPT_ASK_WAYPOINT  = "Percorso verso i nuovi punti di riferimento",
     OPT_ASK_WAYPOINT_DESC = "Quando metti un punto di riferimento sulla mappa del mondo, o clicchi un link di segnaposto in chat, Mapzeroth può chiederti se portarti lì o avviare subito il percorso. Disattivato: Il tuo punto di riferimento resta in cima alla lista.",
     OPT_QUEST_ROUTE   = "Pulsanti di percorso sulle missioni",
@@ -397,6 +397,8 @@ addon:RegisterLocale("itIT", {
     NEWS_OK = "Capito",
     NEWS_GUIDE = "Un tour guidato di Mapzeroth: la finestra, la finestra di viaggio, le missioni e le impostazioni, in circa un minuto.",
     NEWS_GROUND = "I percorsi a piedi seguono il terreno reale: aggirano scogliere, mura e montagne, passano su ponti e in gallerie, tracciati dove camminerai.",
+    NEWS_OFFROAD = "I percorsi a piedi ora aggirano le salite ripide che fanno risparmiare poco tempo. Fuoristrada, nelle impostazioni sotto A piedi, decide quanto vuoi salire.",
+    NEWS_COLORS = "Nuova opzione: Colora il percorso in base al terreno. Blu per nuotare, ambra per un salto giù, verde in piano o in discesa, dal giallo al rosso per una salita.",
     OPT_ABOUT_TOUR = "Fai il tour",
     OPT_ABOUT_TOUR_HINT = "Inizia quando chiudi le impostazioni.",
 })

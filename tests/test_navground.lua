@@ -401,10 +401,39 @@ if ek then
     done()
 end
 
+-- Travel colours: a long leg over a hill is cut where its climb changes (NavGround.ClimbSpots), so the way down it isn't
+-- coloured by the way up. The spots lie on the leg in order, and some leg that climbs overall has a way down in it.
+do
+    local z = loadData("ZephrasIsle", 2991, "Alliance")
+    if z then
+        local hubs, spots, downInUp = NG:Hubs(z), 0, 0
+        for i = 1, math.min(6, #hubs) do
+            local j = #hubs + 1 - i
+            local r = NG:Route(z, { hubs[i][2], hubs[i][3] }, { hubs[j][2], hubs[j][3] }, { level = 60, mode = "auto", faction = "Alliance" })
+            for k = 1, #(r.points or {}) - 1 do
+                local p, q = r.points[k], r.points[k + 1]
+                local yards = math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)
+                local last, lastZ = 0, p[3]
+                for _, m in ipairs(p.poly and NG.ClimbSpots(z, p.poly, p, q) or {}) do
+                    local along = ((m[1] - p[1]) * (q[1] - p[1]) + (m[2] - p[2]) * (q[2] - p[2])) / yards
+                    check(along > last and along < yards, "a spot is further along its leg")
+                    if m[3] < lastZ - 1 and q[3] > p[3] then downInUp = downInUp + 1 end
+                    last, lastZ, spots = along, m[3], spots + 1
+                end
+                if last > 0 and q[3] < lastZ - 1 and q[3] > p[3] then downInUp = downInUp + 1 end
+            end
+        end
+        check(spots > 0 and downInUp > 0, ("legs over hills are cut: %d spots, %d ways down on legs that climb"):format(spots, downInUp))
+        done()
+    end
+end
+
 -- Offroading (groundRough; tools/navsim/roughpack.py): "any" is the ground as it was; the other levels climb less
 -- steep ground for a little more walking (down it is free), never leave a place without a way, and hold for a ghost too.
 do
-    check(addon.Options:Get("groundRough") == "any" and NG:QueryOpts({ level = 30 }).rough == 0, "offroading: any to start with")
+    check(addon.Options:Get("groundRough") == "some" and NG:QueryOpts({ level = 30 }).rough == 1, "offroading: some to start with")
+    addon.Options:Set("groundRough", "any")
+    check(NG:QueryOpts({ level = 30 }).rough == 0, "any: no charge for climbing")
     addon.Options:Set("groundRough", "little")
     check(NG:QueryOpts({ level = 30 }).rough == 2 and NG:QueryOpts({ level = 30, ghost = true }).rough == 2,
         "a level is asked for, by a ghost as well")

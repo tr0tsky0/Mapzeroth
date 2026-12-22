@@ -1,6 +1,6 @@
 # Changelog: Mapzeroth for Retail
 
-## Unreleased
+## 2.8.0
 
 ### Added
 - **Boots of the Bay and Potion of Deepholm.** Routes can use the Boots of the Bay to Booty Bay and a Potion of Deepholm to the Temple of Earth.
@@ -9,6 +9,7 @@
 - **A tidier settings page.** Each setting is one short row, and what it does shows when you hover it. The settings that start routes for you are together under Starting a route.
 
 ### Fixed
+- **Stormwind's portal to Darkshore** is called Portal to Darnassus, the name on the portal itself.
 - **Routes to a quest in another zone** name the portal the step goes to, not "Your quest", where the game's quest arrow points at that portal.
 - **Portals to Undercity from Grom'gol and Vengeance Landing** land by Zidormi in present Tirisfal whatever side you're on, as they do in game. Only Orgrimmar's portal lands on your own side.
 

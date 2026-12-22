@@ -27,7 +27,8 @@ client). The zip goes to dist/ (ignored by git) as Mapzeroth-forever-<forever>.z
 Mapzeroth-<modern>-forever-<forever>.zip for both.
 
 Ground routing data (Forever only, Stage 3 of the navmesh routing spec): with --nav, the zip also holds one
-LoadOnDemand addon per continent, Mapzeroth_Nav<Continent>/ (NAV_ADDONS), made from the generated
+LoadOnDemand addon per continent, Mapzeroth_Nav<Continent>/ (NAV_ADDONS), and one more for each Offroading level
+(Mapzeroth_Nav<Continent>Rough1 and Rough2, tools/navsim/roughpack.py), made from the generated
 navdata/Mapzeroth-Dev_Nav<Continent>/ (python tools/navsim/pack.py): its data files as they are, its .toc renamed
 with `## Title: Mapzeroth ground data: <Continent>` and `## Dependencies: Mapzeroth`. NavGround.lua finds them by
 its own folder's name plus `_Nav<Continent>`, so the dev and release copies each load their own. They aren't in git
@@ -43,6 +44,7 @@ lost, or split out of a combined one); it makes no new tag.
 """
 import argparse
 import pathlib
+import re
 import subprocess
 import sys
 import zipfile
@@ -70,6 +72,7 @@ LEGACY_TAGS = {"forever": "0.8.2", "modern": "2.0.5"}                           
 ROAD_DATA = {"Data\\Forever\\Blocked.lua", "Data\\Forever\\Drops.lua", "Data\\Forever\\Roads.lua",
              "Data\\Forever\\CityPaths.lua"}
 NAV_ADDONS = {"EasternKingdoms": "Eastern Kingdoms", "Kalimdor": "Kalimdor", "ZephrasIsle": "Zephras Isle"}   # --nav: folder suffix -> title
+ROUGH_LEVELS = {"Rough1": "less climbing", "Rough2": "least climbing"}      # the Offroading setting's Some and Little, an addon each per continent
 NAV_SOURCE = ROOT / "navdata"
 
 
@@ -154,11 +157,23 @@ def build_toc(ruleset, version, header, files, problems):
 def nav_addons(problems):
     """[(release folder, toc text, [(source path, name in folder)])] for --nav, from navdata/."""
     out = []
+    addons = {}
     for suffix, title in NAV_ADDONS.items():
+        addons[suffix] = title
+        for level, words in ROUGH_LEVELS.items():
+            addons[suffix + level] = f"{title} ({words})"
+            base = NAV_SOURCE / f"Mapzeroth-Dev_Nav{suffix}" / "Nav1.lua"
+            rough = NAV_SOURCE / f"Mapzeroth-Dev_Nav{suffix}{level}" / "Nav1.lua"
+            if base.is_file() and rough.is_file():      # made for this ground data, or NavGround.lua won't use it
+                made = re.search(r'N\.base = "(\w+)"', rough.read_text(encoding="latin-1"))
+                have = re.search(r'N\.hash = "(\w+)"', base.read_text(encoding="latin-1"))
+                if not (made and have and made.group(1) == have.group(1)):
+                    problems.append(f"{title} {level} was made for other ground data: run tools/navsim/roughpack.py")
+    for suffix, title in addons.items():
         src = NAV_SOURCE / f"Mapzeroth-Dev_Nav{suffix}"
         toc = src / f"Mapzeroth-Dev_Nav{suffix}.toc"
         if not toc.is_file():
-            problems.append(f"no ground data for {title}: run tools/navsim/pack.py ({toc} missing)")
+            problems.append(f"no ground data for {title}: run tools/navsim/pack.py, then roughpack.py ({toc} missing)")
             continue
         header, files = {}, []
         for line in toc.read_text(encoding="utf-8").splitlines():

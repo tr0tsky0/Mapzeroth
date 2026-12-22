@@ -134,7 +134,7 @@ addon:RegisterLocale("zhTW", {
     OPT_DROP_TOMTOM   = "移除在 TomTom 中刪除的站點",
     OPT_DROP_TOMTOM_DESC = "沿 TomTom 路徑點路線前進時，在 TomTom 中刪除一個路徑點會將其從路線中移除，並重新規劃其餘部分。關閉：路線保留它，這樣你出發後可以整理地圖。",
     OPT_TRAVEL_COLORS = "依地形為路線著色",
-    OPT_TRAVEL_COLORS_DESC = "導航箭頭和目前步驟的小地圖線條會顯示前方地形的顏色：藍色為游泳，琥珀色為跳下，越陡越從綠色變為紅色。",
+    OPT_TRAVEL_COLORS_DESC = "導航箭頭和目前步驟的小地圖線條會顯示前方地形的顏色：藍色為游泳，琥珀色為跳下，平地或下坡為綠色，上坡越陡越從黃色變為紅色。",
     OPT_ASK_WAYPOINT  = "前往新的地圖標記",
     OPT_ASK_WAYPOINT_DESC = "當你在世界地圖上放置地圖標記，或點擊聊天中的地圖標記連結時，Mapzeroth 可以詢問是否帶你前往，或直接開始路線。關閉：你的地圖標記仍位於清單頂端。",
     OPT_QUEST_ROUTE   = "任務上的路線按鈕",
@@ -396,6 +396,8 @@ addon:RegisterLocale("zhTW", {
     NEWS_OK = "知道了",
     NEWS_GUIDE = "Mapzeroth 導覽：主視窗、行程視窗、任務和設定，大約一分鐘。",
     NEWS_GROUND = "步行路線沿真實地形規劃：繞開懸崖、城牆和山脈，走橋樑和隧道，依你實際要走的路繪製。",
+    NEWS_OFFROAD = "步行路線現在會繞開幾乎不省時間的陡坡。設定中「步行」下的「越野程度」決定你願意爬多少坡。",
+    NEWS_COLORS = "新設定：依地形為路線著色。藍色為游泳，琥珀色為跳下，平地或下坡為綠色，上坡從黃色到紅色。",
     OPT_ABOUT_TOUR = "開始導覽",
     OPT_ABOUT_TOUR_HINT = "關閉設定後開始。",
 })

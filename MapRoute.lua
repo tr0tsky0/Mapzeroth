@@ -67,7 +67,7 @@ end
 -- Travel colours (setting travelColors, off by default): the navigator's arrow and the minimap's line of the step
 -- being followed take the colour of the ground ahead. Swum: blue. A drop off a ledge: amber. Else by the climb (height
 -- per yard on the ground, NavGround.Climbs): green on the flat or going down, through yellow to red at CLIMB_STEEP
--- and up. Only the ground router's lines (Forever) know swim and climb; on others there is no colour (nil): the
+-- and up, so yellow and red are only ever a way up (Shaun, 2026-12-21). Only the ground router's lines (Forever) know swim and climb; on others there is no colour (nil): the
 -- usual one stays.
 MapRoute.CLIMB_STEEP = 0.6                  -- about 31 degrees
 MapRoute.TRAVEL_COLORS = {
