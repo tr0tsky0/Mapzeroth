@@ -134,7 +134,7 @@ addon:RegisterLocale("ptBR", {
     OPT_DROP_TOMTOM   = "Remover paradas apagadas do TomTom",
     OPT_DROP_TOMTOM_DESC = "Enquanto você segue uma rota pelos seus pontos do TomTom, apagar um deles no TomTom o tira da rota e planeja o resto de novo. Desligado: a rota o mantém, para você limpar o mapa depois de sair.",
     OPT_TRAVEL_COLORS = "Colorir o caminho pelo terreno",
-    OPT_TRAVEL_COLORS_DESC = "A seta do navegador e a linha do minimapa da etapa atual ganham a cor do terreno à frente: azul para nadar, âmbar para uma queda, verde no plano ou na descida, de amarelo a vermelho quanto mais íngreme a subida.",
+    OPT_TRAVEL_COLORS_DESC = "A seta do navegador e a linha do minimapa da etapa atual ganham a cor do terreno à frente: azul para nadar, verde no plano ou na descida, de amarelo a vermelho quanto mais íngreme a subida.",
     OPT_ASK_WAYPOINT  = "Rota para novos pontos de referência do mapa",
     OPT_ASK_WAYPOINT_DESC = "Quando você marca um ponto de referência no mapa-múndi, ou clica num link de marcador de mapa no chat, o Mapzeroth pode perguntar se deve levar você até lá ou iniciar a rota na hora. Desligado: Seu ponto de referência continua no topo da lista.",
     OPT_QUEST_ROUTE   = "Botões de rota nas missões",
@@ -397,7 +397,7 @@ addon:RegisterLocale("ptBR", {
     NEWS_GUIDE = "Um tour guiado pelo Mapzeroth: a janela, a janela de viagem, as missões e as configurações, em cerca de um minuto.",
     NEWS_GROUND = "As rotas a pé seguem o terreno real: contornam penhascos, muros e montanhas, passam por pontes e túneis, e são desenhadas por onde você vai andar.",
     NEWS_OFFROAD = "As rotas a pé agora contornam subidas íngremes que quase não poupam tempo. Fora de estrada, nas configurações em A pé, define quanto você aceita subir.",
-    NEWS_COLORS = "Nova opção: Colorir o caminho pelo terreno. Azul para nadar, âmbar para uma queda, verde no plano ou na descida, de amarelo a vermelho para uma subida.",
+    NEWS_COLORS = "Nova opção: Colorir o caminho pelo terreno. Azul para nadar, verde no plano ou na descida, de amarelo a vermelho para uma subida.",
     OPT_ABOUT_TOUR = "Fazer o tour",
     OPT_ABOUT_TOUR_HINT = "Começa quando você fechar as configurações.",
 })

@@ -140,7 +140,7 @@ addon:RegisterLocale("enUS", {
     OPT_DROP_TOMTOM   = "Drop stops removed from TomTom",
     OPT_DROP_TOMTOM_DESC = "While you follow a route through your TomTom waypoints, deleting one of them in TomTom takes it off the route and plans the rest again. Off: the route keeps it, so you can tidy your map once you're on your way.",
     OPT_TRAVEL_COLORS = "Colour the way by the ground",
-    OPT_TRAVEL_COLORS_DESC = "The navigator's arrow and the minimap line of the step you're on take the colour of the ground ahead: blue to swim, amber for a drop, green on the flat or downhill, yellow to red the steeper the climb.",
+    OPT_TRAVEL_COLORS_DESC = "The navigator's arrow and the minimap line of the step you're on take the colour of the ground ahead: blue to swim, green on the flat or downhill, yellow to red the steeper the climb.",
     OPT_ASK_WAYPOINT  = "Route to new map waypoints",
     OPT_ASK_WAYPOINT_DESC = "When you place a waypoint on the world map, or click a map pin link in chat, Mapzeroth can ask whether to route you there, or start the route straight away. Off: Your Waypoint is still at the top of the list.",
     OPT_QUEST_ROUTE   = "Route buttons on quests",
@@ -394,7 +394,7 @@ addon:RegisterLocale("enUS", {
     NEWS_GUIDE        = "A guided tour of Mapzeroth: the window, the trip window, quests and the settings, in about a minute.",
     NEWS_GROUND       = "Walking routes follow the real ground: round cliffs, walls and mountains, over bridges and through tunnels, drawn the way you'll walk.",
     NEWS_OFFROAD = "Walks now go round steep climbs that barely save time. Offroading, in the settings under On foot, sets how much climbing you'll take.",
-    NEWS_COLORS = "New setting: Colour the way by the ground. Blue to swim, amber for a drop, green on the flat or downhill, yellow to red for a climb.",
+    NEWS_COLORS = "New setting: Colour the way by the ground. Blue to swim, green on the flat or downhill, yellow to red for a climb.",
     OPT_ABOUT_TOUR    = "Take the tour",
     OPT_ABOUT_TOUR_HINT = "Starts when you close the settings.",
 }, true)

@@ -37,8 +37,8 @@ local definitions = {
     themePicked = { default = false, boolean = true },                    -- the saved theme is the player's pick (UI/Theme.lua)
     showRouteOnMap = { default = true, boolean = true },                  -- the route drawn on the world map
     showRouteOnMinimap = { default = true, boolean = true },              -- and on the minimap, while following a trip
-    -- The navigator's arrow and the minimap's line of the step being followed coloured by the ground ahead: swum, a
-    -- drop, or how steep (MapRoute.TravelColor). Trial (Shaun, 2026-12-21), off by default.
+    -- The navigator's arrow and the minimap's line of the step being followed coloured by the ground ahead: swum, or
+    -- how steep the climb (MapRoute.TravelColor). Trial (Shaun, 2026-12-21), off by default.
     travelColors = { default = false, boolean = true },
     -- The game's map waypoint kept a little way ahead on the route while following a trip, so its in-world marker
     -- leads the way (UI/RoutePin.lua). Shelved (Shaun, 2026-12-15): off, and not on the options page.

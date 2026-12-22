@@ -5,7 +5,7 @@
 ### Added
 - **Offroading.** A new setting under On foot for how much steep climbing a walk may take to be quicker: Any, Some or Little. It starts on Some, which goes round climbs that barely save time. Going downhill never counts, and corpse runs follow it too. Each level's data is an extra addon per continent that loads on its own when it's needed. Leave them enabled.
 - **Walking routes setting.** Automatic, Safest or Fastest, kept for every route. Automatic keeps to roads by your level in each zone; the Safest and Fastest pair on a route shows the same choice.
-- **Colour the way by the ground.** A new setting under Following a route, off to start with. The navigator's arrow and the minimap line take the colour of the ground ahead: blue to swim, amber for a drop, green on the flat or downhill, and yellow to red the steeper the climb.
+- **Colour the way by the ground.** A new setting under Following a route, off to start with. The navigator's arrow and the minimap line take the colour of the ground ahead: blue to swim, green on the flat, downhill or down a drop, and yellow to red the steeper the climb.
 - **Arathi Highlands' rowboats.** Routes use the pair of rowboats from No Honor Among Thieves, between the Arathi end of Thandol Span and Illari Duskfeather's stretch of the south-east coast. The boat out needs the quest in your log; the boat back works any time. Nothing walks onto that shore, so without the quest there's no route in.
 - **Shen'dralas has an inn.** It's a town now, so it shows up in the picker and routes can go to its innkeeper.
 

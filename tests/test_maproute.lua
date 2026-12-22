@@ -112,12 +112,12 @@ local lastStep = route.steps[#route.steps]
 local finish = lastStep.path[#lastStep.path]
 check(finish.mapID == b.mapID and finish.x == b.x and finish.y == b.y, "and the last is where the route ends")
 
--- Travel colours: a drop before swimming before the climb; green on the flat and going down, red from CLIMB_STEEP up,
+-- Travel colours: a drop before swimming before the climb; green on the flat, going down and dropping, red from CLIMB_STEEP up,
 -- yellow halfway; nothing known, no colour.
 do
     local MR, C = addon.MapRoute, addon.MapRoute.TRAVEL_COLORS
     local function is(c, r, g, b) return math.abs(c[1] - r) < 1e-9 and math.abs(c[2] - g) < 1e-9 and math.abs(c[3] - b) < 1e-9 end
-    check(is(C.drop, MR.TravelColor(true, 0.9, true)), "a drop is amber")
+    check(is(C.flat, MR.TravelColor(true, 0.9, true)), "a drop is a way down: green")
     check(is(C.swim, MR.TravelColor(true, 0.9, nil)), "swum is blue")
     check(is(C.flat, MR.TravelColor(nil, 0, nil)) and is(C.flat, MR.TravelColor(nil, -1, nil)), "flat or down is green")
     check(is(C.mid, MR.TravelColor(nil, MR.CLIMB_STEEP / 2, nil)), "halfway is yellow")

@@ -65,14 +65,14 @@ function MapRoute.GroundDrawn(step)
 end
 
 -- Travel colours (setting travelColors, off by default): the navigator's arrow and the minimap's line of the step
--- being followed take the colour of the ground ahead. Swum: blue. A drop off a ledge: amber. Else by the climb (height
--- per yard on the ground, NavGround.Climbs): green on the flat or going down, through yellow to red at CLIMB_STEEP
--- and up, so yellow and red are only ever a way up (Shaun, 2026-12-21). Only the ground router's lines (Forever) know swim and climb; on others there is no colour (nil): the
--- usual one stays.
+-- being followed take the colour of the ground ahead. Swum: blue. Else by the climb (height per yard on the ground,
+-- NavGround.Climbs): green on the flat, going down or dropping off a ledge, through yellow to red at CLIMB_STEEP and
+-- up, so yellow and red are only ever a way up (Shaun, 2026-12-21). A drop was amber until 2026-12-22, which read as a
+-- climb; its marker on the map and minimap shows it. Only the ground router's lines (Forever) know swim and climb; on
+-- others there is no colour (nil): the usual one stays.
 MapRoute.CLIMB_STEEP = 0.6                  -- about 31 degrees
 MapRoute.TRAVEL_COLORS = {
     swim = { 0.25, 0.6, 1 },
-    drop = { 1, 0.6, 0.1 },
     flat = { 0.3, 0.85, 0.3 },
     mid = { 1, 0.85, 0.2 },
     steep = { 1, 0.25, 0.2 },
@@ -80,7 +80,7 @@ MapRoute.TRAVEL_COLORS = {
 function MapRoute.TravelColor(swim, climb, drop)
     local C = MapRoute.TRAVEL_COLORS
     local c
-    if drop then c = C.drop
+    if drop then c = C.flat
     elseif swim then c = C.swim
     elseif climb then
         local t = math.max(0, math.min(1, climb / MapRoute.CLIMB_STEEP))
