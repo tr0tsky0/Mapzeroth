@@ -2,6 +2,7 @@
 -- waypoint and tracking: the pin goes AHEAD yards on along a walk's road and moves on once the player is near it; the
 -- player's own waypoint wins; a trip to the player's waypoint takes it over and puts it back when stopped short; the
 -- quest tracked before is tracked again; nothing changes while the world map is open; our pin is never "Your Waypoint".
+-- Whatever the setting, the waypoint a trip was going to goes when the player stops it or it gets there (ClearWaypoint).
 -- Yards: on one map, 0.01 of x is 25 yards and 0.01 of y is 17 (useTestDistances).
 useTestDistances()
 addon.World:Build()
@@ -134,6 +135,28 @@ N:Stop()
 RP:OnTrip(nil)
 local _, wx, wy = at()
 check(near(wx, 0.9) and near(wy, 0.9), "stopped short: the player's waypoint is back")
+
+-- Stopped by the player (Navigator:Stop calls ClearWaypoint): the pin goes and the waypoint isn't put back.
+wp, tracking = theirs, "waypoint"
+N:Start({ name = "Test", dest = dest }, { steps = { walk() } })
+RP:OnTrip(N:Update(player(-0.1, 0.1)))
+check(wp and wp ~= theirs, "pinned in its place")
+N:Stop()
+RP:ClearWaypoint(dest)
+RP:OnTrip(nil)
+check(wp == nil, "stopped by the player: neither the pin nor their waypoint is left")
+
+-- The same with the map open the whole trip: the waypoint and the tracked quest both wait for it to close.
+wp, tracking, mapShown = theirs, 4242, true
+N:Start({ name = "Test", dest = dest }, { steps = { walk() } })
+RP:OnTrip(N:Update(player(-0.1, 0.1)))
+N:Stop()
+RP:ClearWaypoint(dest)
+RP:OnTrip(nil)
+check(wp == theirs, "nothing is cleared while the map is open")
+mapShown = false
+hide()
+check(wp == nil and tracking == 4242, "the map closed: the waypoint goes, the quest stays tracked")
 
 -- Arrived: the pin just comes down.
 wp, tracking = nil, nil

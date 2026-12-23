@@ -2070,6 +2070,74 @@ do
     C_Map.HasUserWaypoint, C_Map.GetUserWaypoint = nil, nil
 end
 
+-- A trip to the map waypoint takes the waypoint with it when the player stops it (UI/RoutePin.lua, ClearWaypoint): only
+-- the one it was going to, only with the map closed, and not when the trip is replaced or has no route to go on with.
+do
+    local Nav, Navigator = addon.Navigation, addon.Navigator
+    local spot, clears = { 0.45, 0.35 }, 0
+    local mapShown, realHook, realTimer = WorldMapFrame._shown, WorldMapFrame.HookScript, C_Timer
+    local realClear, onHide = C_Map.ClearUserWaypoint, nil
+    C_Map.HasUserWaypoint = function() return spot ~= nil end
+    C_Map.GetUserWaypoint = function()
+        return spot and { uiMapID = 1453, position = { GetXY = function() return spot[1], spot[2] end } }
+    end
+    C_Map.ClearUserWaypoint = function() spot = nil; clears = clears + 1 end
+    WorldMapFrame.HookScript = function(_, script, fn) if script == "OnHide" then onHide = fn end end
+    local function go()
+        spot = { 0.45, 0.35 }
+        addon.Panel:RouteToWaypoint()
+        check(Nav:IsActive(), "a trip to the waypoint starts")
+    end
+
+    WorldMapFrame._shown = false
+    go()
+    Navigator:Stop()
+    check(spot == nil and clears == 1, "Stop clears the waypoint the trip was going to")
+
+    go()
+    spot = { 0.6, 0.6 }
+    Navigator:Stop()
+    check(spot ~= nil and clears == 1, "one set somewhere else meanwhile stays")
+
+    go()
+    addon.Panel:ShowRoute({ name = "Booty Bay", nodeID = "TOWN_BOOTY_BAY" })
+    addon.Panel:StartRoute()
+    check(spot ~= nil and clears == 1, "another trip started over it: the waypoint stays")
+    Navigator:Stop()
+    check(spot ~= nil and clears == 1, "and stopping a trip to somewhere else leaves it")
+
+    go()
+    Navigator:Recalculate()
+    check(Nav:IsActive() and spot ~= nil and clears == 1, "planned again: it stays")
+    local realPlan = addon.Journey.PlanFromHere
+    addon.Journey.PlanFromHere = function() return nil end
+    local entry, returnTo = Nav:ReplanTarget()
+    Navigator:Replan(entry, returnTo)
+    addon.Journey.PlanFromHere = realPlan
+    check(not Nav:IsActive() and spot ~= nil and clears == 1, "no route to go on with: the trip ends, the waypoint stays")
+
+    WorldMapFrame._shown = true
+    go()
+    Navigator:Stop()
+    check(spot ~= nil and clears == 1 and onHide, "with the map open it waits")
+    addon.Panel:RouteToWaypoint()
+    C_Timer = { After = function(_, fn) fn() end }
+    WorldMapFrame._shown = false
+    onHide()
+    check(spot ~= nil and clears == 1, "on the way there again by the time it closes: it stays")
+    WorldMapFrame._shown = true
+    Navigator:Stop()
+    WorldMapFrame._shown = false
+    onHide()
+    check(spot == nil and clears == 2, "the map closed: it goes")
+
+    C_Timer, WorldMapFrame.HookScript, WorldMapFrame._shown = realTimer, realHook, mapShown
+    C_Map.ClearUserWaypoint = realClear
+    addon.WaypointPrompt:OnWaypointChanged()
+    addon.Panel:OnWaypointChanged()
+    C_Map.HasUserWaypoint, C_Map.GetUserWaypoint = nil, nil
+end
+
 -- A quest newly followed in the tracker (autoQuestRoute): off by default; "ask" brings up the question about it, "on"
 -- starts the route; never the quest already followed at login, nor one the trip goes to.
 do

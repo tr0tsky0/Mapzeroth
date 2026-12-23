@@ -15,8 +15,8 @@ local addonName, addon = ...
 --   Set/ClearUserWaypoint, and with the map open its pin is then made tainted (Daylight UI found that shift-click
 --   sharing it broke). A change waits for the map to close.
 -- * The player's own waypoint wins. One already there when the trip starts stops the pin for that trip, unless it is
---   where the trip goes: then the pin takes its place and puts it back if the trip is stopped before getting there.
---   One set during the trip stops the pin too.
+--   where the trip goes: then the pin takes its place, and puts it back if the trip ends with no route to go on with
+--   (stopped by the player or there, it goes with the trip: ClearWaypoint). One set during the trip stops the pin too.
 -- * Tracking the pin drops the quest the game was tracking; it is tracked again when the pin goes. Meanwhile that quest
 --   still counts as the one followed (HeldQuest: WaypointPrompt's follow-on, Location's Your Quest). Something else
 --   tracked during the trip stays tracked; the pin still moves on the maps.
@@ -37,7 +37,7 @@ RoutePin.BEACON = 44        -- pixels, our in-world beacon
 
 local ours          -- { map, x, y }: the waypoint set here, still on the map (or about to be)
 local trip          -- the trip being pinned: { saved = the player's waypoint to put back, quest, yielded, step, finished }
-local pending       -- the change waiting for the world map to close
+local pending = {}  -- the changes waiting for the world map to close: pin (ours) and clear (the player's waypoint)
 local hooked        -- the map's OnHide is hooked
 
 local function call(t, name, ...)
@@ -101,19 +101,20 @@ end
 
 local function mapShut()
     if mapOpen() then return end
-    local fn = pending
-    pending = nil
-    if fn then fn() end
+    local pin, clear = pending.pin, pending.clear
+    pending.pin, pending.clear = nil, nil
+    if pin then pin() end
+    if clear then clear() end
 end
 
--- Runs fn now with the map closed, else when it closes (only the latest change waits).
-local function whenMapShut(fn)
+-- Runs fn now with the map closed, else when it closes (only the latest change of each kind waits: "pin" or "clear").
+local function whenMapShut(kind, fn)
     if not mapOpen() then
-        pending = nil
+        pending[kind] = nil
         fn()
         return
     end
-    pending = fn
+    pending[kind] = fn
     if not hooked and _G.WorldMapFrame and WorldMapFrame.HookScript then
         hooked = true
         WorldMapFrame:HookScript("OnHide", function() C_Timer.After(0, mapShut) end)
@@ -136,7 +137,7 @@ local function place(map, x, y, force)
     if type(point) ~= "table" or type(point.CreateFromCoordinates) ~= "function" then return false end
     ours = { map = map, x = x, y = y }
     store(ours)
-    whenMapShut(function()
+    whenMapShut("pin", function()
         call("C_Map", "SetUserWaypoint", point.CreateFromCoordinates(map, x, y))
         track(force)
     end)
@@ -147,7 +148,7 @@ end
 local function unpin(saved, quest)
     local mine = ours
     if not mine and not saved and not quest then return end
-    whenMapShut(function()
+    whenMapShut("pin", function()
         local now = current()
         if mine and sameUnits(mine, now and now.map, now and now.x, now and now.y) then
             if saved then
@@ -179,6 +180,21 @@ function RoutePin:Release()
     trip = nil
     unpin(not t.finished and t.saved or nil, t.quest)
     RoutePin:UpdateBeacon()
+end
+
+-- A trip to `dest` is over: it got there, or the player stopped it (UI/Navigator.lua, whether or not the setting is on).
+-- When `dest` was the player's map waypoint, that goes too, unless they have set another meanwhile or, by the time the
+-- map closes, are on their way there again.
+function RoutePin:ClearWaypoint(dest)
+    local id = dest and dest.id
+    if type(id) ~= "string" or not id:find("^WAYPOINT_") then return end
+    if trip then trip.saved = nil end           -- our pin stands in its place: not put back
+    whenMapShut("clear", function()
+        local entry = addon.Navigation:ReplanTarget()
+        if entry and entry.dest and entry.dest.id == id then return end
+        local now = addon:GetWaypoint()
+        if now and now.id == id then call("C_Map", "ClearUserWaypoint") end
+    end)
 end
 
 -- The trip starts being pinned: the waypoint already on the map is the player's, and wins unless the trip goes there.

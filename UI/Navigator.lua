@@ -385,8 +385,9 @@ local function restart(entry, plan, airborneSince)
 end
 
 -- No route from here to go on with: the trip stops, and the screen's error line says why (it used to just vanish).
+-- The player didn't ask for that, so the map waypoint it was going to stays.
 local function noRoute(self)
-    self:Stop()
+    self:Stop(true)
     if UIErrorsFrame then UIErrorsFrame:AddMessage(L["ROUTE_NONE"], 1, 0.1, 0.1) end
 end
 
@@ -453,13 +454,6 @@ function Navigator:Skip()
     if Navigation:Skip(Navigation:Sample()) then self:Render(Navigation:Update(Navigation:Sample())) end
 end
 
--- A trip to the map waypoint has got there: the waypoint goes, unless the player has set another one meanwhile.
-local function clearReachedWaypoint(dest)
-    if not (dest and dest.id and dest.id:find("^WAYPOINT_")) then return end
-    local now = addon:GetWaypoint()
-    if now and now.id == dest.id and C_Map.ClearUserWaypoint then C_Map.ClearUserWaypoint() end
-end
-
 -- Show the current model of the trip.
 function Navigator:Render(model)
     if not ui then return end
@@ -496,7 +490,7 @@ function Navigator:Render(model)
     -- Put away in combat (setShown): the trip goes on, the window keeps saying it closes when combat ends.
     if combat and ui.pending == false then
         if model.finished then
-            if not ui.arrivedAt then clearReachedWaypoint(model.dest) end
+            if not ui.arrivedAt then addon.RoutePin:ClearWaypoint(model.dest) end
             ui.arrivedAt = ui.arrivedAt or GetTime()
             if GetTime() - ui.arrivedAt >= LINGER then self:Stop() return end
         end
@@ -516,7 +510,7 @@ function Navigator:Render(model)
 
     if model.finished then
         -- Arrived: leave it up for a moment, then clear the trip (the same as pressing Close).
-        if not ui.arrivedAt then clearReachedWaypoint(model.dest) end
+        if not ui.arrivedAt then addon.RoutePin:ClearWaypoint(model.dest) end
         ui.arrivedAt = ui.arrivedAt or GetTime()
         if GetTime() - ui.arrivedAt >= LINGER then
             self:Stop()
@@ -694,8 +688,8 @@ function Navigator:ToggleWindow()
     return ui.away
 end
 
--- Stop following the trip and close the window.
-function Navigator:Stop()
+-- Stop following the trip and close the window. The map waypoint it was going to is cleared, unless keepWaypoint.
+function Navigator:Stop(keepWaypoint)
     if ui then
         ui.arrivedAt = nil
         running(false)
@@ -703,6 +697,7 @@ function Navigator:Stop()
     local onTheWay = Navigation:ReplanTarget()         -- nil once it has got there: stopped by the player otherwise
     if onTheWay and addon.WaypointPrompt then addon.WaypointPrompt:OnTripStopped(onTheWay) end
     Navigation:Stop()
+    if onTheWay and not keepWaypoint then addon.RoutePin:ClearWaypoint(onTheWay.dest) end
     addon.Equipment:Sync(nil)
     if addon.RouteLines then addon.RouteLines:Follow(nil) end
     if addon.MinimapLines then addon.MinimapLines:Follow(nil) end
