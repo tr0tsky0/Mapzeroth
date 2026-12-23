@@ -19,3 +19,16 @@ configuration at 60 yd, 4.8M at 40 yd (5.9M with every 25 yd).
 
 trial.py <out.json> <gate spacing, 0 = one> <radius> <pairs> [shard shards]; trial_ov.py ... overlays: the work and sizes;
 ana.py "<glob>" <pairs>: the comparison. Nothing is written to the navsim cache or navdata.
+
+## Local build (2026-12-22)
+
+build40.py graph | base | rough packs Kalimdor with 40 yd regions into cache/navdata_r40 (route graph cache tagged _r40);
+cache/navdata_r60 is the data before. kalimdor-data.ps1 40|60 (kept in cache/) copies one into navdata. cmp.py + ca.py:
+NavGround.lua itself on both, 100 random walks, Offroading Some. Harness figures, not in-game ones:
+
+- Razorfen Downs: 46.0,74.6 goes by the road, 1,923 yd (was west, 2,009). 46.0,71.5 to 74.0 still goes west.
+- Random walks' total length: Fastest 0.995 of before, Safest 1.001: no real change; single walks 0.84 to 1.11.
+- Memory with one faction and Offroading Some: 68.8 -> 79.7 MB. Disk: 220 -> 264 MB for the three folders.
+- Time to a finished line about the same (mean 305 -> 288 ms Fastest, 584 -> 553 ms Safest, WoW estimate).
+- tests: 49 of 50. test_groundplan fails: a price near DETOUR_CAP (1.5) falls on one side for the planner and the other
+  for the line (Hyjal: 1,093 priced, 684 drawn, real lines 601 and 602 yd). Settle before shipping.
