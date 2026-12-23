@@ -10,6 +10,7 @@
 
 ### Fixed
 - **The arrow keeps to your part of the route.** Where a route doubles back close to itself, as in Maraudon's caves, the arrow could follow the wrong stretch while the minimap line showed the right one. Both now start from the same spot, and a shortcut moves both.
+- **No more pointing backwards when the route updates.** Each time the route was worked out again as you moved, the arrow could point back the way you came for a moment, and lose the colour of the ground ahead. It now carries on along the way you were going.
 
 ## 2.1.0
 

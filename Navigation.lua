@@ -296,7 +296,7 @@ local function roadPointer(step, sample)
     -- The ground a little way on (travel colours): whether its leg is swum, and its climb.
     local k = i
     while k < line.n - 1 and line.along[k + 1] < s + TINT_AHEAD do k = k + 1 end
-    return left, heading, dropAt ~= nil, line.swim[k], line.climb[k]
+    return left, heading, dropAt ~= nil, line.swim[k], line.climb[k] or (line.drop[k] and 0 or nil)    -- a fall goes down
 end
 
 -- Re-plans nobody asked for (the ground router's answers coming in, the player off a walk's line): at most one every

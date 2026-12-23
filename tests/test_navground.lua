@@ -143,6 +143,31 @@ NG:StepLine(stale, ctx)
 stale.ground = nil                                       -- a newer plan replaced it
 local names = NG:JobNames()
 check(names[1] == "line" and names[2] == "line" and names[3] ~= "line", "lines first: " .. table.concat(names, " "))
+-- It joins the old line at the spot nearest the player, not at its nearest corner: half way along a long leg that is
+-- far behind, and the arrow pointed back at it, in the theme's colour as the join had no climb, after every re-plan
+-- (Shaun, 2026-12-23). The planner's nodes on the way don't matter: only the two ends are searched between.
+do
+    local pts = NG:LinePoints(step2)
+    local long, len = nil, 0
+    for i = 2, #pts - 1 do
+        local d = math.sqrt((pts[i + 1].world.x - pts[i].world.x) ^ 2 + (pts[i + 1].world.y - pts[i].world.y) ^ 2)
+        if d > len and (pts[i].swim or pts[i].climb) then long, len = i, d end
+    end
+    check(long and len > 10, "a long leg to stand beside: " .. len)
+    local p, q = pts[long], pts[long + 1]
+    local ux, uy = (q.world.x - p.world.x) / len, (q.world.y - p.world.y) / len
+    local x, y = p.world.x + ux * len * 0.4 - uy, p.world.y + uy * len * 0.4 + ux        -- 0.4 along it, 1 yd aside
+    local beside = { method = "walk", path = { { id = "BESIDE", world = { continent = 2991, x = x, y = y } }, walked, b } }
+    check(NG:StepLine(beside, ctx) == nil, "its own line isn't drawn yet")
+    local got = NG:LinePoints(beside)
+    check(got, "another number of nodes on the way: the old line still stands in")
+    for i = 1, 2 do
+        local ahead = (got[i + 1].world.x - got[i].world.x) * ux + (got[i + 1].world.y - got[i].world.y) * uy
+        check(ahead > -0.01, "leg " .. i .. " doesn't go back along the way: " .. ahead)
+        check(got[i].swim == p.swim and got[i].climb == p.climb, "leg " .. i .. " has the ground's colour")
+    end
+    beside.ground = nil
+end
 
 NG:Drain()
 check(step2.ground.done and NG:LinePoints(step2) == step2.ground.points, "then its own line")

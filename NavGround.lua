@@ -2743,7 +2743,7 @@ NavGround.WALK_DETOUR = 1.5          -- a walk over a zone border (WalkPrices' c
 NavGround.REACH = 2000            -- yd: walks priced by a search only this far (pack.py's HUB_REACH)
 NavGround.OFF_LINE = 25           -- yd off a step's line before Navigation plans again (40 felt slow to react, 2026-12-19)
 NavGround.NEAR = 60               -- yd: walk prices worked out from a spot this close are used for another
-NavGround.KEEP_LINE = 300         -- yd: a step's last drawn line stands in for a new one this close, while it's drawn
+NavGround.KEEP_LINE = 300         -- yd: a drawn line stands in for a new one starting this close to it, while that's drawn
 NavGround.PRICE_CACHE = 24        -- walk-price answers kept
 NavGround.REPLAN_GAP = 5          -- s: at most one re-plan for new ground answers this often
 
@@ -3194,6 +3194,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
         tostring(opts.drops and opts.drops.tier), opts.rough, #step.path)
     local g = step.ground
     if g and g.key == key then return g.done and g or nil end
+    local settings = key:match("^(.*)|")        -- without the path's length: a line depends on its two ends only
     -- One search from the step's first point to its last. The planner's nodes between them are only how its graph
     -- got there: walking through each would walk through any town on the way, a hostile one too (Camp Mojache for an
     -- Alliance player, Stage 3 in-game test), where the ground router prices and keeps out of it by itself.
@@ -3216,7 +3217,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
     -- A line already drawn between the same two spots, in the same settings, is this one: a re-plan makes new steps
     -- for walks whose ends didn't move (every walk after the first), and each was searched and drawn again.
     for _, old in ipairs(recentLines) do
-        if old.key == key and old.c == parts[1][1] and abs(old.sx - sx) < REUSE and abs(old.sy - sy) < REUSE
+        if old.settings == settings and old.c == parts[1][1] and abs(old.sx - sx) < REUSE and abs(old.sy - sy) < REUSE
             and abs(old.ex - ex) < REUSE and abs(old.ey - ey) < REUSE then
             g.points, g.seconds, g.cost, g.done = old.points, old.seconds, old.cost, true
             NavGround.Trace("reused", step.text)
@@ -3229,22 +3230,33 @@ function NavGround:StepLine(step, ctx, onDrawn)
         end
     end
     for _, old in ipairs(recentLines) do
-        if old.key == key and old.c == parts[1][1] and abs(old.ex - ex) < 5 and abs(old.ey - ey) < 5
-            and (old.sx - sx) ^ 2 + (old.sy - sy) ^ 2 <= NavGround.KEEP_LINE ^ 2 then
-            -- From this step's start (the player, on a re-plan) to the old line's point nearest it, then on along that
-            -- line: drawn as it was, it began where the old walk did, away from the player, and the walked part is
-            -- only cut off when the player stands on the line, which they don't after leaving it (the minimap after
-            -- a re-plan, Badlands, 2026-12-19).
-            local pts, best, bestD = old.points, 1, huge
-            for i = 1, #pts do
-                local w = pts[i].world
-                local d = (w.x - sx) ^ 2 + (w.y - sy) ^ 2
-                if d < bestD then best, bestD = i, d end
+        if old.settings == settings and old.c == parts[1][1] and abs(old.ex - ex) < 5 and abs(old.ey - ey) < 5 then
+            -- From this step's start (the player, on a re-plan) to the spot on the old line nearest it, then on along that
+            -- line (to its nearest corner, the arrow pointed back at one far behind; Shaun, 2026-12-23): drawn as it was,
+            -- it began where the old walk did, away from the player, and the walked part is only cut off when the player
+            -- stands on the line, which they don't after leaving it (the minimap after a re-plan, Badlands, 2026-12-19).
+            local pts, best, bestD, bx, by = old.points, 1, huge, nil, nil
+            for i = 1, #pts - 1 do
+                local p, q = pts[i].world, pts[i + 1].world
+                local dx, dy = q.x - p.x, q.y - p.y
+                local len = dx * dx + dy * dy
+                local t = len > 0 and max(0, min(1, ((sx - p.x) * dx + (sy - p.y) * dy) / len)) or 0
+                local x, y = p.x + dx * t, p.y + dy * t
+                local d = (x - sx) ^ 2 + (y - sy) ^ 2
+                if d < bestD then best, bestD, bx, by = i, d, x, y end
             end
-            local interim = { { world = { continent = parts[1][1].instance, x = sx, y = sy } } }
-            for i = best, #pts do interim[#interim + 1] = pts[i] end
-            g.interim = interim
-            break
+            -- Close to the line, however far along it: measured from where it began, a long walk lost its stand-in.
+            if bestD <= NavGround.KEEP_LINE ^ 2 then
+                -- the way there and the rest of that leg have the leg's own swim and climb (the travel colours)
+                local at, inst = pts[best], parts[1][1].instance
+                local interim = { { world = { continent = inst, x = sx, y = sy }, swim = at.swim, climb = at.climb } }
+                if bestD > REUSE * REUSE then
+                    interim[2] = { world = { continent = inst, x = bx, y = by }, swim = at.swim, climb = at.climb }
+                end
+                for i = best + 1, #pts do interim[#interim + 1] = pts[i] end
+                g.interim = interim
+                break
+            end
         end
     end
     NavGround.Trace("line", ("%s (%d points of path, key %s)"):format(tostring(step.text), #step.path, key))
@@ -3312,7 +3324,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
             })
             log[6] = nil
         end
-        tinsert(recentLines, 1, { key = key, c = parts[1][1], sx = sx, sy = sy, ex = ex, ey = ey, points = pts,
+        tinsert(recentLines, 1, { settings = settings, c = parts[1][1], sx = sx, sy = sy, ex = ex, ey = ey, points = pts,
             seconds = seconds, cost = cost })
         recentLines[RECENT + 1] = nil
         if onDrawn then onDrawn(step) end
