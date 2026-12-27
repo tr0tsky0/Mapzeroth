@@ -80,3 +80,18 @@ do
     check(keys(S:Prepare(fresh())) == keys(once), "clearing the memo changes nothing but the cost")
     check(S:Fold("Stormwind") == "stormwind" and #S:Query(once, "storm") == 2, "queries are as before")
 end
+
+-- Apostrophes needn't be typed, or can be the curly ones; one that is typed right finds as before.
+do
+    local S = addon.Search
+    local list = S:Prepare({ { name = "Marshal's Refuge", zone = "Un'Goro Crater" }, { name = "Grom'gol Base Camp" },
+                             { name = "Booty Bay" } })
+    local function first(text)
+        local found = S:Query(list, text)
+        return #found == 1 and found[1].name or #found
+    end
+    check(first("ungoro") == "Marshal's Refuge" and first("marshals") == "Marshal's Refuge", "without: " .. first("ungoro"))
+    check(first("gromgol") == "Grom'gol Base Camp" and first("grom’gol") == "Grom'gol Base Camp", "curly")
+    check(first("grom'gol base") == "Grom'gol Base Camp" and first("gol") == "Grom'gol Base Camp", "as written")
+    check(#S:Query(list, "'zz") == 0 and #S:Query(list, "booty'") == 1, "and nothing else")
+end

@@ -247,10 +247,10 @@ function addon:MaxCooldownSeconds()
     return hours * 3600
 end
 
--- A ghost's run speed in yards a second (GetUnitSpeed's second answer, the speed it runs at, standing still too), or
+-- The player's (or their ghost's) run speed in yards a second (GetUnitSpeed's second answer, the speed it runs at, standing still too), or
 -- nil when the client doesn't say: walking speed then. Unit stats can come back secret (SecretWhenUnitStatsRestricted
 -- on both clients); type() calls a secret a number, but comparing it is an error, so a secret is no answer.
-local function ghostSpeed()
+function addon.PlayerRunSpeed()
     if type(GetUnitSpeed) ~= "function" then return nil end
     local ok, _, run = pcall(GetUnitSpeed, "player")
     if ok and type(run) == "number" and not isSecret(run) and run > 0 then return run end
@@ -315,7 +315,7 @@ function addon:GetPlayerContext()
         fareFactor = function(nodeID) return addon.FlightKnowledge:FareFactor(nodeID) end,   -- what they pay, per flight master
         -- Released and running back: a ghost only walks (TravelGraph:Build), at its own run speed.
         ghost = ghost,
-        ghostSpeed = ghost and ghostSpeed() or nil,
+        ghostSpeed = ghost and addon.PlayerRunSpeed() or nil,
     }
 end
 

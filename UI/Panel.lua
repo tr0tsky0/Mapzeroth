@@ -864,9 +864,18 @@ function Panel:ToggleSection(id)
     self:ShowMenu(id)
 end
 
+-- What the panel shows, counted: a tour still being planned when the player goes elsewhere (back, the editor, another
+-- route) isn't put on the panel, or started, once it's done.
+local function moveOn()
+    state.onReady = nil
+    state.shown = (state.shown or 0) + 1
+    return state.shown
+end
+
 -- What was typed changed (or "go back to the list"): show matching places.
 function Panel:Query(text)
     if not ui then return end
+    moveOn()
     state.view = "list"
     state.pinned = false
     showRouteWidgets(false)
@@ -918,6 +927,12 @@ end
 -- it is planned over several frames (MultiRoute:Run), saying so meanwhile. onReady(plan) (optional) is called once the
 -- route is on the panel (plan nil when there is none).
 function Panel:ShowRoute(entry, onReady)
+    -- The same route planned again while still being planned (a choice changed, the ground router's answers in): whoever
+    -- asked for it is told of this one instead.
+    if not onReady and entry == state.entry then onReady = state.onReady end
+    local shown = moveOn()
+    state.onReady = onReady
+    state.pinned = false                          -- not the trip being followed (if any), until it's started
     if entry.stops and entry.inOrder == nil then entry.inOrder = tourInOrder(entry) end
     state.view, state.entry, state.plan, state.planned = "route", entry, nil, nil
     hideList()
@@ -940,11 +955,13 @@ function Panel:ShowRoute(entry, onReady)
     ui.status:SetPoint("TOPLEFT", PAD, -(LIST_TOP + 74))
     if not session then
         setStatus(L["NOWHERE"])
+        state.onReady = nil
         if onReady then onReady(nil) end
         return
     end
     local function show(plan, why)
-        if state.entry ~= entry then return end          -- the player moved on while it was planned
+        if state.shown ~= shown then return end          -- the player moved on while it was planned
+        state.onReady = nil
         if plan then plan.holiday = entry.holiday end     -- the map and minimap draw a holiday route in its look
         state.plan = plan
         setStatus(nil)
@@ -1041,12 +1058,14 @@ end
 function Panel:StepRetimed(step, delta)
     local plan = state.plan
     if state.view ~= "route" or not plan or not ui or not ui.routeTotal then return end
-    for _, own in ipairs(plan.steps) do
-        if own == step then
-            plan.cost = plan.cost + delta
-            ui.routeTotal:SetText(Panel.TotalText(plan, Journey:Legs(plan)))
-            self:RenderSteps()
-            return
+    for _, way in ipairs({ plan, plan.back }) do                 -- there, and a round trip's way back
+        for _, own in ipairs(way.steps) do
+            if own == step then
+                way.cost = way.cost + delta
+                ui.routeTotal:SetText(Panel.TotalText(plan, Journey:Legs(plan)))
+                self:RenderSteps()
+                return
+            end
         end
     end
 end
@@ -1288,6 +1307,7 @@ function Panel:PickStops(name, points, routeID, tomtom)
     local on = {}
     for i = 1, #points do on[i] = true end
     state.stops = { name = name, points = points, routeID = routeID, tomtom = tomtom, on = on, offset = 0 }
+    moveOn()
     state.view, state.entry, state.plan = "stops", nil, nil
     hideList()
     showRouteWidgets(false)
@@ -1399,6 +1419,7 @@ function Panel:OpenEditor(routeID)
     local route = routeID and addon.MultiRoute:FindRoute(routeID)
     if not (route or entry) then return end
     state.editing = { routeID = route and route.id, entry = entry, plan = entry and state.plan }
+    moveOn()
     state.view = "edit"
     hideList()
     showRouteWidgets(false)
@@ -1490,6 +1511,7 @@ function Panel:StartRoute()
     addon.Navigation:Start(state.planned or state.entry, state.plan)
     addon.WaypointPrompt:OnTripStarted(state.entry)     -- a quest's trip goes on to its next spot
     state.pinned = true
+    ui.search:ClearFocus()              -- or the keys to walk off with type into the box, and drop the route
     ui.start:SetShown(false)
     showTripChoice()
     self:MarkCurrentStep()
@@ -1876,7 +1898,8 @@ end
 -- Another addon's points (MapzerothAPI.RouteTo, API.lua): the window comes up with the route through them, in the
 -- quickest order, as for pasted /way lines. start: the trip starts once it is planned; otherwise it waits for Start.
 function Panel:RouteToPoints(name, points, start, onArrive, inOrder)
-    if not (ui and ui.frame:IsShown()) then self:Toggle() end
+    -- Waiting for Start, it has to be seen: docked, the window stays "shown" with the map closed (onScreen).
+    if not (ui and ui.frame:IsShown()) or (not start and not onScreen()) then self:Toggle() end
     local entry = addon.MultiRoute:Entry(name, points)
     entry.onArrive = onArrive                         -- called by Navigation when this trip ends there
     entry.inOrder = inOrder and true or false         -- the caller's choice, not the player's last one (API.lua)
@@ -1972,7 +1995,7 @@ function Panel:Init()
     addon.Options:OnChange(function(key)
         if key == "scale" then Panel:ApplyScale() end
         -- A route on show is planned again with the new choice, as Fastest and Safest do.
-        if key == "groundRough" and state.view == "route" and state.entry and not state.pinned then
+        if (key == "groundRough" or key == "groundDrops" or key == "avoidTram") and state.view == "route" and state.entry and not state.pinned then
             Panel:ShowRoute(state.entry)
         end
         -- Icons or chips beside the steps (and a theme's icons) change how the steps are laid out.

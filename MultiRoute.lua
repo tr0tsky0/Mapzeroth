@@ -528,6 +528,8 @@ function MultiRoute.ParseWay(text, defaultMapID, mapByName)
                     mapID, rest = mapByName and mapByName(zone), numbers
                 end
             end
+            -- "43,8 28,8": commas for decimal points, as much of Europe writes them ("43, 28" and "43,28" are two numbers).
+            rest = rest:gsub("^(%d+),(%d+)([%s,]+)(%d+),(%d+)", "%1.%2%3%4.%5")
             local x, y, name = rest:match("^([%d%.]+)[%s,]+([%d%.]+)%s*(.*)$")
             x, y = tonumber(x), tonumber(y)
             if mapID and x and y then

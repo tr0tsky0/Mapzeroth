@@ -523,3 +523,42 @@ do
     N:Stop()
     check(not N:Skip(at("TAXI_6", 0, 0)), "nor with no trip")
 end
+
+-- Waiting for a boat, the player walks off (to a vendor) and back: it hasn't left, so they can still skip the step or
+-- plan again. Then it does leave.
+do
+    local boat = { steps = { step("ship", "TAXI_2", "TAXI_6", 100) } }
+    N:Start(entry, boat)
+    N:Update(at("TAXI_2", 0, 0, { now = 0 }))
+    local m = N:Update(at("TAXI_2", 0.02, 0, { now = 5 }))                 -- 50 yards off
+    check(m.phase == "underway", "50 yards from the dock reads as underway")
+    m = N:Update(at("TAXI_2", 0.004, 0, { now = 12 }))
+    check(m.phase == "waiting", "back at the dock: still waiting for it")
+    m = N:Update(at("TAXI_2", 0.03, 0, { now = 20 }))
+    check(m.phase == "underway", "and it leaves later")
+    m = N:Update(at("TAXI_6", 0, 0, { now = 90 }))
+    check(m.finished, "arriving ends the step")
+    N:Stop()
+end
+
+-- A round trip on its way back is planned again as the way back alone: it used to send the player there again.
+do
+    local home = { id = "YOU_home", mapID = 1453, x = 0.2, y = 0.2 }
+    local trip = { name = "There", nodeID = "TAXI_6", banned = { [1] = true }, backBanned = { [2] = true },
+                   dest = { id = "WAYPOINT_1", mapID = 1453, x = 0.9, y = 0.9 } }
+    local round = { cost = 1, steps = { step("walk", "YOU", "TAXI_2", 60) }, returnTo = home,
+                    back = { cost = 1, steps = { step("walk", "TAXI_2", "RETURN_YOU_home", 60) } } }
+    N:Start(trip, round)
+    N:Update(at("TAXI_2", 0.2, 0))
+    local again, back = N:ReplanTarget()
+    check(again == trip and back == home, "on the way there: there and back")
+    N:Skip(at("TAXI_2", 0.2, 0))
+    again, back = N:ReplanTarget()
+    check(again ~= trip and back == nil and again.dest.x == home.x and again.nodeID == "RETURN_YOU_home",
+        "on the way back: only home")
+    check(again.banned[2] and not again.backBanned, "without what the way there spent")
+    check(N:TripDest() == trip.dest, "the trip was still to its waypoint")
+    N:Start(again, { cost = 1, steps = { step("walk", "YOU", "RETURN_YOU_home", 60) } })
+    check(N:TripDest() == trip.dest, "planned again too")
+    N:Stop()
+end

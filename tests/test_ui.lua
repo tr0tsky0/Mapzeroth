@@ -2425,6 +2425,10 @@ do
     ghost = false
     Corpse:OnAlive()
     check(Nav:IsActive() and Nav:ReplanTarget().nodeID == away.nodeID, "got there first: still back on the way")
+    -- The trip taken up again has its clock, and its own arrival still to come (the run back's had been noted).
+    local nav = addon.Navigator.widgets
+    check(nav.events._scripts.OnUpdate, "and the window goes on updating")
+    check(nav.arrivedAt == nil, "with no arrival noted")
     addon.Navigator:Stop()
     ghost = true
     IsInInstance = function() return true end
@@ -2753,6 +2757,16 @@ do
     check(Guide.widgets.toast:IsShown() and Guide.widgets.toast.text:GetText() == addon.L["GUIDE_PAUSED"], "and says so")
     SlashCmdList["MAPZEROTH"]("tour")
     check(Guide:StepID() == "search" and g.resume == nil, "/mz tour carries on from it")
+    Guide:Stop("combat")
+    local realCombat = InCombatLockdown
+    InCombatLockdown = function() return true end
+    Guide.widgets.toast:Hide()
+    SlashCmdList["MAPZEROTH"]("tour")
+    check(not Guide:Running() and g.resume == "search" and Guide.widgets.toast:IsShown(),
+        "asked for while still fighting: it says so, and keeps its place")
+    InCombatLockdown = realCombat
+    SlashCmdList["MAPZEROTH"]("tour")
+    check(Guide:StepID() == "search", "so it carries on from there after the fight")
     Guide:Stop("skip")
     check(Guide.widgets.toast.text:GetText() == addon.L["GUIDE_SKIPPED"], "a skip says how to see it again")
     check(not frame:IsVisible(), "the panel is put away again")
@@ -2810,4 +2824,53 @@ do
     check(not Guide:NoticeShown(), "and it shows once")
     addon.WHATS_NEW = shipped
     Guide:SetFresh(nil)
+end
+
+-- A tour is planned over several frames: what the player does meanwhile stands, whatever the plan turns out to be.
+do
+    local Panel, Nav, MultiRoute = addon.Panel, addon.Navigation, addon.MultiRoute
+    if Nav:IsActive() then addon.Navigator:Stop() end
+    local realRun, land = MultiRoute.Run, {}
+    MultiRoute.Run = function(_, work, done) land[#land + 1] = function() done(work(function() end)) end end
+    local points = { { mapID = 1453, x = 0.4, y = 0.4, name = "One" }, { mapID = 1453, x = 0.6, y = 0.6, name = "Two" } }
+    local frame = Panel:GetFrame()
+    if not frame:IsVisible() then Panel:Toggle() end
+
+    Panel:RouteToPoints("Tour", points, true)
+    check(Panel:GetState().view == "route" and #land == 1, "a tour is being planned")
+    Panel:Query("")
+    land[1]()
+    check(Panel:GetState().view == "list" and not Nav:IsActive(), "back meanwhile: it isn't shown, nor started")
+
+    Panel:RouteToPoints("Tour", points)
+    Panel:OpenEditor()
+    land[2]()
+    check(Panel:GetState().view == "edit", "the editor opened meanwhile stays open")
+    Panel:CloseEditor()
+    land[3]()
+
+    Panel:RouteToPoints("Tour", points, true)
+    Panel:ShowRoute(Panel:GetState().entry)                -- a choice changed, or the ground router's answers came in
+    land[4]()
+    check(not Nav:IsActive(), "planned again meanwhile: the first plan is dropped")
+    land[5]()
+    check(Nav:IsActive(), "and the second starts the trip that was asked for")
+
+    -- Another route asked for while that trip goes on, to wait for Start: it can be started.
+    Panel:RouteToPoints("Other", points)
+    land[6]()
+    check(Panel.widgets.start:IsShown() and not Panel.widgets.navStop:IsShown(), "another route, waiting: Start, not Stop")
+    addon.Navigator:Stop()
+
+    -- Docked with the map closed, the window is "shown" and can't be seen: a route that waits for Start brings it up.
+    WorldMapFrame._shown = false
+    Panel:SetDocked(true)
+    if not frame:IsShown() then Panel:Toggle(); Panel:PutAway(); frame:Show() end      -- as after the map was open
+    check(frame:IsShown() and not frame:IsVisible(), "docked to the closed map")
+    Panel:RouteToPoints("Unseen", points)
+    check(frame:IsVisible() and Panel:GetState().view == "route", "the window comes up with it")
+    land[7]()
+    check(Panel:GetState().plan, "and its plan")
+    Panel:PutAway()
+    MultiRoute.Run = realRun
 end

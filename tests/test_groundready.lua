@@ -1,0 +1,133 @@
+-- When the ground router's answers reach the trip being followed, without its data (navdata/ isn't in git): a made-up
+-- continent whose searches answer with the straight line. What is checked is the waiting, not the walking:
+--   - several answers on their way: the trip is planned again once, with all of them;
+--   - a mounted player's prices are still good at the next re-plan, so riding on doesn't ask, search and plan again
+--     every few seconds for as long as the ride lasts;
+--   - a destination's prices aren't used for another one near it (the foot of its cliff);
+--   - a job that fails doesn't leave the others' answers waiting for ever;
+--   - a trip that goes on the same way is kept, however far along it is and however its walks were timed again.
+local NG, Nav, Navigator, Journey = addon.NavGround, addon.Navigation, addon.Navigator, addon.Journey
+useTestDistances()
+addon.World:Build()
+
+local real = { Ensure = NG.Ensure, OneToMany = NG.OneToMany, GetTime = GetTime, C_Timer = C_Timer,
+               GetUnitSpeed = GetUnitSpeed, onReady = NG.onReady }
+local clock, timers, searches, failing = 100, {}, 0, false
+GetTime = function() return clock end
+C_Timer = { After = function(s, fn) timers[#timers + 1] = { at = clock + s, fn = fn } end }
+local function runTimers()
+    local due = {}
+    for i = #timers, 1, -1 do
+        if timers[i].at <= clock then due[#due + 1] = table.remove(timers, i).fn end
+    end
+    for _, fn in ipairs(due) do fn() end
+end
+
+local fake = { instance = 1, fac = { A = {}, H = {} }, hubIndex = {}, zones = {}, rough = {}, N = {}, ncfg = 4 }
+NG.Ensure = function() return fake end
+NG.OneToMany = function(_, _, from, targets)
+    searches = searches + 1
+    if failing then error("a search that fails") end
+    local out = {}
+    for i, t in ipairs(targets) do
+        out[i] = { status = "ok", cost = math.sqrt((t[1] - from[1]) ^ 2 + (t[2] - from[2]) ^ 2) }
+    end
+    return out
+end
+addon.Options:Set("groundRouter", true)
+local ctx = { level = 40, faction = "Alliance" }
+local function spot(id, x, y) return { id = id, world = { continent = 1, x = x, y = y or 0 } } end
+local function fresh()
+    NG:ResetJobs()
+    NG.manual, searches, timers, failing = true, 0, {}, false
+    clock = clock + 100
+end
+local readies = 0
+NG.onReady = function() readies = readies + 1 end
+
+-- Two answers on their way: one re-plan, once both are in.
+fresh()
+local node, dest = spot("NODE", 500), spot("WAYPOINT_A", 900)
+check(NG:WalkPrices(ctx, spot("YOU_1", 0), { node }) == nil, "the start's prices are queued")
+check(NG:WalkPrices(ctx, dest, { node }, true) == nil and NG:Pending() == 2, "and the destination's")
+NG:Drain()
+check(readies == 1 and searches == 2, "planned again once, with both: " .. readies)
+
+-- One of them fails: the other's answer still gets there.
+fresh()
+readies = 0
+NG:WalkPrices(ctx, spot("YOU_1", 0), { node })
+NG:Step()                                                  -- the first runs; nothing else is waiting yet
+NG:Drain()
+check(readies == 1, "one answer, one re-plan")
+fresh()
+readies = 0
+NG:WalkPrices(ctx, spot("YOU_1", 0), { node })
+NG:WalkPrices(ctx, dest, { node }, true)
+NG:Step()
+check(readies == 0, "the first of two is in: it waits for the other")
+failing = true
+NG:Drain()
+check(readies == 1, "which fails: planned again with the first's answer")
+
+-- A destination's answer is its own: one 40 yd off asks for itself. The player's holds 60 yd on.
+fresh()
+NG:WalkPrices(ctx, dest, { node }, true)
+NG:Drain()
+check(NG:WalkPrices(ctx, dest, { node }, true), "a destination's prices")
+check(NG:WalkPrices(ctx, spot("WAYPOINT_B", 940), { node }, true) == nil, "aren't those of another one 40 yd away")
+NG:Drain()
+NG:WalkPrices(ctx, spot("YOU_1", 0), { node })
+NG:Drain()
+check(NG:WalkPrices(ctx, spot("YOU_2", 40), { node }), "the player 40 yd on: the same answer")
+
+-- Riding on an epic mount (14 yd a second): each re-plan asks for prices from where the player is. They come in and are
+-- used at the next one, so it ends there.
+fresh()
+GetUnitSpeed = function() return 14, 14 end
+local ridden, plans = 0, 0
+local function planHere()
+    plans = plans + 1
+    NG:WalkPrices(ctx, spot("YOU_" .. plans, ridden), { spot("FAR", 1900) })
+end
+NG.onReady = planHere
+NG:WalkPrices(ctx, spot("YOU_0", ridden), { spot("FAR", 1900) })
+NG:Drain()                                                 -- planned with the answer at once
+planHere()
+ridden = 100                                               -- off the line: planned again from there, a new question
+planHere()
+for _ = 1, 60 do
+    clock, ridden = clock + 1, ridden + 14
+    NG:Drain()
+    runTimers()
+end
+check(plans <= 6, "a minute's ride: the re-plans end once the answers are used, " .. plans)
+GetUnitSpeed, NG.onReady = real.GetUnitSpeed, real.onReady
+NG.manual = nil
+NG:ResetJobs()
+NG.Ensure, NG.OneToMany = real.Ensure, real.OneToMany
+addon.Options:Set("groundRouter", false)
+
+-- Planned again on the same way (Navigator:Refine): kept, part way along a walk its line has timed again.
+do
+    local function walk(seconds)
+        return { method = "walk", fromID = "TAXI_6", nodeID = "TAXI_4", seconds = seconds, text = "Walk" }
+    end
+    local flight = { method = "taxi", fromID = "TAXI_4", nodeID = "TAXI_2", seconds = 200, text = "Fly" }
+    local realPlan, realModel, realCurrent = Journey.PlanFromHere, Nav.Model, Nav.CurrentPlan
+    local realTarget, realNote, realStart = Nav.ReplanTarget, Nav.NoteReplan, Nav.Start
+    local first = walk(120)                                -- priced at 300 s by the planner, 120 s along its line
+    first.plannedSeconds = 300
+    local current, notes, started = { steps = { first, flight } }, {}, 0
+    Nav.ReplanTarget = function() return { name = "Somewhere" } end
+    Nav.CurrentPlan = function() return current end
+    Nav.Model = function() return { index = 1, kind = "walk", remaining = 60 + 200 } end      -- half way along it
+    Nav.NoteReplan = function(_, _, reason) notes[#notes + 1] = reason end
+    Nav.Start = function() started = started + 1 end
+    Journey.PlanFromHere = function() return { steps = { walk(150), flight } } end
+    Navigator:Refine("ground")
+    check(started == 0 and notes[1] == "kept: the same way", "half way along, the same way: the trip is kept")
+    Nav.ReplanTarget, Nav.CurrentPlan, Nav.Model = realTarget, realCurrent, realModel
+    Nav.NoteReplan, Nav.Start, Journey.PlanFromHere = realNote, realStart, realPlan
+end
+GetTime, C_Timer = real.GetTime, real.C_Timer

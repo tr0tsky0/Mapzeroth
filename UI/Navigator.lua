@@ -380,6 +380,10 @@ local function restart(entry, plan, airborneSince)
     Navigation:Start(entry, plan, "NAV_REROUTED", airborneSince)
     addon.Panel:OnRerouted(entry, plan)
     ui.useStep = nil
+    -- The trip before may have got there or been stopped (the run back to the corpse): this one's end is still to
+    -- come, and the clock runs again.
+    ui.arrivedAt, ui.moment = nil, nil
+    running(true)
     Navigator:Tick()
     return true
 end
@@ -420,14 +424,34 @@ end
 -- held back by Navigation:MayReplan). The trip is only replaced when the way changes: other steps, or the same steps
 -- more than REFINE_SECONDS apart. Otherwise it goes on as it is, its walks' lines and times drawn in place.
 Navigator.REFINE_SECONDS = 10
-local function signature(steps, from)
+-- share (optional): how much of the first step is still ahead. A walk's seconds are the planner's (plannedSeconds): timed
+-- again by its drawn line (MapRoute.GroundDrawn) they can't be told against a new plan's, whose lines aren't drawn yet.
+local function signature(steps, from, share)
     local out, seconds = {}, 0
     for i = from, #steps do
         local st = steps[i]
         out[#out + 1] = tostring(st.method) .. ">" .. tostring(st.nodeID)
-        seconds = seconds + (st.seconds or 0)
+        seconds = seconds + (st.plannedSeconds or st.seconds or 0) * (i == from and share or 1)
     end
     return table.concat(out, ","), seconds
+end
+
+-- How much of the step being walked is still ahead, 0 to 1: what the window's time left says, less the later steps.
+local function shareLeft(steps, model)
+    local step = steps[model.index]
+    if model.kind ~= "walk" or not (model.remaining and step and (step.seconds or 0) > 0) then return 1 end
+    local left = model.remaining
+    for i = model.index + 1, #steps do left = left - (steps[i].seconds or 0) end
+    return math.max(0, math.min(1, left / step.seconds))
+end
+
+-- A plan's steps as a trip follows them: a round trip's way back after the way there (a tour's are one list already).
+local function allSteps(plan)
+    if not plan.back then return plan.steps end
+    local out = {}
+    for _, step in ipairs(plan.steps) do out[#out + 1] = step end
+    for _, step in ipairs(plan.back.steps) do out[#out + 1] = step end
+    return out
 end
 
 function Navigator:Refine(source)
@@ -437,8 +461,8 @@ function Navigator:Refine(source)
     if not (plan and #plan.steps > 0) then return end
     local current, model = Navigation:CurrentPlan(), Navigation:Model()
     if current and model and model.index then
-        local a, sa = signature(current.steps, model.index)
-        local b, sb = signature(plan.steps, 1)
+        local a, sa = signature(current.steps, model.index, shareLeft(current.steps, model))
+        local b, sb = signature(allSteps(plan), 1)
         -- the step being walked starts from the player now, so only its end and the rest are compared
         a, b = a:gsub("^[^>]*>", ""), b:gsub("^[^>]*>", "")
         if a == b and math.abs(sa - sb) <= self.REFINE_SECONDS then
@@ -695,9 +719,10 @@ function Navigator:Stop(keepWaypoint)
         running(false)
     end
     local onTheWay = Navigation:ReplanTarget()         -- nil once it has got there: stopped by the player otherwise
-    if onTheWay and addon.WaypointPrompt then addon.WaypointPrompt:OnTripStopped(onTheWay) end
+    local dest = Navigation:TripDest()
+    if onTheWay and addon.WaypointPrompt then addon.WaypointPrompt:OnTripStopped({ dest = dest }) end
     Navigation:Stop()
-    if onTheWay and not keepWaypoint then addon.RoutePin:ClearWaypoint(onTheWay.dest) end
+    if onTheWay and not keepWaypoint then addon.RoutePin:ClearWaypoint(dest) end
     addon.Equipment:Sync(nil)
     if addon.RouteLines then addon.RouteLines:Follow(nil) end
     if addon.MinimapLines then addon.MinimapLines:Follow(nil) end

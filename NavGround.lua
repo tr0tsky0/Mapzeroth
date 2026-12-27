@@ -2027,6 +2027,10 @@ capped = function(self, instance, a, targets, opts)
         o.zs = {}
         for k, i in ipairs(idx) do o.zs[k] = opts.zs[i] end
     end
+    if o.caps then                  -- per target, as zs: unmapped, a target lost its cap or took another's
+        o.caps = {}
+        for k, i in ipairs(idx) do o.caps[k] = opts.caps[i] end
+    end
     setPhase("search")
     local free = oneToMany(self, instance, a, again, o)
     for k, i in ipairs(idx) do
@@ -2742,7 +2746,9 @@ end
 NavGround.WALK_DETOUR = 1.5          -- a walk over a zone border (WalkPrices' capFrom) is priced up to this times its straight yards
 NavGround.REACH = 2000            -- yd: walks priced by a search only this far (pack.py's HUB_REACH)
 NavGround.OFF_LINE = 25           -- yd off a step's line before Navigation plans again (40 felt slow to react, 2026-12-19)
-NavGround.NEAR = 60               -- yd: walk prices worked out from a spot this close are used for another
+NavGround.NEAR = 60               -- yd: walk prices worked out from where the player was are used this close to it
+NavGround.NEAR_FIXED = 5          -- yd: ... and those of a place that stays put (a destination) only this close: 60 yd
+                                  -- away can be the foot of its cliff
 NavGround.KEEP_LINE = 300         -- yd: a drawn line stands in for a new one starting this close to it, while that's drawn
 NavGround.PRICE_CACHE = 24        -- walk-price answers kept
 NavGround.REPLAN_GAP = 5          -- s: at most one re-plan for new ground answers this often
@@ -2809,8 +2815,17 @@ function NavGround.Trace(event, text)
 end
 
 local retryQueued = false
+local pricePending, hubPending = {}, nil      -- walk-price jobs and the hub walks' key, queued or running
+local held = false                            -- Ready waited for them
 function NavGround:Ready()
     if not missed then return end
+    -- More answers on their way: planned again once, with all of them. Planned on the first one in, the trip missed
+    -- the rest, and by the next re-plan (REPLAN_GAP later) a mounted player was too far on to use them.
+    if #pricePending > 0 or hubPending then
+        held = true
+        return
+    end
+    held = false
     local Nav = addon.Navigation
     local trip = Nav and Nav.IsActive and Nav:IsActive()
     local function retry()
@@ -2915,14 +2930,22 @@ end
 -- the trip planned again when it's done). An answer worked out from a spot within NEAR yards is used: the player
 -- moves while it's worked out. A search asked for more places answers for any of them: the start's search takes the
 -- destinations along (TravelGraph departure), so the walk straight from the start to one costs no search of its own.
-local priceCache, pricePending = {}, {}
+local priceCache = {}
+-- How close to a spot asked from before its answer still holds. fixed: a place that stays put (a destination, a stop).
+-- The player's own: at least as far as they ride until the next re-plan may use it (an epic mount does 70 yd in
+-- REPLAN_GAP: each re-plan's prices were out of reach by the next one, which asked again, for as long as they rode).
+local function nearOf(self, from, fixed)
+    if fixed then return self.NEAR_FIXED end
+    local speed = type(from.id) == "string" and from.id:find("^YOU_") and addon.PlayerRunSpeed and addon.PlayerRunSpeed()
+    return max(self.NEAR, (speed or 0) * (self.REPLAN_GAP + 2))
+end
 local function covers(e, ids)
     for _, id in ipairs(ids) do
         if not e.asked[id] then return false end
     end
     return true
 end
-function NavGround:WalkPrices(ctx, from, places)
+function NavGround:WalkPrices(ctx, from, places, fixed)
     if not self:Active() then return nil end
     local c, fx, fy = continentAt(from, ctx)
     if not c then return nil end
@@ -2949,7 +2972,7 @@ function NavGround:WalkPrices(ctx, from, places)
     local opts = self:QueryOpts(ctx)
     local _, bandKey = self:Bands(c, opts.level, opts.mode, opts.drops)
     local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey .. "r" .. opts.rough
-    local near2 = self.NEAR * self.NEAR
+    local near2 = nearOf(self, from, fixed) ^ 2
     for k = #priceCache, 1, -1 do
         local e = priceCache[k]
         if e.sig == sig and (e.x - fx) ^ 2 + (e.y - fy) ^ 2 <= near2 and covers(e, ids) then
@@ -2976,7 +2999,10 @@ function NavGround:WalkPrices(ctx, from, places)
         for k, e in ipairs(pricePending) do
             if e == job then table.remove(pricePending, k) break end
         end
-        if not res then return end
+        if not res then
+            if held then self:Ready() end               -- the others' answers were waiting on this one
+            return
+        end
         local prices = {}
         for k, r in ipairs(res) do
             if r.status == "ok" then prices[ids[k]] = r.cost end
@@ -2988,7 +3014,7 @@ function NavGround:WalkPrices(ctx, from, places)
     self:Sliced(function() return self:OneToMany(c, { fx, fy }, targets, opts) end, finish,
         function() finish(nil) end, "prices")
     local e = priceCache[#priceCache]
-    if e and e.sig == sig and e.x == fx and e.y == fy then return self:WalkPrices(ctx, from, places) end
+    if e and e.sig == sig and e.x == fx and e.y == fy then return self:WalkPrices(ctx, from, places, fixed) end
     return nil                                  -- queued (worked out at once only where nothing drives frames)
 end
 
@@ -3034,7 +3060,7 @@ end
 
 -- Hub-to-hub walk prices on every continent loaded, for a character: { [fromID] = { [toID] = yards } } and a key that
 -- changes when they do (TravelGraph's edge cache), or nil. A new key's prices are decoded over frames (nil till then).
-local hubWalks, hubPending = {}, nil
+local hubWalks = {}
 function NavGround:HubWalks(ctx)
     if not self:Active() then return nil end
     self:LoadPlayerContinent()
@@ -3077,7 +3103,10 @@ function NavGround:HubWalks(ctx)
             if hubPending == key then hubPending = nil end
             hubWalks = { key = key, walks = out }
             self:Ready()
-        end, function() if hubPending == key then hubPending = nil end end, "hubs")
+        end, function()
+            if hubPending == key then hubPending = nil end
+            if held then self:Ready() end
+        end, "hubs")
     end
     if hubWalks.key == key then return hubWalks.walks, key end
     return nil
@@ -3351,7 +3380,7 @@ function NavGround:ResetJobs()
     for k in pairs(priceCache) do priceCache[k] = nil end
     for k in pairs(pricePending) do pricePending[k] = nil end
     for k in pairs(runs) do runs[k] = nil end
-    hubWalks, hubPending, missed, lastReady, retryQueued = {}, nil, false, -huge, false
+    hubWalks, hubPending, missed, lastReady, retryQueued, held = {}, nil, false, -huge, false, false
     for k in pairs(loading) do loading[k] = nil end
     for k in pairs(recentLines) do recentLines[k] = nil end
 end

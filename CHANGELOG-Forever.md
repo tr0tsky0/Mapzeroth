@@ -11,6 +11,14 @@
 ### Fixed
 - **The arrow keeps to your part of the route.** Where a route doubles back close to itself, as in Maraudon's caves, the arrow could follow the wrong stretch while the minimap line showed the right one. Both now start from the same spot, and a shortcut moves both.
 - **No more pointing backwards when the route updates.** Each time the route was worked out again as you moved, the arrow could point back the way you came for a moment, and lose the colour of the ground ahead. It now carries on along the way you were going.
+- **Fewer needless route updates on foot.** A long ride could be worked out again every few seconds, and "Route updated" could show when nothing had changed.
+- **Time left on a walk** counts down from the start, not only once you're close.
+- **Round trips stay on the way back.** When a round trip was worked out again on its way back, by you or by itself, it sent you to the destination a second time. Now it takes you home from where you are.
+- **Trips after a corpse run.** A trip picked up again once you were alive could stop updating, or close the moment you arrived.
+- **Waiting for a boat, zeppelin or tram.** Walking away from the dock and back no longer counts as having left.
+- **Multi-stop routes stay out of your way.** Going back, or opening the editor, while one was being planned no longer brings it up over what you were doing.
+- **Search without apostrophes.** "gromgol" finds Grom'gol, and "ungoro" finds Un'Goro.
+- **Pasted coordinates with decimal commas**, such as 43,8 28,8, are read correctly.
 
 ## 2.1.0
 

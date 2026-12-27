@@ -64,6 +64,7 @@ function Search:Fold(text, memo)
     end)
     result = result:gsub("\208([\129\144-\175])", lowerCyrillic)
     result = result:gsub("[A-Z]", lowerASCII)
+    result = result:gsub("\226\128[\152\153]", "'")      -- curly apostrophes, as some clients and keyboards write them
     if memo then foldMemo[text] = result end
     return result
 end
@@ -72,7 +73,14 @@ end
 -- 1 anywhere else, 0 not at all. Plain finds, so punctuation in either is harmless.
 local function hit(text, token)
     local at = text:find(token, 1, true)
-    if not at then return 0 end
+    if not at then
+        -- Apostrophes don't have to be typed as the game has them: "ungoro" and "un’goro" find Un'Goro.
+        if not (text:find("'", 1, true) or token:find("'", 1, true)) then return 0 end
+        text, token = text:gsub("'", ""), token:gsub("'", "")
+        if token == "" then return 0 end
+        at = text:find(token, 1, true)
+        if not at then return 0 end
+    end
     if at == 1 then return 3 end
     local before = text:sub(at - 1, at - 1)
     if before:match("[%s%-'/,]") then return 2 end
