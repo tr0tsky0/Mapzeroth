@@ -112,5 +112,6 @@ WhatsNew.lua
 UI\Guide.lua
 UI\GuideStops.lua
 API.lua
+Way.lua
 
 Core.lua

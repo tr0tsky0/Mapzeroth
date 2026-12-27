@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **/way without TomTom.** Type `/way 43.8 28.8` for a spot in the zone you're in, or `/way Durotar 43.8 28.8 Zunta` for another, and the route starts. A macro of several `/way` lines plans one trip through all of them. With TomTom or another addon using `/way`, it stays theirs.
 - **Just the arrow.** The trip window has a minimize button that swaps it for the arrow on its own, near the middle of the screen, while you're on foot. Clicks go straight through the arrow. Point at it for a small button: click to bring the window back, drag to move the arrow. The window comes back by itself for steps with nothing to point at, such as a flight or a hearthstone to use.
 
 ### Changed

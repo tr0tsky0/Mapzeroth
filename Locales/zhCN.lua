@@ -296,6 +296,7 @@ addon:RegisterLocale("zhCN", {
     TIP_TOUR_TOMTOM   = "以最快的顺序访问你的 TomTom 路径点。取消勾选要跳过的点。",
     TIP_TOUR_PASTE    = "粘贴 /way 坐标，Mapzeroth 会以最快的顺序全部访问。",
     CMD_HELP          = "Mapzeroth：/mapzeroth 显示或隐藏窗口，/mapzeroth find [地点] 打开快速搜索，/mapzeroth settings 打开设置，/mapzeroth tour 开始导览。",
+    WAY_UNREAD        = "Mapzeroth 无法读取。请使用 /way 43.8 28.8 或 /way Durotar 43.8 28.8，后面可以加名称。",
     REPORT_TITLE      = "路线报告",
     REPORT_COPY       = "按 Ctrl+C 复制报告，然后粘贴到你反馈路线的地方。",
     MINIMAP_TIP_TOGGLE   = "左键点击：显示或隐藏窗口",

@@ -108,6 +108,12 @@ frame:SetScript("OnEvent", function(_, event, ...)
         addon.MinimapButton:Init()
         addon.MinimapButton:SyncCompartment()
         addon.RoutePin:Init()
+        -- /way, a frame on: an addon that registers it while logging in gets it first (Way.lua).
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0, function() addon.Way:Register() end)
+        else
+            addon.Way:Register()
+        end
         -- Which flight was chosen: the navigator wants to know where it goes (a post-hook: it changes nothing).
         if type(TakeTaxiNode) == "function" and not addon.takeTaxiHooked then
             addon.takeTaxiHooked = true
