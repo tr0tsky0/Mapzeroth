@@ -96,11 +96,18 @@ end
 local SERVICE_PICKS = {
     { kind = "reagent", key = "reagent", label = "PICK_REAGENT", group = "vendors", notClass = "ROGUE" },
     { kind = "reagent", key = "poison", label = "PICK_POISON", group = "vendors", class = "ROGUE" },
+    -- Anyone who buys what's in the bags: every repairer, reagent vendor and innkeeper does, as well as the plain
+    -- vendors. Offered where the dataset has vendors of its own to add to (Forever).
+    { kind = "vendor", key = "vendor", label = "PICK_VENDOR", group = "vendors" },
+    { kind = "repair", key = "repair", label = "PICK_REPAIR", group = "vendors" },
     { kind = "inn", key = "inn", label = "PICK_INN", group = "vendors" },
     { kind = "auction", key = "auction", label = "PICK_AUCTION", group = "other" },
     { kind = "bank", key = "bank", label = "PICK_BANK", group = "other" },
     { kind = "stable", key = "stable", label = "PICK_STABLE", group = "other", class = "HUNTER" },
 }
+
+-- The other kinds of node a pick also takes.
+local ALSO = { vendor = { "repair", "reagent", "inn" } }
 
 local function forClass(service, class)
     return (not service.class or service.class == class) and (not service.notClass or service.notClass ~= class)
@@ -109,6 +116,12 @@ end
 -- Whether this dataset has a node of `kind` (and `trainer`, for a trainer); for a reagent vendor, one that sells
 -- `class` its reagents.
 local function hasKind(kind, trainer, class)
+    if ALSO[kind] then
+        if not addon.Professions then return false end
+        for _, also in ipairs(ALSO[kind]) do
+            if also ~= "reagent" and hasKind(also) then return true end
+        end
+    end
     local found = false
     addon.World:ForEachNode(function(node)
         if node.kind == kind and (not trainer or node.trainer == trainer)
@@ -311,18 +324,34 @@ function Sections:Build(entries, ctx, waypoint, tomtomCount, quest)
     -- vendors of this class's reagents, of their faction (Relevance). Read from the nodes, not the entries: Modern's
     -- inns are their towns' entries.
     local services = {}                         -- kind -> node ids, sorted so the pick is the same each time
+    local sells = {}                            -- kind -> those that buy too: any class's, of their faction
+    local function note(list, kind, id)
+        list[kind] = list[kind] or {}
+        table.insert(list[kind], id)
+    end
     addon.World:ForEachNode(function(node)
         local kind = node.kind
         local wanted
-        if kind == "stable" or kind == "reagent" then wanted = addon.Relevance:IsRelevant(node, ctx)
+        if kind == "stable" or kind == "reagent" or kind == "repair" or kind == "vendor" then
+            wanted = addon.Relevance:IsRelevant(node, ctx)
         elseif kind == "inn" or kind == "bank" or kind == "auction" then wanted = oursAt(node, ctx.faction) end
-        if wanted then
-            services[kind] = services[kind] or {}
-            table.insert(services[kind], node.id)
+        if wanted then note(services, kind, node.id) end
+        if (kind == "repair" or kind == "vendor") and wanted
+            or kind == "inn" and wanted
+            or kind == "reagent" and addon.Relevance:ServesFaction(node, ctx.faction) then
+            note(sells, kind, node.id)
         end
     end)
     for _, service in ipairs(SERVICE_PICKS) do
         local ids = services[service.kind]
+        if ALSO[service.kind] then
+            -- A list of their own: the reagent and inn picks keep theirs.
+            local all = {}
+            for _, kind in ipairs({ service.kind, unpack(ALSO[service.kind]) }) do
+                for _, id in ipairs(sells[kind] or {}) do all[#all + 1] = id end
+            end
+            ids = addon.Professions and #all > 0 and all or nil
+        end
         if ids and forClass(service, ctx.class) then
             table.sort(ids)
             push(service.group == "vendors" and vendorPicks or otherPicks, pick(L[service.label], service.kind, ids, service.key))

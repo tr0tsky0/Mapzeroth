@@ -112,7 +112,7 @@ do
     local order = {}
     for _, c in ipairs(addon.Sections:PickChoices("HUNTER", "Alliance", false)) do order[#order + 1] = c.key end
     order = table.concat(order, ","):gsub("prof_[A-Z]+,", "")
-    check(order:find("paste,class,pet,riding,weapon,inn,auction,bank,stable,flight", 1, true),
+    check(order:find("paste,class,pet,riding,weapon,vendor,inn,auction,bank,stable,flight", 1, true),
         "listed in the picker's order: " .. order)
     check(mageChoices.reagent == addon.L["PICK_REAGENT"] and not mageChoices.poison, "a mage: the reagent vendor, no poison vendor")
     local rogue = keys(addon.Sections:PickChoices("ROGUE", "Alliance", false))
@@ -165,9 +165,19 @@ do
         return s and s.faction
     end
     local vendors = group(sections, "nearest_vendors").items
-    check(#vendors == 2 and vendors[1].key == "reagent" and vendors[2].name == addon.L["PICK_INN"] and vendors[2].key == "inn"
-        and vendors[2].group == "inn", "a mage's Vendors: the reagent vendor, then the innkeeper")
-    vendors = { vendors[2] }
+    check(#vendors == 3 and vendors[1].key == "reagent" and vendors[2].key == "vendor"
+        and vendors[3].name == addon.L["PICK_INN"] and vendors[3].key == "inn" and vendors[3].group == "inn",
+        "a mage's Vendors: the reagent vendor, any vendor, the innkeeper")
+    local sellers = {}
+    for _, id in ipairs(vendors[2].nodeIDs) do
+        local node = addon.World:GetNode(id)
+        sellers[node.kind] = true
+        check(node.kind == "inn" or node.kind == "reagent" or node.kind == "vendor" or node.kind == "repair",
+            "any vendor: only places that buy: " .. id)
+        check(addon.Relevance:ServesFaction(node, "Alliance"), "any vendor: none of the Horde's: " .. id)
+    end
+    check(sellers.inn and sellers.reagent, "any vendor: innkeepers and reagent vendors buy too")
+    vendors = { vendors[3] }
     local other = group(sections, "nearest_other").items
     local keys = {}
     for _, item in ipairs(other) do keys[#keys + 1] = item.key end

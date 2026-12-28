@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **Nearest Vendor.** For emptying your bags: the closest innkeeper or reagent vendor of your faction, in Nearest's Vendors.
 - **Just the arrow.** The trip window has a minimize button that swaps it for the arrow on its own, near the middle of the screen, while you're on foot. Clicks go straight through the arrow. Point at it for a small button: click to bring the window back, drag to move the arrow. The window comes back by itself for steps with nothing to point at, such as a flight or a hearthstone to use.
 
 ### Changed

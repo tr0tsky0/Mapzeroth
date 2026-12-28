@@ -47,12 +47,14 @@ HELD_BACK_MAPS = {2521: "Zephras Isle", 2548: "Riverglades", 1416: "Alterac Moun
 EXTRA_CONTAINERS = {2521: "zephras_isle.zephras_isle"}
 
 KINDS = {"innkeepers.tsv": "inn", "bankers.tsv": "bank", "auctioneers.tsv": "auction",
-         "battlemasters.tsv": "battlemaster", "stable_masters.tsv": "stable", "reagent_vendors.tsv": "reagent"}
+         "battlemasters.tsv": "battlemaster", "stable_masters.tsv": "stable", "reagent_vendors.tsv": "reagent",
+         "repairers.tsv": "repair", "vendors.tsv": "vendor"}
 TRAINER_FILES = ["class_trainers.tsv", "class_trainers_towns.tsv", "class_trainers_worldmap.tsv",
                  "weapon_riding_trainers.tsv", "pet_trainers.tsv", "demon_trainers.tsv",
                  "profession_trainers.tsv"]
 PREFIX = {"inn": "INN", "bank": "BANK", "auction": "AUCTION", "trainer": "TRAINER",
           "battlemaster": "BATTLEMASTER", "stable": "STABLE", "entrance": "ENTRANCE", "reagent": "REAGENT",
+          "repair": "REPAIR", "vendor": "VENDOR",
           "book": "BOOK", "rankquest": "RANKQUEST"}
 # Where a profession rank no trainer teaches comes from (rank_sources.tsv, from Wowhead Forever's item and quest
 # pages): a vendor of the rank's book (kind "book") or the giver of the rank's quest (kind "rankquest").
@@ -268,7 +270,10 @@ def load_maps():
 def load_npcs():
     npcs = []
     for filename, kind in KINDS.items():
-        for line in (SRC / filename).read_text(encoding="utf-8").splitlines():
+        path = SRC / filename
+        if not path.exists():           # not collected yet
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             cols = line.split("\t")
