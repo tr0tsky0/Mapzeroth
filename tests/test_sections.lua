@@ -245,7 +245,7 @@ do
         "a rogue has the poison vendor pick, not the reagent vendor")
     local vendorKeys = {}
     for _, item in ipairs(group(rogue, "nearest_vendors").items) do vendorKeys[#vendorKeys + 1] = item.key end
-    check(table.concat(vendorKeys, ",") == "poison,inn", "a rogue's Vendors: poison vendor, innkeeper: " .. table.concat(vendorKeys, ","))
+    check(table.concat(vendorKeys, ",") == "poison,vendor,inn", "a rogue's Vendors: poison, any vendor, innkeeper: " .. table.concat(vendorKeys, ","))
     local ok = true
     for _, id in ipairs(poison.nodeIDs) do ok = ok and servesClass(id, "ROGUE", "Horde") end
     check(ok, "every one sells poison ingredients and serves the Horde")    for _, class in ipairs({ "WARRIOR", "HUNTER" }) do
@@ -270,6 +270,7 @@ end
 do
     addon.Options:SetShowsPick("inn", false)
     addon.Options:SetShowsPick("reagent", false)
+    addon.Options:SetShowsPick("vendor", false)
     addon.Options:SetShowsPick("bank", false)
     local s = sectionsFor({ class = "MAGE", faction = "Alliance" })
     local p = picks(s)
@@ -277,14 +278,16 @@ do
         "no innkeeper or reagent vendor (so no Vendors) and no bank, the auction house stays")
     addon.Options:SetShowsPick("inn", true)
     addon.Options:SetShowsPick("reagent", true)
+    addon.Options:SetShowsPick("vendor", true)
     addon.Options:SetShowsPick("bank", true)
     for _, key in ipairs({ "class", "riding", "weapon", "auction", "bank", "flight" }) do addon.Options:SetShowsPick(key, false) end
     s = sectionsFor({ class = "MAGE", faction = "Alliance" })
     check(group(s, "nearest_vendors") and not group(s, "nearest_trainers") and not group(s, "nearest_other"), "only Vendors left")
     addon.Options:SetShowsPick("inn", false)
+    addon.Options:SetShowsPick("vendor", false)
     addon.Options:SetShowsPick("reagent", false)
     check(not section(sectionsFor({ class = "MAGE", faction = "Alliance" }), "nearest"), "and with every pick off, no Nearest")
-    for _, key in ipairs({ "class", "riding", "weapon", "auction", "bank", "flight", "inn", "reagent" }) do
+    for _, key in ipairs({ "class", "riding", "weapon", "auction", "bank", "flight", "inn", "reagent", "vendor" }) do
         addon.Options:SetShowsPick(key, true)
     end
 end
