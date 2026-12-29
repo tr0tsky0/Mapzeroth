@@ -7,6 +7,7 @@
 - **Just the arrow.** The trip window has a minimize button that swaps it for the arrow on its own, near the middle of the screen, while you're on foot. Clicks go straight through the arrow. Point at it for a small button: click to bring the window back, drag to move the arrow. The window comes back by itself for steps with nothing to point at, such as a flight or a hearthstone to use.
 
 ### Changed
+- **Teleport items are used for shorter savings.** A hearthstone, city cloak or other long cooldown now needs to save 2 minutes, not 3, before a route uses it, so a cloak to Stormwind is no longer passed over for a longer way there. If you've set Least time saved to use a long cooldown yourself, yours stays.
 - **Your map waypoint goes with its route.** Stopping a route to the waypoint you set on the map now clears the waypoint too, as arriving already did. One you've since set somewhere else stays. With the map open, it goes when you close the map.
 
 ### Fixed
