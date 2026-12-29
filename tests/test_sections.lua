@@ -112,7 +112,7 @@ do
     local order = {}
     for _, c in ipairs(addon.Sections:PickChoices("HUNTER", "Alliance", false)) do order[#order + 1] = c.key end
     order = table.concat(order, ","):gsub("prof_[A-Z]+,", "")
-    check(order:find("paste,class,pet,riding,weapon,vendor,inn,auction,bank,stable,flight", 1, true),
+    check(order:find("paste,class,pet,riding,weapon,vendor,repair,inn,auction,bank,stable,flight", 1, true),
         "listed in the picker's order: " .. order)
     check(mageChoices.reagent == addon.L["PICK_REAGENT"] and not mageChoices.poison, "a mage: the reagent vendor, no poison vendor")
     local rogue = keys(addon.Sections:PickChoices("ROGUE", "Alliance", false))
@@ -165,9 +165,9 @@ do
         return s and s.faction
     end
     local vendors = group(sections, "nearest_vendors").items
-    check(#vendors == 3 and vendors[1].key == "reagent" and vendors[2].key == "vendor"
-        and vendors[3].name == addon.L["PICK_INN"] and vendors[3].key == "inn" and vendors[3].group == "inn",
-        "a mage's Vendors: the reagent vendor, any vendor, the innkeeper")
+    check(#vendors == 4 and vendors[1].key == "reagent" and vendors[2].key == "vendor" and vendors[3].key == "repair"
+        and vendors[4].name == addon.L["PICK_INN"] and vendors[4].key == "inn" and vendors[4].group == "inn",
+        "a mage's Vendors: the reagent vendor, any vendor, repairs, the innkeeper")
     local sellers = {}
     for _, id in ipairs(vendors[2].nodeIDs) do
         local node = addon.World:GetNode(id)
@@ -177,7 +177,7 @@ do
         check(addon.Relevance:ServesFaction(node, "Alliance"), "any vendor: none of the Horde's: " .. id)
     end
     check(sellers.inn and sellers.reagent, "any vendor: innkeepers and reagent vendors buy too")
-    vendors = { vendors[3] }
+    vendors = { vendors[4] }
     local other = group(sections, "nearest_other").items
     local keys = {}
     for _, item in ipairs(other) do keys[#keys + 1] = item.key end
@@ -245,7 +245,7 @@ do
         "a rogue has the poison vendor pick, not the reagent vendor")
     local vendorKeys = {}
     for _, item in ipairs(group(rogue, "nearest_vendors").items) do vendorKeys[#vendorKeys + 1] = item.key end
-    check(table.concat(vendorKeys, ",") == "poison,vendor,inn", "a rogue's Vendors: poison, any vendor, innkeeper: " .. table.concat(vendorKeys, ","))
+    check(table.concat(vendorKeys, ",") == "poison,vendor,repair,inn", "a rogue's Vendors: poison, any vendor, repairs, innkeeper: " .. table.concat(vendorKeys, ","))
     local ok = true
     for _, id in ipairs(poison.nodeIDs) do ok = ok and servesClass(id, "ROGUE", "Horde") end
     check(ok, "every one sells poison ingredients and serves the Horde")    for _, class in ipairs({ "WARRIOR", "HUNTER" }) do
@@ -270,7 +270,7 @@ end
 do
     addon.Options:SetShowsPick("inn", false)
     addon.Options:SetShowsPick("reagent", false)
-    addon.Options:SetShowsPick("vendor", false)
+    addon.Options:SetShowsPick("vendor", false); addon.Options:SetShowsPick("repair", false)
     addon.Options:SetShowsPick("bank", false)
     local s = sectionsFor({ class = "MAGE", faction = "Alliance" })
     local p = picks(s)
@@ -278,16 +278,16 @@ do
         "no innkeeper or reagent vendor (so no Vendors) and no bank, the auction house stays")
     addon.Options:SetShowsPick("inn", true)
     addon.Options:SetShowsPick("reagent", true)
-    addon.Options:SetShowsPick("vendor", true)
+    addon.Options:SetShowsPick("vendor", true); addon.Options:SetShowsPick("repair", true)
     addon.Options:SetShowsPick("bank", true)
     for _, key in ipairs({ "class", "riding", "weapon", "auction", "bank", "flight" }) do addon.Options:SetShowsPick(key, false) end
     s = sectionsFor({ class = "MAGE", faction = "Alliance" })
     check(group(s, "nearest_vendors") and not group(s, "nearest_trainers") and not group(s, "nearest_other"), "only Vendors left")
     addon.Options:SetShowsPick("inn", false)
-    addon.Options:SetShowsPick("vendor", false)
+    addon.Options:SetShowsPick("vendor", false); addon.Options:SetShowsPick("repair", false)
     addon.Options:SetShowsPick("reagent", false)
     check(not section(sectionsFor({ class = "MAGE", faction = "Alliance" }), "nearest"), "and with every pick off, no Nearest")
-    for _, key in ipairs({ "class", "riding", "weapon", "auction", "bank", "flight", "inn", "reagent", "vendor" }) do
+    for _, key in ipairs({ "class", "riding", "weapon", "auction", "bank", "flight", "inn", "reagent", "vendor", "repair" }) do
         addon.Options:SetShowsPick(key, true)
     end
 end
