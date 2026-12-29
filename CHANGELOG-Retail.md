@@ -10,6 +10,7 @@
 - **Your map waypoint goes with its route.** Stopping a route to the waypoint you set on the map now clears the waypoint too, as arriving already did. One you've since set somewhere else stays. With the map open, it goes when you close the map.
 
 ### Fixed
+- **Route to the quest you follow stays off when it's off.** For two minutes after you handed in a quest you'd routed to, the next quest you followed was routed to as well, whatever that setting said, even one that had nothing to do with the last. Now the setting always decides: Off does nothing, Ask asks, and On still carries on through a chain.
 - **The arrow keeps to your part of the route.** Where a route doubles back close to itself, as in Maraudon's caves, the arrow could follow the wrong stretch while the minimap line showed the right one. Both now start from the same spot, and a shortcut moves both.
 
 ## 2.8.0
