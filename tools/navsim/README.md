@@ -66,7 +66,8 @@ python tools/navsim/stage1.py           # exports again, then stage1_report.txt:
 
 ## Routing graph (Stage 2 of the navmesh routing spec)
 
-The reduced ground (reachable and leavable, cut-outs out, annotations on) merged into regions of one zone (60 yd),
+The reduced ground (reachable and leavable, cut-outs out, annotations on) merged into regions of one zone (60 yd;
+Kalimdor 40 yd: `RADII` in routegraph.py, its files tagged `_r40`),
 one vertex per neighbouring region pair, in-region walks string-pulled with per-class yards (swim, road, hostile
 to each faction); then level-aware overlays per cell (~2,000 polygons) and per zone, for four bands per faction.
 

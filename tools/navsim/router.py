@@ -216,7 +216,7 @@ class Continent:
 
     def table_max(self, band, f):
         """Per cell, the largest end-table price either way (cached beside route.pkl)."""
-        path = os.path.join(graph.mesh_dir(self.instance), "tablemax%s.npz" % RG.ROUTE_TAG)
+        path = os.path.join(graph.mesh_dir(self.instance), "tablemax%s.npz" % RG.route_tag(self.instance))
         key = "b%d_f%d" % (band, f)
         have = {}
         if os.path.isfile(path) and os.path.getmtime(path) >= os.path.getmtime(RG.route_path(self.instance)):
@@ -250,7 +250,7 @@ class Continent:
         region-graph vertex's distance with each edge at its cheapest price over all bands and factions (so the
         bound holds for any query). Cached beside route.pkl. lm_from[L, v] = d(L, v), lm_to[L, v] = d(v, L)."""
         rg = self.rg
-        path = os.path.join(graph.mesh_dir(self.instance), "landmarks%s_%d.npz" % (RG.ROUTE_TAG, self.LANDMARKS))
+        path = os.path.join(graph.mesh_dir(self.instance), "landmarks%s_%d.npz" % (RG.route_tag(self.instance), self.LANDMARKS))
         if os.path.isfile(path) and os.path.getmtime(path) >= os.path.getmtime(RG.route_path(self.instance)):
             d = np.load(path)
             self.lm, self.lm_from, self.lm_to = d["lm"], d["lm_from"], d["lm_to"]

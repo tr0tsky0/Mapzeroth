@@ -3,7 +3,7 @@
     python tools/navsim/routegraph.py build [instance]   # -> cache/w<instance>_dt/route.pkl, sizes in route_sizes.json
 
 The graph is navgraph.py's region option (the trial's winner; see stage2_report.txt): kept polygons grown into
-regions of one zone, at most RADIUS yd from their seed; one vertex per neighbouring region pair (a gate on their
+regions of one zone, at most radius_of yd from their seed; one vertex per neighbouring region pair (a gate on their
 widest shared portal) and one at each end of an annotation edge (drops one way, lifts and transitions timed both
 ways). Within a region every vertex is joined to every other by the string-pulled walk through the region's own
 polygons; each such edge keeps its yards per polygon class (swim, road, hostile to Alliance, hostile to Horde), so
@@ -42,6 +42,7 @@ import graph                 # noqa: E402
 import navgraph as N         # noqa: E402
 
 RADIUS = 60.0
+RADII = {1: 40.0}                      # Kalimdor: keeps to roads better (Shaun, 2026-12-31); its files are route_r40.pkl ...
 DISTRICT_CELLS = int(os.environ.get("NAVSIM_DISTRICT_CELLS", 0))   # >0: a third level, cells grouped by zone
 CELL_POLYS = int(os.environ.get("NAVSIM_CELL_POLYS", 2000))
 ROUTE_TAG = os.environ.get("NAVSIM_ROUTE_TAG", "")   # a variant's graph files (route<tag>.pkl), for trials
@@ -53,6 +54,16 @@ FACTIONS = ("Alliance", "Horde")
 DROP_TIERS = (15.0, 35.0, 55.0)        # yd: the tallest drop each tier takes (safe, some, trust me; gen_drops.TIERS)
 NCFG = len(BANDS) * len(DROP_TIERS)
 BIG = 1.0e7                            # a drop over the tier's height: priced out, and any price over BIG / 2 is none
+
+
+def radius_of(instance):
+    return RADII.get(instance, RADIUS)
+
+
+def route_tag(instance):
+    """The graph files' tag: a trial's, or the radius where it isn't RADIUS, so files of another radius aren't read."""
+    r = radius_of(instance)
+    return ROUTE_TAG or ("" if r == RADIUS else "_r%g" % r)
 
 
 def zone_levels():
@@ -136,12 +147,13 @@ def fold_zones(base, g):
 
 
 def route_path(instance):
-    return os.path.join(graph.mesh_dir(instance), "route%s.pkl" % ROUTE_TAG)
+    return os.path.join(graph.mesh_dir(instance), "route%s.pkl" % route_tag(instance))
 
 
 class RouteGraph:
-    def __init__(self, instance, radius=RADIUS, cell_polys=CELL_POLYS, log=print):
+    def __init__(self, instance, radius=None, cell_polys=CELL_POLYS, log=print):
         t0 = time.time()
+        radius = radius or radius_of(instance)
         self.instance = instance
         g = graph.Graph(instance)
         base = N.Base(instance, g)
@@ -527,7 +539,7 @@ def prune_block(m, tol=1e-4):
 
 
 def pruned_path(instance, tol):
-    return os.path.join(graph.mesh_dir(instance), "pruned%s_%g.pkl" % (ROUTE_TAG, tol))
+    return os.path.join(graph.mesh_dir(instance), "pruned%s_%g.pkl" % (route_tag(instance), tol))
 
 
 def pruned(rg, tol=1e-4):
