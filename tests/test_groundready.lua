@@ -35,6 +35,8 @@ NG.OneToMany = function(_, _, from, targets)
     return out
 end
 addon.Options:Set("groundRouter", true)
+local roughWas = addon.Options:Get("groundRough")
+addon.Options:Set("groundRough", "any")            -- one search an answer: no ground preferred to other
 local ctx = { level = 40, faction = "Alliance" }
 local function spot(id, x, y) return { id = id, world = { continent = 1, x = x, y = y or 0 } } end
 local function fresh()
@@ -103,6 +105,27 @@ do
     NG.OneToMany = straight
 end
 
+-- A walk is compared with flights and hearths by its real time, not by the price that picks the way: a second search, for
+-- the quickest way, says how much of the price is only the preference (NavGround.TIME_SHARE).
+do
+    fresh()
+    addon.Options:Set("groundRough", "little")
+    local straight, dear = NG.OneToMany, 2
+    NG.OneToMany = function(self, c, from, targets, opts)
+        local out = straight(self, c, from, targets, opts)
+        if opts.rough > 0 then for _, r in ipairs(out) do r.cost = r.cost * dear end end
+        return out
+    end
+    NG:WalkPrices(ctx, spot("YOU_9", 0), { spot("NODE", 400) })
+    NG:Drain()
+    local got = NG:WalkPrices(ctx, spot("YOU_9", 0), { spot("NODE", 400) })
+    check(searches == 2 and got and got[1] == 400 + 400 * NG.TIME_SHARE, "priced 800, 400 at the quickest: "
+        .. tostring(got and got[1]))
+    check(NG.TimeYards(300, 400) == 300 and NG.TimeYards(300, nil) == 300, "never over the price")
+    NG.OneToMany = straight
+    addon.Options:Set("groundRough", "any")
+end
+
 -- Riding on an epic mount (14 yd a second): each re-plan asks for prices from where the player is. They come in and are
 -- used at the next one, so it ends there.
 fresh()
@@ -129,6 +152,7 @@ NG.manual = nil
 NG:ResetJobs()
 NG.Ensure, NG.OneToMany = real.Ensure, real.OneToMany
 addon.Options:Set("groundRouter", false)
+addon.Options:Set("groundRough", roughWas)
 
 -- Planned again on the same way (Navigator:Refine): kept, part way along a walk its line has timed again.
 do

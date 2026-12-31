@@ -2605,6 +2605,74 @@ function NavGround:HubPrices(c, level, mode, faction, drops, rough)
     return out
 end
 
+-- How long a walk really takes, in yards on foot, from its price and the price of the quickest way there (Fastest, any
+-- climbing, the same drops). The price picks which way to walk: off-road ground up to 3x on Safest, steep climbs more.
+-- Compared with a flight or a hearthstone it made walks look slower than they are (Shaun, 2026-12-30: compare the way's
+-- real time; enemy ground keeps its price in both). The way's own yards aren't in the packed tables, but they lie
+-- between the two prices, near the quickest's: over 1,990 hub walks this was within 7% for 9 in 10, 1% over on average,
+-- where the price was 8% over on average and up to 2.2x.
+NavGround.TIME_SHARE = 0.25
+local function timeYards(price, quickest)
+    if not quickest or quickest >= price then return price end
+    return quickest + (price - quickest) * NavGround.TIME_SHARE
+end
+NavGround.TimeYards = timeYards
+
+-- Whether a query's prices are anything but the quickest way's.
+local function preferring(self, c, opts)
+    if (opts.rough or 0) > 0 then return true end
+    for _, b in pairs((self:Bands(c, opts.level, opts.mode, opts.drops))) do
+        if b > 0 then return true end
+    end
+    return false
+end
+
+local function quickestOpts(opts)
+    local o = {}
+    for k, v in pairs(opts) do o[k] = v end
+    o.mode, o.rough = "fastest", 0
+    return o
+end
+
+-- OneToMany's costs as time (timeYards): { status, cost = yards on foot, price = the search's cost }. A second search,
+-- for the quickest ways, where the character prefers some ground to other.
+function NavGround:OneToManyTimes(c, a, targets, opts)
+    local res = self:OneToMany(c, a, targets, opts)
+    if not preferring(self, c, opts) then return res end
+    local o = quickestOpts(opts)
+    local again, idx = {}, {}
+    o.caps, o.searchOnly = {}, true
+    for i, r in ipairs(res) do
+        if r.status == "ok" then
+            again[#again + 1], idx[#idx + 1] = targets[i], i
+            o.caps[#again] = r.cost                 -- never dearer than the way picked
+        end
+    end
+    if #again == 0 then return res end
+    for k, q in ipairs(self:OneToMany(c, a, again, o)) do
+        local r = res[idx[k]]
+        r.price = r.cost
+        if q.status == "ok" then r.cost = timeYards(r.cost, q.cost) end
+    end
+    return res
+end
+
+-- HubPrices as time, alike.
+function NavGround:HubTimes(c, opts)
+    local quick = preferring(self, c, opts)
+        and self:HubPrices(c, opts.level, "fastest", opts.faction, opts.drops, 0) or nil
+    local prices = self:HubPrices(c, opts.level, opts.mode, opts.faction, opts.drops, opts.rough)
+    if not (prices and quick) then return prices end
+    local out = {}
+    for h, row in pairs(prices) do
+        local m, q = {}, quick[h] or {}
+        for t, v in pairs(row) do m[t] = timeYards(v, q[t]) end
+        out[h] = m
+        Tick()
+    end
+    return out
+end
+
 -- The hub ids and their positions: { { id, x, y }, ... } (index + 1).
 function NavGround:Hubs(c)
     local out = {}
@@ -2925,7 +2993,7 @@ local function continentAt(place, ctx)
     return c, x, y
 end
 
--- Walk prices (priced yards: the search's cost, the road preference in it) from place `from` to each of `places`
+-- Walk prices (yards on foot, OneToManyTimes: what a walk is compared with other ways to travel by) from place `from` to each of `places`
 -- within REACH on its continent: { [index] = yards }, or nil when there's no answer (yet: the search is queued, and
 -- the trip planned again when it's done). An answer worked out from a spot within NEAR yards is used: the player
 -- moves while it's worked out. A search asked for more places answers for any of them: the start's search takes the
@@ -2949,11 +3017,11 @@ function NavGround:PricesInto(c, to, froms, ids, opts)
         if NavGround.DestinationOnly(ids[k]) then
             only[#only + 1], at[#at + 1] = from, k
         else
-            out[k] = self:OneToMany(c, from, { to }, opts)[1]
+            out[k] = self:OneToManyTimes(c, from, { to }, opts)[1]
         end
     end
     if #only > 0 then
-        for j, r in ipairs(self:OneToMany(c, to, only, opts)) do out[at[j]] = r end
+        for j, r in ipairs(self:OneToManyTimes(c, to, only, opts)) do out[at[j]] = r end
     end
     return out
 end
@@ -3032,7 +3100,7 @@ function NavGround:WalkPrices(ctx, from, places, fixed, into)
     end
     self:Sliced(function()
         if into then return self:PricesInto(c, { fx, fy }, targets, ids, opts) end
-        return self:OneToMany(c, { fx, fy }, targets, opts)
+        return self:OneToManyTimes(c, { fx, fy }, targets, opts)
     end, finish,
         function() finish(nil) end, "prices")
     local e = priceCache[#priceCache]
@@ -3080,7 +3148,7 @@ if CreateFrame then
     end
 end
 
--- Hub-to-hub walk prices on every continent loaded, for a character: { [fromID] = { [toID] = yards } } and a key that
+-- Hub-to-hub walk prices (as time, HubTimes) on every continent loaded, for a character: { [fromID] = { [toID] = yards } } and a key that
 -- changes when they do (TravelGraph's edge cache), or nil. A new key's prices are decoded over frames (nil till then).
 local hubWalks = {}
 function NavGround:HubWalks(ctx)
@@ -3109,7 +3177,7 @@ function NavGround:HubWalks(ctx)
         self:Sliced(function()
             local out = {}
             for _, c in ipairs(list) do
-                local prices = self:HubPrices(c, opts.level, opts.mode, opts.faction, opts.drops, opts.rough)
+                local prices = self:HubTimes(c, opts)
                 if prices then
                     local hubs = c.N.hubs
                     for h, row in pairs(prices) do

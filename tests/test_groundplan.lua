@@ -4,8 +4,8 @@
 -- Astranaar border to border, each step's line drawn on its own, overshooting and retracing the one before.
 --   - a run of walks is one walk step, its line one ground search from its start to its end;
 --   - the lines the map draws for the plan are exactly its walk steps' own (no stand-in or older line);
---   - each walk step's line costs what the planner chose it on, within 2%, or at most 5% over where it was a run of walks
---     priced as the sum of its parts.
+--   - each walk step's line takes the time the planner chose it on: the same walk priced within 2%, or for a run of walks the
+--     drawn line's own time, from a quarter under the sum of its parts to 5% over.
 -- GROUNDPLAN_VERBOSE=1 prints the steps and lines.
 
 local NG, MapRoute = addon.NavGround, addon.MapRoute
@@ -68,6 +68,18 @@ local function plan(from, goal)
     return p
 end
 
+-- What the planner makes of the line a step is drawn as: its two ends' walk, as time (NavGround:OneToManyTimes).
+local function lineTime(step)
+    local a, b = step.path[1], step.path[#step.path]
+    local ax, ay, inst = addon.TravelGraph.WorldPosition(a)
+    local bx, by = addon.TravelGraph.WorldPosition(b)
+    local c = NG:Continent(inst)
+    ax, ay = NG.HubSpot(c, a, ax, ay)
+    bx, by = NG.HubSpot(c, b, bx, by)
+    local r = NG:OneToManyTimes(c, { ax, ay }, { { bx, by } }, NG:QueryOpts(ctx))[1]
+    return r.status == "ok" and { cost = r.cost } or nil
+end
+
 local function lineCost(step)
     local g = step.ground
     return g and g.cost
@@ -101,27 +113,21 @@ local function checkPlan(name, p)
                 end
             end
             soft(line and line.done, name .. ": walk step " .. i .. " has its own line")
+            line = line and lineTime(st)
             if line and priced then
                 local parts = st.path and #st.path or 0
                 if parts <= 2 then
-                    -- a walk to the goal is priced from the goal back to each node round it (TravelGraph spotWalks), and
-                    -- drops and slopes make the two ways differ: over 2% for 4 in 10 pairs of hubs, 1 in 20 over 20%
-                    local a, b = st.path[1], st.path[#st.path]
-                    if b.id == "WAYPOINT_TEST" and a.id ~= "YOU_TEST" then
-                        local ax, ay, inst = addon.TravelGraph.WorldPosition(a)
-                        local bx, by = addon.TravelGraph.WorldPosition(b)
-                        local back = NG:Route(inst, { bx, by }, { ax, ay }, NG:QueryOpts(ctx))
-                        line = { cost = back.status == "ok" and back.cost or line.cost }
-                    end
                     soft(math.abs(line.cost - priced) <= 0.02 * priced, ("%s: step %d's line cost %.0f, priced %.0f (2%%)")
                         :format(name, i, line.cost, priced))
                 else
-                    -- up to 5% over: each leg's banded price is capped at 1.5x its free one on its own (the detour
-                    -- cap), the whole line as one (Everlook to Hyjal's flight master over the moved border: 3.7% over)
-                    soft(line.cost <= priced * 1.05, ("%s: step %d (a run of walks) line cost %.0f, priced %.0f")
-                        :format(name, i, line.cost, priced))
-                    if verbose then print(("    a run of %d points: line %.1f%% of the sum it was priced on")
-                        :format(parts, 100 * line.cost / priced)) end
+                    -- a run of walks: against the time its drawn line takes. Each leg was priced on its own, with its own
+                    -- detour cap, so the prices don't add up to the whole line's; the search's yards are up to a fifth
+                    -- over the drawn line's (it crosses regions at fixed points, the line is straightened after)
+                    local drawn = st.ground.seconds * NG.RUN
+                    soft(drawn <= priced * 1.05 and drawn >= priced * 0.75,
+                        ("%s: step %d (a run of walks) drawn %.0f yd, priced %.0f"):format(name, i, drawn, priced))
+                    if verbose then print(("    a run of %d points: drawn %.1f%% of the sum it was priced on")
+                        :format(parts, 100 * drawn / priced)) end
                 end
             end
         elseif verbose then
