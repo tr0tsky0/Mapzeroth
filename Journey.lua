@@ -27,8 +27,11 @@ end
 -- extras sit on a map split between phases, and the state every search of this session starts from.
 -- An extra marked `leave` (a stop of a tour) is also somewhere a leg starts from: it gets every way out the player's own
 -- spot has, and the extras are joined to one another directly (walking, or flying where it's allowed).
-function Journey:Build(ctx, start, extras)
+-- tripOnly: the session is for a trip to its extras alone, so the ground router's searches leave out the places such a
+-- trip has no use for (TravelGraph departure).
+function Journey:Build(ctx, start, extras, tripOnly)
     local graph = addon.TravelGraph:Build(ctx)
+    graph.tripOnly = tripOnly and extras and #extras > 0 or nil
     graph.phase = addon.World:LivePhases(ctx.mapArtID, ctx.questCompleted)
     graph.walkAlso = extras            -- the start's ground search prices the walks straight to them too (departure)
     if not addon.TravelGraph:AddStart(graph, ctx, start) then return nil, "nowhere" end
@@ -41,7 +44,7 @@ function Journey:Build(ctx, start, extras)
         addon.TravelGraph:AddDestination(graph, ctx, dest, start, dest.leave and linked or nil)
         if dest.leave then addon.TravelGraph:AddStart(graph, ctx, dest) end
     end
-    return { ctx = ctx, start = start, graph = graph, extras = extras }
+    return { ctx = ctx, start = start, graph = graph, extras = extras, tripOnly = tripOnly }
 end
 
 -- A "nearest ley line / convergence" pick (not the row that points to SLLCM instead, which has an action).
@@ -64,6 +67,15 @@ function Journey:ExtrasOf(entry)
         return places
     end
     return entry.dest and { entry.dest } or nil
+end
+
+-- Whether a trip to an entry goes to its one place that isn't a node, and to no node (Build's tripOnly).
+function Journey:TripOnly(entry)
+    if not entry.dest or entry.stops or leyPick(entry) then return false end
+    for _, id in ipairs(entry.nodeIDs or { entry.nodeID }) do
+        if id ~= entry.dest.id then return false end
+    end
+    return true
 end
 
 -- (A session can be told, in `returnTo`, that a round trip's way back goes to somewhere other than where it starts.)
@@ -531,7 +543,7 @@ local function freeRoute(session, goalID)
     local free = {}
     for k, v in pairs(ctx) do free[k] = v end
     free.flightUsable = anyFlight
-    session.free = session.free or Journey:Build(free, session.start, session.extras)
+    session.free = session.free or Journey:Build(free, session.start, session.extras, session.tripOnly)
     if not session.free then return nil end
     return addon.Pathfinder:FindPath(session.free.graph, session.start.id, goalID, session.free.graph.phase)
 end
@@ -718,7 +730,7 @@ end
 -- The route to a destination entry from where the player is now (nil if there is none). yield: as for PlanEntry.
 function Journey:PlanFromHere(entry, returnTo, yield)
     local start = addon:GetPlayerStart()
-    local session = start and self:Build(addon:GetPlayerContext(), start, self:ExtrasOf(entry))
+    local session = start and self:Build(addon:GetPlayerContext(), start, self:ExtrasOf(entry), self:TripOnly(entry))
     if session then session.returnTo = returnTo end
     return session and self:PlanEntry(session, entry, yield) or nil
 end
@@ -748,7 +760,7 @@ function Journey:PlanFromFlight(entry, returnTo, fromID, stops)
     -- The way on starts at the flight master it lands at, as if the player stood there.
     local start = { id = "LANDING_" .. landing.id, mapID = landing.mapID, x = landing.x, y = landing.y,
                     floorContainer = World:GetNodeContainer(landing.id) }
-    local session = self:Build(addon:GetPlayerContext(), start, self:ExtrasOf(entry))
+    local session = self:Build(addon:GetPlayerContext(), start, self:ExtrasOf(entry), self:TripOnly(entry))
     if not session then return nil end
     session.returnTo = returnTo
     local raw, at = {}, fromID

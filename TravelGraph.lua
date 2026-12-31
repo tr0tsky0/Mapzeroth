@@ -737,7 +737,8 @@ end
 function TravelGraph:Build(ctx)
     local World = addon.World
     local adjacency = {}
-    local arrive = {}        -- nodes a trip can come to other than by walking inside their zone (AddDestination)
+    -- Nodes a trip can come to (AddDestination), and leave from (departure), other than by walking inside their zone.
+    local arrive, depart = {}, {}
 
     local function link(from, to, cost, method, source, overridesPhase, inPhase, iconSource, yards)
         local list = adjacency[from]
@@ -745,7 +746,7 @@ function TravelGraph:Build(ctx)
             list = {}
             adjacency[from] = list
         end
-        arrive[to] = true
+        arrive[to], depart[from] = true, true
         list[#list + 1] = {
             from = from, to = to, cost = cost, method = method,
             source = source, overridesPhase = overridesPhase, inPhase = inPhase, iconSource = iconSource,
@@ -827,7 +828,7 @@ function TravelGraph:Build(ctx)
 
     -- Teleports and the like: available from wherever the player stands.
     local anywhere = {}
-    if ghost then return { adjacency = adjacency, anywhere = anywhere, arrive = arrive } end
+    if ghost then return { adjacency = adjacency, anywhere = anywhere, arrive = arrive, depart = depart } end
     -- Places of the player's own an ability lands at (the spot they bound at when no inn of ours is there, their camp).
     local landings, own = addon:OwnPlaces(ctx), {}
     for _, place in ipairs(landings) do own[place.id] = true end
@@ -854,7 +855,7 @@ function TravelGraph:Build(ctx)
         if container then departure(adjacency, ctx, landing, container) end
     end
 
-    return { adjacency = adjacency, anywhere = anywhere, arrive = arrive }
+    return { adjacency = adjacency, anywhere = anywhere, arrive = arrive, depart = depart }
 end
 
 -- Adds the player's own position to a graph as a node that can only be left: it walks to
@@ -977,14 +978,16 @@ function TravelGraph:AddStart(graph, ctx, start)
     local container = pin and pin.container or start.floorContainer      -- the level the player is on (Floor.lua)
         or addon.World:GetContainerForMap(start.mapID, graph.phase, start.x, start.y)
     if not container then return false end
-    return departure(graph.adjacency, ctx, start, container, graph.phase, graph.walkAlso)
+    return departure(graph.adjacency, ctx, start, container, graph.phase, graph.walkAlso, graph.tripOnly and graph.depart)
 end
 
 -- Every way out of a place a trip leaves from (the player's spot, or the inn the hearthstone lands at): a walk
 -- to each node of its container, and in the open where flying is allowed a flight to any outdoor node in range.
 -- also: places (a trip's destinations, Journey:Build) the ground router's search from here prices along, for
 -- AddDestination's walk straight there; no edge to them is made here.
-departure = function(adjacency, ctx, start, container, phases, also)
+-- leaving (a trip to its extras alone): the nodes something other than a walk leaves from. Only those and the gates to
+-- other zones are asked for, and none further off than a lone destination in this zone (NavGround places.enough).
+departure = function(adjacency, ctx, start, container, phases, also, leaving)
     local speed, icon = addon:GetGroundSpeed(container, ctx)
     local list = adjacency[start.id]
     if not list then list = {}; adjacency[start.id] = list end
@@ -994,6 +997,13 @@ departure = function(adjacency, ctx, start, container, phases, also)
     end
     local only = {}
     if acrossBorders(start, ctx) then
+        if leaving then
+            local out = {}
+            for _, node in ipairs(nodes) do
+                if leaving[node.id] or addon.NavGround.Gate(node.id) then out[#out + 1] = node end
+            end
+            nodes = out
+        end
         -- the destinations in this container are priced in full, as their nodes are (one search for both, where
         -- AddDestination's walk from the start was a search of its own); the rest, over a zone border, only up to a
         -- detour (NavGround:WalkPrices capFrom)
@@ -1003,6 +1013,7 @@ departure = function(adjacency, ctx, start, container, phases, also)
                 only[place] = true
                 if World:GetContainerForMap(place.mapID, phases, place.x, place.y) == container then
                     nodes[#nodes + 1] = place
+                    if leaving and #also == 1 then nodes.enough = #nodes end
                 else
                     beyond[#beyond + 1] = place
                 end

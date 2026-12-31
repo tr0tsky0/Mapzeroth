@@ -145,6 +145,35 @@ check(asked({ spot("FAR", 3000), far = "border" }) == 3000, "over a border, 3,00
 check(asked({ spot("FAR", NG.FAR + 100), far = "border" }) == nil, "not past FAR")
 check(asked({ spot("TAXI_9", 3000) }) == 3000, "a flight master 3,000 yd off")
 
+-- A trip to one place: the search stops there (places.enough). What it didn't reach is answered for that trip, and asked
+-- for again by any other.
+do
+    fresh()
+    local straight, stopAt = NG.OneToMany, nil
+    NG.OneToMany = function(self, c, from, targets, opts)
+        local out = straight(self, c, from, targets, opts)
+        stopAt = opts.enough
+        if stopAt then for i, r in ipairs(out) do if r.cost > out[stopAt].cost then out[i] = { status = "noroute" } end end end
+        return out
+    end
+    local near, far, there = spot("TAXI_1", 200), spot("TAXI_2", 1500), spot("WAYPOINT_A", 900)
+    local function ask(enough) return NG:WalkPrices(ctx, spot("YOU_1", 0), { near, far, there, enough = enough }) end
+    ask(3)
+    NG:Drain()
+    local got = ask(3)
+    check(stopAt == 3 and got and got[1] == 200 and got[2] == nil and got[3] == 900, "stopped at the place it goes to")
+    NG:Drain()
+    check(searches == 1, "and not asked again: " .. searches)
+    check(NG:WalkPrices(ctx, spot("YOU_1", 0), { near })[1] == 200, "what it did reach answers for others")
+    check(NG:WalkPrices(ctx, spot("YOU_1", 0), { near, far }) == nil, "what it didn't is asked for without that place")
+    NG:Drain()
+    check(NG:WalkPrices(ctx, spot("YOU_1", 0), { near, far })[2] == 1500, "and answered")
+    NG.OneToMany = straight
+end
+check(Journey:TripOnly({ dest = { id = "W" }, nodeID = "W", nodeIDs = { "W" } })
+    and not Journey:TripOnly({ dest = { id = "W" }, nodeIDs = { "W", "INN_1" } }) and not Journey:TripOnly({ nodeID = "INN_1" })
+    and not Journey:TripOnly({ dest = { id = "W" }, stops = {} }), "a trip to one place that isn't a node")
+
 -- Riding on an epic mount (14 yd a second): each re-plan asks for prices from where the player is. They come in and are
 -- used at the next one, so it ends there.
 fresh()
