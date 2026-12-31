@@ -925,8 +925,9 @@ end
 
 -- The route to a destination, worked out now, from where the player is now. A tour (entry.stops) takes many searches:
 -- it is planned over several frames (MultiRoute:Run), saying so meanwhile. onReady(plan) (optional) is called once the
--- route is on the panel (plan nil when there is none).
-function Panel:ShowRoute(entry, onReady)
+-- route is on the panel (plan nil when there is none). again: the same route, for new answers (GroundReady).
+function Panel:ShowRoute(entry, onReady, again)
+    if not again and addon.NavGround and addon.NavGround.RouteShown then addon.NavGround:RouteShown() end
     -- The same route planned again while still being planned (a choice changed, the ground router's answers in): whoever
     -- asked for it is told of this one instead.
     if not onReady and entry == state.entry then onReady = state.onReady end
@@ -1076,7 +1077,12 @@ function Panel:GroundReady()
     if state.view ~= "route" or not state.entry or state.pinned or not ui or not ui.frame:IsShown() then return end
     if addon.Navigation and addon.Navigation.IsActive and addon.Navigation:IsActive() then return end
     if addon.NavGround and addon.NavGround.Trace then addon.NavGround.Trace("panel", "route planned again") end
-    self:ShowRoute(state.entry)
+    self:ShowRoute(state.entry, nil, true)
+end
+
+-- The ground router has nothing more on its way: the route shown no longer says it's still being planned.
+function Panel:GroundSettled()
+    if state.view == "route" and state.plan and ui and state.settling then self:RenderHints() end
 end
 
 function Panel:DisplayPlan(entry, plan)
@@ -1146,6 +1152,10 @@ function Panel:RenderHints()
     -- its flight hint that way).
     local hints = {}
     local function add(text) if text then hints[#hints + 1] = text end end
+    -- Walk times still being worked out: the way may yet change, so nobody should set off for its flight master.
+    local NG = addon.NavGround
+    state.settling = not state.pinned and NG and NG.Settling and NG:Active() and NG:Settling() or false
+    if state.settling then add(L["ROUTE_PLANNING"]) end
     if legs then add(fareNote) end
     add(lineNote(plan))
     if plan.dropped and #plan.dropped > 0 then add(L["ROUTE_TOUR_DROPPED"]:format(table.concat(plan.dropped, ", "))) end
