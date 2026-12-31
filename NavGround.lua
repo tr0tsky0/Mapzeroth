@@ -2847,13 +2847,16 @@ end
 -- Where a ride leaves or arrives: walks to and from these are priced past REACH in their own zone. The Hinterlands' one
 -- flight master, 2,400 yd off, was priced by way of the zone's border and lost to a walk 2.5 minutes slower (2026-12-31).
 local RIDE_PREFIXES = { "TAXI_", "DOCK_", "ZEPPELIN_", "PORTAL_", "TRAM_" }
-function NavGround.Ride(id)
+local GATE_PREFIXES = { "BORDER_", "ENTRANCE_", "PASS_", "CITY_", "UNDERCITY_" }    -- between two zones, or a zone and a city
+local function prefixed(id, prefixes)
     if type(id) ~= "string" then return false end
-    for _, p in ipairs(RIDE_PREFIXES) do
+    for _, p in ipairs(prefixes) do
         if id:sub(1, #p) == p then return true end
     end
     return false
 end
+function NavGround.Ride(id) return prefixed(id, RIDE_PREFIXES) end
+function NavGround.Gate(id) return prefixed(id, GATE_PREFIXES) end
 
 function NavGround:Active()
     return addon.RULESET == "forever" and addon.Options ~= nil and addon.Options:Get("groundRouter") == true

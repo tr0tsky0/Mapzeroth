@@ -737,6 +737,7 @@ end
 function TravelGraph:Build(ctx)
     local World = addon.World
     local adjacency = {}
+    local arrive = {}        -- nodes a trip can come to other than by walking inside their zone (AddDestination)
 
     local function link(from, to, cost, method, source, overridesPhase, inPhase, iconSource, yards)
         local list = adjacency[from]
@@ -744,6 +745,7 @@ function TravelGraph:Build(ctx)
             list = {}
             adjacency[from] = list
         end
+        arrive[to] = true
         list[#list + 1] = {
             from = from, to = to, cost = cost, method = method,
             source = source, overridesPhase = overridesPhase, inPhase = inPhase, iconSource = iconSource,
@@ -825,12 +827,13 @@ function TravelGraph:Build(ctx)
 
     -- Teleports and the like: available from wherever the player stands.
     local anywhere = {}
-    if ghost then return { adjacency = adjacency, anywhere = anywhere } end
+    if ghost then return { adjacency = adjacency, anywhere = anywhere, arrive = arrive } end
     -- Places of the player's own an ability lands at (the spot they bound at when no inn of ours is there, their camp).
     local landings, own = addon:OwnPlaces(ctx), {}
     for _, place in ipairs(landings) do own[place.id] = true end
     for _, entry in ipairs(addon:GetKnownTeleports(ctx)) do
         if World:GetNode(entry.to) or own[entry.to] then
+            arrive[entry.to] = true
             local screens = entry.loadingScreens or addon:Method(entry.method).screens
             anywhere[#anywhere + 1] = {
                 to = entry.to,
@@ -851,7 +854,7 @@ function TravelGraph:Build(ctx)
         if container then departure(adjacency, ctx, landing, container) end
     end
 
-    return { adjacency = adjacency, anywhere = anywhere }
+    return { adjacency = adjacency, anywhere = anywhere, arrive = arrive }
 end
 
 -- Adds the player's own position to a graph as a node that can only be left: it walks to
@@ -939,12 +942,13 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
         if insideCity(node) == insideCity(dest) and node.id ~= dest.id then nodes[#nodes + 1] = node end
     end
     local across = acrossBorders(dest, ctx)
-    -- A trainer or bank is a place to set out from only for a tour (it can be a stop) and a round trip's way back:
-    -- otherwise the ground router isn't asked for the walks from them.
+    -- Each walk to the destination is a search of its own, so only the places a trip comes to by something other than
+    -- a walk inside this zone (a flight, a ship, a border, a gate) are asked for: a walk through a town or a dungeon's
+    -- door is never shorter than the walk past it. A tour and a round trip's way back can set out from anywhere.
     if across and not others and not dest.id:find("^RETURN_") then
         local through = {}
         for _, node in ipairs(nodes) do
-            if not addon.NavGround.DestinationOnly(node.id) then through[#through + 1] = node end
+            if graph.arrive[node.id] or addon.NavGround.Gate(node.id) then through[#through + 1] = node end
         end
         if #through > 0 then nodes = through end
     end
