@@ -2827,7 +2827,7 @@ end
 NavGround.WALK_DETOUR = 1.5          -- a walk over a zone border (WalkPrices' capFrom) is priced up to this times its straight yards
 NavGround.REACH = 2000            -- yd: walks priced by a search only this far (pack.py's HUB_REACH)
 NavGround.FAR = 6000              -- yd: ... but the trip's own walk, start to destination, over borders this far
-NavGround.FAR_DETOUR = 3          -- ... priced up to this times its straight yards, as a ride's walk past REACH is
+NavGround.FAR_DETOUR = 5          -- ... priced up to this times its straight yards, as a ride's walk past REACH is
 NavGround.OFF_LINE = 25           -- yd off a step's line before Navigation plans again (40 felt slow to react, 2026-12-19)
 NavGround.NEAR = 60               -- yd: walk prices worked out from where the player was are used this close to it
 NavGround.NEAR_FIXED = 5          -- yd: ... and those of a place that stays put (a destination) only this close: 60 yd
