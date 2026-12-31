@@ -557,7 +557,7 @@ end
 local function spotWalks(spot, nodes, fromSpot, ctx)
     -- The ground router (development option groundRouter, NavGround.lua), where it can answer: one search to every
     -- node within its reach. Walks to the spot are priced from it (the search runs one way; drops are the difference).
-    local ground = ctx and addon.NavGround and addon.NavGround:WalkPrices(ctx, spot, nodes)
+    local ground = ctx and addon.NavGround and addon.NavGround:WalkPrices(ctx, spot, nodes, not fromSpot)
     if ground then
         local out = {}
         for i, node in ipairs(nodes) do
@@ -920,7 +920,7 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
     if not container then return flew end
     local speed, icon = addon:GetGroundSpeed(container, ctx)
     local function walk(from, groundOnly)
-        local ground = addon.NavGround and addon.NavGround:WalkPrices(ctx, from, { dest })
+        local ground = addon.NavGround and addon.NavGround:WalkPrices(ctx, from, { dest }, from ~= start)
         if ground and ground[1] then
             add(from, ground[1] / speed, "walk", icon, ground[1])
             return

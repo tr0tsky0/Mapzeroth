@@ -13,6 +13,12 @@
 ### Fixed
 - **Route to the quest you follow stays off when it's off.** For two minutes after you handed in a quest you'd routed to, the next quest you followed was routed to as well, whatever that setting said, even one that had nothing to do with the last. Now the setting always decides: Off does nothing, Ask asks, and On still carries on through a chain.
 - **The arrow keeps to your part of the route.** Where a route doubles back close to itself, as in Maraudon's caves, the arrow could follow the wrong stretch while the minimap line showed the right one. Both now start from the same spot, and a shortcut moves both.
+- **Round trips stay on the way back.** When a round trip was worked out again on its way back, by you or by itself, it sent you to the destination a second time. Now it takes you home from where you are.
+- **Trips after a corpse run.** A trip picked up again once you were alive could stop updating, or close the moment you arrived.
+- **Waiting for a boat, zeppelin or tram.** Walking away from the dock and back no longer counts as having left.
+- **Multi-stop routes stay out of your way.** Going back, or opening the editor, while one was being planned no longer brings it up over what you were doing.
+- **Search without apostrophes.** "gromgol" finds Grom'gol, and "ungoro" finds Un'Goro.
+- **Pasted coordinates with decimal commas**, such as 43,8 28,8, are read correctly.
 
 ## 2.8.0
 

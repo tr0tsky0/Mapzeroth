@@ -403,8 +403,7 @@ end
 function Guide:StartTour(fromStart)
     local g = db()
     local from = not fromStart and g.resume or nil
-    g.resume = nil
-    return self:Run(self:List(), { from = from, finished = function(how, id)
+    local started = self:Run(self:List(), { from = from, finished = function(how, id)
         local saved = db()
         saved.done = true
         if how == "combat" then
@@ -414,6 +413,12 @@ function Guide:StartTour(fromStart)
             Guide:Toast(L["GUIDE_SKIPPED"])
         end
     end })
+    if started then
+        g.resume = nil
+    elseif InCombatLockdown and InCombatLockdown() then
+        self:Toast(L["GUIDE_PAUSED"])               -- still fighting: where it stopped is kept
+    end
+    return started
 end
 
 -- The About page's button: the settings window covers the screen, so the tour starts once it closes.

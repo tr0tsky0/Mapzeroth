@@ -550,6 +550,12 @@ local function completed(step, sample)
                 state.underway = true
                 state.departedAt = sample.now
             end
+        else
+            -- Back at the dock: they had only walked about while waiting (to a vendor and back), not left.
+            local d = state.origin and distance(sample, state.origin)
+            if d and d <= DEPART_RADIUS and not arrived(step, sample) then
+                state.underway, state.departedAt = nil, nil
+            end
         end
         if (state.underway or farStart) and arrived(step, sample) then
             if state.underway then
@@ -589,7 +595,7 @@ local function buildModel(sample)
     local steps = active.steps
     if active.finished then
         return { finished = true, total = #steps, destination = active.entry and active.entry.name,
-                 dest = active.entry and active.entry.dest }
+                 dest = Navigation:TripDest() }
     end
 
     local step, state = steps[active.index], active.state
@@ -604,6 +610,13 @@ local function buildModel(sample)
 
     if kind == "walk" then
         model.distance, model.heading = walkPointer(step, sample)
+        -- The step began before its ground line was drawn: measured straight then, along the line from now on, and the
+        -- time left stood still until less of the line was left than the straight way had been.
+        local line = step.mzRoad and step.mzRoad.line
+        if line and step.mzRoad.ground and state.measuredOn ~= line then
+            state.measuredOn = line
+            state.startDistance = math.max(line.along[line.n], model.distance or 0)
+        end
         if model.distance and state.startDistance and state.startDistance > 0 then
             left = step.seconds * clamp(model.distance / state.startDistance, 0, 1)
         end
@@ -722,14 +735,35 @@ local function restOfTour(gone)
     return rest
 end
 
+-- The way back of a round trip as an entry of its own, one way, for planning again part way along it: to where the trip
+-- began, without the abilities the way there spent. tripDest: the place the trip was to (its map waypoint goes when the
+-- trip ends, as it would have).
+local function wayHome()
+    local entry, home = active.entry, active.returnTo
+    local dest = { id = "RETURN_" .. home.id, mapID = home.mapID, x = home.x, y = home.y, name = addon.L["PLACE_START"] }
+    return { name = entry.name, nodeID = dest.id, nodeIDs = { dest.id }, dest = dest, tripDest = entry.dest,
+             banned = entry.backBanned, holiday = entry.holiday, onArrive = entry.onArrive }
+end
+
 -- What to plan again from where the player is now, to carry on the trip: the destination entry (for a tour, the stops
--- still to come, less any whose place id is in `gone`) and where a round trip goes back to. Nil when no trip is being
--- followed. Leaves the trip as it is.
+-- still to come, less any whose place id is in `gone`; for a round trip on its way back, that way alone) and where a
+-- round trip goes back to. Nil when no trip is being followed. Leaves the trip as it is.
 function Navigation:ReplanTarget(gone)
     if not active or active.finished then return nil end
     local entry = active.entry
-    if entry and entry.stops and active.legs then entry = restOfTour(gone) end
+    if entry and entry.stops and active.legs then
+        entry = restOfTour(gone)
+    elseif entry and active.returnTo and active.legs and (active.legOf[active.index] or 1) > 1 then
+        return wayHome()
+    end
     return entry, active.returnTo
+end
+
+-- The place of its own (a map waypoint, a quest's spot) the trip was started to, or nil: on a round trip's way back
+-- too, where ReplanTarget's entry goes home.
+function Navigation:TripDest()
+    local entry = active and active.entry
+    return entry and (entry.tripDest or entry.dest)
 end
 
 -- For a tour of TomTom's waypoints (entry.tomtom): the place ids of its stops still to come that are not in `present`

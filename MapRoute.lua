@@ -58,6 +58,7 @@ function MapRoute.GroundDrawn(step)
     if g and priced and priced > 0 and step.seconds and not g.retimed then
         g.retimed = true
         local before = step.seconds
+        step.plannedSeconds = before             -- as the planner priced it (Navigator:Refine compares plans by it)
         step.seconds = step.seconds * g.seconds * addon.NavGround.RUN / priced
         if addon.Panel and addon.Panel.StepRetimed then addon.Panel:StepRetimed(step, step.seconds - before) end
     end

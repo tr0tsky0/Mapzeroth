@@ -129,6 +129,11 @@ do
     local loose = MR.ParseWay("/way 12.5, 40 Somewhere\n  #85 50 50\nnot a point", 1)
     check(#loose == 2 and loose[1].mapID == 1 and loose[1].y == 0.4 and loose[2].mapID == 85 and loose[2].name == nil,
         "the map and name may be left out, and commas are fine")
+    local european = MR.ParseWay("/way #1 43,8 28,8 Spot\n/way #1 43,28 Two\n/way #1 43, 28")
+    check(#european == 3 and math.abs(european[1].x - 0.438) < 1e-9 and math.abs(european[1].y - 0.288) < 1e-9
+        and european[1].name == "Spot", "decimal commas are read as decimal points")
+    check(european[2].x == 0.43 and european[2].y == 0.28 and european[2].name == "Two" and european[3].y == 0.28,
+        "a comma between two whole numbers still parts them")
     local _, rejected = MR.ParseWay("/way #1 north\n/way #1 1 2", nil)
     check(#rejected == 1, "a line with no coordinates is reported")
 end
