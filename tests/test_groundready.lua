@@ -126,6 +126,13 @@ do
     addon.Options:Set("groundRough", "any")
 end
 
+-- Past its reach a walk is only priced when it is the one straight to the trip's own place.
+fresh()
+check(NG:WalkPrices(ctx, spot("YOU_1", 0), { spot("FAR", 3000) }) == nil and NG:Pending() == 0, "3,000 yd: not asked")
+NG:WalkPrices(ctx, spot("YOU_1", 0), { spot("FAR", 3000), far = true })
+NG:Drain()
+check((NG:WalkPrices(ctx, spot("YOU_1", 0), { spot("FAR", 3000), far = true }) or {})[1] == 3000, "but straight there it is")
+
 -- Riding on an epic mount (14 yd a second): each re-plan asks for prices from where the player is. They come in and are
 -- used at the next one, so it ends there.
 fresh()

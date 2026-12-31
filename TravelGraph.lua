@@ -919,8 +919,11 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
 
     if not container then return flew end
     local speed, icon = addon:GetGroundSpeed(container, ctx)
+    -- Inside one zone it is asked however far it is (places.far): beyond its reach the straight line's estimate, down to
+    -- a quarter of the way's real length over mountains, beat every flight.
     local function walk(from, groundOnly)
-        local ground = addon.NavGround and addon.NavGround:WalkPrices(ctx, from, { dest }, from ~= start)
+        local ground = addon.NavGround and addon.NavGround:WalkPrices(ctx, from,
+            { dest, far = not groundOnly }, from ~= start)
         if ground and ground[1] then
             add(from, ground[1] / speed, "walk", icon, ground[1])
             return

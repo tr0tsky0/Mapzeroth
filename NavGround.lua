@@ -3038,6 +3038,7 @@ function NavGround:WalkPrices(ctx, from, places, fixed, into)
     if not c then return nil end
     local targets, ids = {}, {}
     local r2 = self.REACH * self.REACH
+    -- places.far: priced past REACH too (one search to one place, AddDestination's walk straight there).
     -- places.capFrom: the places from this index on (destinations over a zone border, TravelGraph departure) are
     -- priced only up to WALK_DETOUR times their straight distance: one over a ridge, reached only the long way round,
     -- would keep the search going over half the zone; the trip goes through the nodes between instead
@@ -3046,7 +3047,7 @@ function NavGround:WalkPrices(ctx, from, places, fixed, into)
         local x, y, inst = worldOf(p)
         if x and inst == c.instance then x, y = hubSpot(c, p, x, y) end
         local d2 = x and inst == c.instance and (x - fx) ^ 2 + (y - fy) ^ 2
-        if d2 and d2 <= r2 then
+        if d2 and (d2 <= r2 or places.far) then
             targets[#targets + 1] = { x, y }
             ids[#ids + 1] = p.id or (x .. "," .. y)
             if places.capFrom and i >= places.capFrom then
