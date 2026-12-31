@@ -150,9 +150,11 @@ end
 -- An inn is somewhere to arrive, never a waypoint on the way to somewhere else: the geometry only leads into it,
 -- from the nodes of its own container, and it takes no part in the fly mesh (hundreds of them would triple the
 -- edges for nothing). The one inn a trip leaves from, where the hearthstone lands, gets its ways out per context
--- (TravelGraph:Build, as the player's own spot does).
+-- (TravelGraph:Build, as the player's own spot does). Repairers, vendors and trade suppliers (Forever) likewise: some 475
+-- of them, and nobody walks from one to the next.
+local LEAF = { inn = true, repair = true, vendor = true, trade = true }
 local function isLeaf(node)
-    return node.kind == "inn"
+    return LEAF[node.kind] == true
 end
 
 local departure     -- (below, with AddStart) every way out of a place a trip leaves from
@@ -212,7 +214,7 @@ local function buildStaticGeometry(opts)
         list[#list + 1] = { to, dtf, kind, fast }
     end
 
-    -- Walking: every pair of nodes in one container (into an inn only, never out of one or between two).
+    -- Walking: every pair of nodes in one container (into an inn or a vendor only, never out of one or between two).
     local cutOff = {}           -- pairs blocked ground leaves no way between: { a, b, straight yards, leafA, leafB }
     local allPairs = {}         -- every pair walked between, the same way
     World:ForEachContainer(function(container)
@@ -451,7 +453,7 @@ local function unpackGeometry(packed)
     local fasts = pairs_(packed.walkFast)
     -- A walk priced differently the other way (a drop, down only): row { low, high, dtf, ... } gives high to low.
     local backs, backFasts = pairs_(packed.walkBack), pairs_(packed.walkBackFast)
-    -- Each pair is stored once and mirrored here, except out of an inn: the geometry only leads into one (isLeaf).
+    -- Each pair is stored once and mirrored here, except out of an inn or a vendor: the geometry only leads into one (isLeaf).
     local World = addon.World
     local leaf = {}
     for _, id in ipairs(ids) do leaf[id] = isLeaf(World:GetNode(id)) end

@@ -278,6 +278,7 @@ addon:RegisterLocale("enUS", {
     PICK_REAGENT      = "Reagent Vendor",
     PICK_VENDOR       = "Vendor",
     PICK_REPAIR       = "Repairs",
+    PICK_TRADE        = "Trade Supplies",
     PICK_POISON       = "Poison Vendor",
     PICK_RIDING       = "Riding Trainer",
     PICK_INN          = "Innkeeper",

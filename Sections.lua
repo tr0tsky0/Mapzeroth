@@ -96,10 +96,12 @@ end
 local SERVICE_PICKS = {
     { kind = "reagent", key = "reagent", label = "PICK_REAGENT", group = "vendors", notClass = "ROGUE" },
     { kind = "reagent", key = "poison", label = "PICK_POISON", group = "vendors", class = "ROGUE" },
-    -- Anyone who buys what's in the bags: every repairer, reagent vendor and innkeeper does, as well as the plain
-    -- vendors. Offered where the dataset has vendors of its own to add to (Forever).
+    -- Anyone who buys what's in the bags: every repairer, reagent vendor, trade supplier and innkeeper does, as well
+    -- as the plain vendors. Offered where the dataset has vendors of its own to add to (Forever).
     { kind = "vendor", key = "vendor", label = "PICK_VENDOR", group = "vendors" },
     { kind = "repair", key = "repair", label = "PICK_REPAIR", group = "vendors" },
+    -- Every seller of tradeskill materials and recipes, whatever the profession.
+    { kind = "trade", key = "trade", label = "PICK_TRADE", group = "vendors" },
     { kind = "inn", key = "inn", label = "PICK_INN", group = "vendors" },
     { kind = "auction", key = "auction", label = "PICK_AUCTION", group = "other" },
     { kind = "bank", key = "bank", label = "PICK_BANK", group = "other" },
@@ -107,7 +109,7 @@ local SERVICE_PICKS = {
 }
 
 -- The other kinds of node a pick also takes.
-local ALSO = { vendor = { "repair", "reagent", "inn" } }
+local ALSO = { vendor = { "repair", "reagent", "trade", "inn" } }
 
 local function forClass(service, class)
     return (not service.class or service.class == class) and (not service.notClass or service.notClass ~= class)
@@ -332,11 +334,11 @@ function Sections:Build(entries, ctx, waypoint, tomtomCount, quest)
     addon.World:ForEachNode(function(node)
         local kind = node.kind
         local wanted
-        if kind == "stable" or kind == "reagent" or kind == "repair" or kind == "vendor" then
+        if kind == "stable" or kind == "reagent" or kind == "repair" or kind == "vendor" or kind == "trade" then
             wanted = addon.Relevance:IsRelevant(node, ctx)
         elseif kind == "inn" or kind == "bank" or kind == "auction" then wanted = oursAt(node, ctx.faction) end
         if wanted then note(services, kind, node.id) end
-        if (kind == "repair" or kind == "vendor") and wanted
+        if (kind == "repair" or kind == "vendor" or kind == "trade") and wanted
             or kind == "inn" and wanted
             or kind == "reagent" and addon.Relevance:ServesFaction(node, ctx.faction) then
             note(sells, kind, node.id)

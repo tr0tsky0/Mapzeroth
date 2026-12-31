@@ -48,13 +48,13 @@ EXTRA_CONTAINERS = {2521: "zephras_isle.zephras_isle"}
 
 KINDS = {"innkeepers.tsv": "inn", "bankers.tsv": "bank", "auctioneers.tsv": "auction",
          "battlemasters.tsv": "battlemaster", "stable_masters.tsv": "stable", "reagent_vendors.tsv": "reagent",
-         "repairers.tsv": "repair", "vendors.tsv": "vendor"}
+         "repairers.tsv": "repair", "vendors.tsv": "vendor", "trade_suppliers.tsv": "trade"}
 TRAINER_FILES = ["class_trainers.tsv", "class_trainers_towns.tsv", "class_trainers_worldmap.tsv",
                  "weapon_riding_trainers.tsv", "pet_trainers.tsv", "demon_trainers.tsv",
                  "profession_trainers.tsv"]
 PREFIX = {"inn": "INN", "bank": "BANK", "auction": "AUCTION", "trainer": "TRAINER",
           "battlemaster": "BATTLEMASTER", "stable": "STABLE", "entrance": "ENTRANCE", "reagent": "REAGENT",
-          "repair": "REPAIR", "vendor": "VENDOR",
+          "repair": "REPAIR", "vendor": "VENDOR", "trade": "TRADE",
           "book": "BOOK", "rankquest": "RANKQUEST"}
 # Where a profession rank no trainer teaches comes from (rank_sources.tsv, from Wowhead Forever's item and quest
 # pages): a vendor of the rank's book (kind "book") or the giver of the rank's quest (kind "rankquest").

@@ -77,6 +77,7 @@ addon:RegisterLocale("enUS", {
     NODE_KIND_REAGENT = "%s Reagent Vendor",
     NODE_KIND_REPAIR  = "%s Repairer",
     NODE_KIND_VENDOR  = "%s Vendor",
+    NODE_KIND_TRADE   = "%s Trade Supplier",
     NODE_KIND_POISON  = "%s Poison Vendor",
     NODE_KIND_ENTRANCE = "%s Entrance",
     NODE_KIND_LEYLINE  = "%s Ley Line",

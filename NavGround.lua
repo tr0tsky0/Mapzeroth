@@ -2870,8 +2870,8 @@ NavGround.PRICE_CACHE = 24        -- walk-price answers kept
 NavGround.REPLAN_GAP = 5          -- s: at most one re-plan for new ground answers this often
 
 -- Nodes only ever walked to, never through, with the ground router on (pack.py's DEST_PREFIXES: not hubs).
-local DEST_PREFIXES = { "TRAINER", "BANK", "AUCTION", "BATTLEMASTER", "BOOK", "REAGENT", "REPAIR", "STABLE", "RANKQUEST",
-                        "MANKRIKS" }
+local DEST_PREFIXES = { "TRAINER", "BANK", "AUCTION", "BATTLEMASTER", "BOOK", "REAGENT", "REPAIR", "VENDOR", "TRADE",
+                        "STABLE", "RANKQUEST", "MANKRIKS" }
 function NavGround.DestinationOnly(id)
     if type(id) ~= "string" then return false end
     for _, p in ipairs(DEST_PREFIXES) do

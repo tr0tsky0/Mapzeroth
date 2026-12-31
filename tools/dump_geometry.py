@@ -3,7 +3,7 @@ game. Run it after any change to nodes or containers, and for Forever after anyt
 (gen_roads.py), blocked ground and trails (roads/gen_blocked.py), drops (roads/gen_drops.py) or RoadNet.lua. Walks are
 priced both ways (a drop goes down only), so this takes about twice as long as it did before drops.
 
-    python tools/dump_geometry.py            # Forever: Data/Forever/Geometry.lua, about 2 minutes; reads
+    python tools/dump_geometry.py            # Forever: Data/Forever/Geometry.lua, about 12 minutes, one process per container; reads
                                              # D:\\World of Warcraft (product wowf) for the map table
     python tools/dump_geometry.py --modern   # Retail: Data/Modern/Geometry.lua, from tools/modern_source (no client)
 
@@ -22,6 +22,7 @@ import os
 import struct
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -71,7 +72,7 @@ def whole_map(bounds):
 
 
 LUA = r"""
-local bounds = ...
+local bounds, only = ...
 C_Map = C_Map or {}
 -- The first (smallest) assignment of the map covering the spot places it: map x runs across world Y, map y across X.
 C_Map.GetWorldPosFromMapPos = function(mapID, v)
@@ -88,6 +89,13 @@ C_TaxiMap = C_TaxiMap or { GetTaxiNodesForMap = function() return {} end }
 addon.World:Build()
 local nodeCount = 0
 addon.World:ForEachNode(function() nodeCount = nodeCount + 1 end)
+-- One container's walks (its nodes only: the walking pass never joins two), or with none given the flights and gates.
+if only ~= nil then
+    local each = addon.World.ForEachContainer
+    addon.World.ForEachContainer = function(self, fn)
+        each(self, function(container) if container.path == only then fn(container) end end)
+    end
+end
 local ratios = {}
 local geometry = addon.TravelGraph:BuildFreshGeometry({ roads = true, ratios = ratios })
 -- Flattened for Python: { from, to, dtf, kind, fast, ... } and { mapID, ratio, ... }. dtf -1: no way (Safest);
@@ -95,6 +103,7 @@ local geometry = addon.TravelGraph:BuildFreshGeometry({ roads = true, ratios = r
 local edges, r = {}, {}
 for from, list in pairs(geometry) do
     for _, e in ipairs(list) do
+        if (e[3] == "walk") ~= (only ~= "") then e = { from, 0, "skip" } end   -- another part writes it
         local fast = e[4]
         if fast == nil then fast = -2 elseif fast == false then fast = -1 end
         edges[#edges + 1] = from; edges[#edges + 1] = e[1]; edges[#edges + 1] = e[2] or -1; edges[#edges + 1] = e[3]
@@ -213,21 +222,42 @@ def node_points():
     return out
 
 
+CONTAINERS = """
+addon.World:Build()
+local out = {}
+addon.World:ForEachContainer(function(c) out[#out + 1] = { c.path, #c.nodes } end)
+return out
+"""
+
+
+def part(job):
+    """One container's walks, or for the path "" the flights and gates: (node count, edges, ratios)."""
+    modern, path, maps = job
+    lua = harness.new_runtime(modern=modern)
+    bounds = lua.table_from({m: lua.table_from([lua.table_from(list(r)) for r in rows]) for m, rows in maps.items()})
+    node_count, flat, flat_ratios = lua.execute(LUA, bounds, path)
+    flat, flat_ratios = list(flat.values()), list(flat_ratios.values())
+    edges = [tuple(flat[k:k + 5]) for k in range(0, len(flat), 5)]
+    return node_count, [e for e in edges if e[3] != "skip"], flat_ratios
+
+
 def main():
     modern = sys.argv[1:] == ["--modern"]
     if sys.argv[1:] and not modern:
         raise SystemExit("usage: python tools/dump_geometry.py [--modern]")
     game, out = GAMES[modern]
     t0 = time.time()
+    bounds = modern_map_bounds() if modern else whole_map(map_bounds())
     lua = harness.new_runtime(modern=modern)
-    bounds = lua.table_from({m: lua.table_from([lua.table_from(list(r)) for r in rows])
-                             for m, rows in (modern_map_bounds() if modern else whole_map(map_bounds())).items()})
-    node_count, flat, flat_ratios = lua.execute(LUA, bounds)
-    flat, flat_ratios = list(flat.values()), list(flat_ratios.values())
-    edges = [tuple(flat[k:k + 5]) for k in range(0, len(flat), 5)]
-    ratios = {}
-    for k in range(0, len(flat_ratios), 2):
-        ratios.setdefault(int(flat_ratios[k]), []).append(flat_ratios[k + 1])
+    containers = [(c[1], c[2]) for c in lua.execute(CONTAINERS).values()]
+    # the biggest first, so none is left running alone at the end
+    paths = [""] + [path for path, n in sorted(containers, key=lambda c: -c[1]) if n > 1]
+    edges, ratios = [], {}
+    with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
+        for node_count, some, flat_ratios in pool.map(part, [(modern, path, bounds) for path in paths]):
+            edges += some
+            for k in range(0, len(flat_ratios), 2):
+                ratios.setdefault(int(flat_ratios[k]), []).append(flat_ratios[k + 1])
     nodes, pairs, maps = write(game, out, node_count, edges, ratios)
     print("wrote %s: %d nodes, %d node pairs, %d map factors (%.0fs)"
           % (os.path.relpath(out, REPO), nodes, pairs, maps, time.time() - t0))

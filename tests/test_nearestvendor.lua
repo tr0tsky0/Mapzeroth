@@ -47,7 +47,8 @@ for _, section in ipairs(addon.Sections:Build(addon.Destinations:Build(ctx), ctx
 end
 check(vendors, "a Vendor pick")
 
-for _, spot in ipairs({ { 0.300, 0.627 }, { 0.280, 0.640 } }) do      -- where Shaun stood, and 17 yd back
+-- Where Shaun stood, and 17 yd back, where a plain vendor is nearer still.
+for _, spot in ipairs({ { 0.300, 0.627, "REPAIR_5106" }, { 0.280, 0.640, "VENDOR_5109" } }) do
     local start = { id = "YOU_TEST" .. spot[1], mapID = 1455, x = spot[1], y = spot[2] }
     addon.Journey:Build(ctx, start)                                     -- asks; answered at once (NG.sync)
     local t = os.clock()
@@ -55,6 +56,6 @@ for _, spot in ipairs({ { 0.300, 0.627 }, { 0.280, 0.640 } }) do      -- where S
     local session = addon.Journey:Build(ctx, start)
     if os.getenv("VERBOSE_MS") then print("build ms", (os.clock() - t) * 1000) end
     local id, seconds = addon.Journey:Nearest(session, vendors)
-    check(id == "REPAIR_5106", ("from %.1f, %.1f: the armory's repairers, not %s"):format(spot[1] * 100, spot[2] * 100, id))
-    check(seconds < 12, "70 yd of walking: " .. seconds)
+    check(id == spot[3], ("from %.1f, %.1f: %s, not %s"):format(spot[1] * 100, spot[2] * 100, spot[3], id))
+    check(seconds < 12, "at most 70 yd of walking: " .. seconds)
 end

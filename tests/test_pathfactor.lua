@@ -17,7 +17,7 @@ check(addon.PathFactors[1458] == 1.9, "Undercity is 1.9")
 -- A map with no factor falls back to the default: two places inside Darnassus, on its own map.
 local c, d
 addon.World:ForEachNode(function(n)
-    if n.mapID == 1457 then
+    if n.mapID == 1457 and n.kind ~= "inn" and n.kind ~= "repair" and n.kind ~= "vendor" and n.kind ~= "trade" then  -- (those have no way out)
         if not c then c = n elseif not d then d = n end
     end
 end)
