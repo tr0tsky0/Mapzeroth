@@ -233,6 +233,7 @@ addon:RegisterLocale("deDE", {
     EDIT_SAVE         = "Speichern",
     EDIT_DELETE       = "Löschen",
     EDIT_DELETE_CONFIRM = "Löschen?",
+    EDIT_UNREAD       = "%d Zeilen konnten nicht gelesen werden. Sie bleiben mit ? markiert erhalten: korrigiere oder lösche sie.",
     ROUTE_UNNAMED     = "Meine Route",
     TOUR_PASTED       = "Eingefügte Koordinaten",
     TOUR_TOMTOM       = "TomTom-Wegpunkte",

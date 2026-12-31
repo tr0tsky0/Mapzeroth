@@ -231,6 +231,7 @@ addon:RegisterLocale("zhCN", {
     EDIT_SAVE         = "保存",
     EDIT_DELETE       = "删除",
     EDIT_DELETE_CONFIRM = "确定删除？",
+    EDIT_UNREAD       = "有 %d 行无法读取。已保留并以 ? 标记，请修正或删除。",
     ROUTE_UNNAMED     = "我的路线",
     TOUR_PASTED       = "粘贴的坐标",
     TOUR_TOMTOM       = "TomTom 路点",

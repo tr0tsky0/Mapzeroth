@@ -231,6 +231,7 @@ addon:RegisterLocale("zhTW", {
     EDIT_SAVE         = "儲存",
     EDIT_DELETE       = "刪除",
     EDIT_DELETE_CONFIRM = "確定刪除？",
+    EDIT_UNREAD       = "有 %d 行無法讀取。已保留並以 ? 標記，請修正或刪除。",
     ROUTE_UNNAMED     = "我的路線",
     TOUR_PASTED       = "貼上的座標",
     TOUR_TOMTOM       = "TomTom 路徑點",

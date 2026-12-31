@@ -232,6 +232,7 @@ local strings = {
     EDIT_SAVE         = "Guardar",
     EDIT_DELETE       = "Borrar",
     EDIT_DELETE_CONFIRM = "¿Borrar?",
+    EDIT_UNREAD       = "No se pudieron leer %d líneas. Se conservan marcadas con ?: corrígelas o bórralas.",
     ROUTE_UNNAMED     = "Mi ruta",
     TOUR_PASTED       = "Coordenadas pegadas",
     TOUR_TOMTOM       = "Puntos de TomTom",

@@ -232,6 +232,7 @@ addon:RegisterLocale("koKR", {
     EDIT_SAVE         = "저장",
     EDIT_DELETE       = "삭제",
     EDIT_DELETE_CONFIRM = "삭제할까요?",
+    EDIT_UNREAD       = "%d줄을 읽을 수 없습니다. ?로 표시해 남겨 두었으니 고치거나 삭제하세요.",
     ROUTE_UNNAMED     = "내 경로",
     TOUR_PASTED       = "붙여넣은 좌표",
     TOUR_TOMTOM       = "TomTom 웨이포인트",

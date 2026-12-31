@@ -231,6 +231,7 @@ addon:RegisterLocale("ptBR", {
     EDIT_SAVE         = "Salvar",
     EDIT_DELETE       = "Excluir",
     EDIT_DELETE_CONFIRM = "Excluir?",
+    EDIT_UNREAD       = "%d linhas não puderam ser lidas. Elas ficam guardadas, marcadas com ?: corrija ou exclua.",
     ROUTE_UNNAMED     = "Minha rota",
     TOUR_PASTED       = "Coordenadas coladas",
     TOUR_TOMTOM       = "Pontos do TomTom",

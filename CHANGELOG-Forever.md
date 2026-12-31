@@ -26,6 +26,7 @@
 - **Long walks inside one zone are timed properly.** Past 2,000 yards, a walk's time was a guess from the straight line until its route was drawn, and over mountains it could come out several times too short and beat a quicker flight.
 - **Enter picks what you clicked.** Pressing Enter in the search box after clicking a result went to the first one in the list.
 - **Planning settings apply to the route on show.** Changing the loading screen, cooldown or flight point settings works the route out again, as the other planning settings did.
+- **Saving a route keeps every line.** A line that couldn't be read used to be deleted when you saved. Now it stays, marked with ?, and the editor says how many there are, so you can put them right.
 
 ## 2.1.0
 

@@ -232,6 +232,7 @@ addon:RegisterLocale("frFR", {
     EDIT_SAVE         = "Enregistrer",
     EDIT_DELETE       = "Supprimer",
     EDIT_DELETE_CONFIRM = "Supprimer ?",
+    EDIT_UNREAD       = "%d lignes n'ont pas pu être lues. Elles sont conservées, marquées d'un ? : corrigez-les ou supprimez-les.",
     ROUTE_UNNAMED     = "Mon itinéraire",
     TOUR_PASTED       = "Coordonnées collées",
     TOUR_TOMTOM       = "Points TomTom",

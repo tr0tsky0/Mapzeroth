@@ -252,6 +252,7 @@ addon:RegisterLocale("enUS", {
     EDIT_SAVE         = "Save",
     EDIT_DELETE       = "Delete",
     EDIT_DELETE_CONFIRM = "Delete?",
+    EDIT_UNREAD       = "%d lines couldn't be read. They're kept, marked with ?: fix or delete them.",
     ROUTE_UNNAMED     = "My route",
     TOUR_PASTED       = "Pasted coordinates",
     TOUR_TOMTOM       = "TomTom waypoints",

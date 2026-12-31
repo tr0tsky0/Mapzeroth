@@ -136,6 +136,12 @@ do
         "a comma between two whole numbers still parts them")
     local _, rejected = MR.ParseWay("/way #1 north\n/way #1 1 2", nil)
     check(#rejected == 1, "a line with no coordinates is reported")
+    local _, _, lines = MR.ParseWay("/way #1 north\n/way #1 1 2 Spot\nDay two")
+    local kept = MR.WayText(lines)
+    check(kept == "? /way #1 north\n/way #1 1 2 Spot\n? Day two", "unread lines are kept in place, marked: " .. kept)
+    local again, stillBad, sameLines = MR.ParseWay(kept)
+    check(#again == 1 and #stillBad == 2 and MR.WayText(sameLines) == kept, "and stay as they are, marked once")
+    check(#MR.ParseWay((kept:gsub("north", "3 4"))) == 2, "put right, a marked line is read")
 end
 
 -- 3. The tours.

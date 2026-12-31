@@ -233,6 +233,7 @@ addon:RegisterLocale("ruRU", {
     EDIT_SAVE         = "Сохранить",
     EDIT_DELETE       = "Удалить",
     EDIT_DELETE_CONFIRM = "Удалить?",
+    EDIT_UNREAD       = "Не удалось прочитать строк: %d. Они сохранены с пометкой ?: исправьте или удалите их.",
     ROUTE_UNNAMED     = "Мой маршрут",
     TOUR_PASTED       = "Вставленные координаты",
     TOUR_TOMTOM       = "Точки TomTom",

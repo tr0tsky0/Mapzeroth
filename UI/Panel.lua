@@ -279,9 +279,9 @@ local function build(parent)
     ui.editHint:SetWidth(INNER - 20)
     ui.editHint:SetWordWrap(true)
     ui.editHint:SetText(L["PASTE_PROMPT"])
-    ui.editArea.edit:SetScript("OnTextChanged", function(self)
+    ui.editArea.edit:SetScript("OnTextChanged", function(self, typed)
         ui.editHint:SetShown(self:GetText() == "")
-        ui.editStatus:SetText("")
+        if typed then ui.editStatus:SetText("") end      -- not for the text the editor opens with, which may have a note
     end)
     ui.editArea.edit:SetScript("OnEscapePressed", function() Panel:CloseEditor() end)
     ui.editStatus = Theme:Text(ui.editor, "warn")
@@ -1270,7 +1270,7 @@ end
 -- name none. With no coordinates in it, the box says so and stays open.
 function Panel:RoutePasted(text)
     local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-    local points, bad = addon.MultiRoute.ParseWay(text, here, function(name) return addon:MapByName(name) end)
+    local points, bad, lines = addon.MultiRoute.ParseWay(text, here, function(name) return addon:MapByName(name) end)
     if #points == 0 then
         ui.pasteStatus:SetText(L["PASTE_NONE"])
         ui.pasteInOrder:Hide()
@@ -1278,17 +1278,18 @@ function Panel:RoutePasted(text)
     end
     state.pasteOpen = nil
     ui.pasteArea.edit:ClearFocus()
-    self:RouteTour(L["TOUR_PASTED"], points, #bad)
+    self:RouteTour(L["TOUR_PASTED"], points, #bad, nil, nil, nil, lines)
 end
 
 -- A tour through points ({ mapID, x, y, name }: pasted /way lines, TomTom's waypoints, a saved route), planned and
 -- shown like any route. unread: how many pasted lines couldn't be read (a note under the route says so). routeID: the
 -- saved route it is (its route view then offers Edit, not Save). tomtom: TomTom's waypoints (a trip of them can drop
--- the stops deleted in TomTom: Navigator:CheckTomTom).
-function Panel:RouteTour(name, points, unread, routeID, holiday, tomtom)
+-- the stops deleted in TomTom: Navigator:CheckTomTom). lines: the points with the unread lines among them (ParseWay),
+-- for the editor to keep.
+function Panel:RouteTour(name, points, unread, routeID, holiday, tomtom, lines)
     local entry = addon.MultiRoute:Entry(name, points, holiday ~= nil)    -- a holiday's stops are in the past
     entry.unread, entry.routeID, entry.holiday = unread, routeID, holiday     -- holiday: drawn in its look (Theme)
-    entry.tomtom = tomtom or nil
+    entry.tomtom, entry.lines = tomtom or nil, lines
     self:ShowRoute(entry)
 end
 
@@ -1427,9 +1428,11 @@ function Panel:OpenEditor(routeID)
     setStatus(nil)
     ui.editTitle:SetText(L[route and "EDIT_TITLE" or "EDIT_TITLE_NEW"])
     ui.editName:SetText(route and route.name or entry.name or "")
-    ui.editArea.edit:SetText(route and route.way or addon.MultiRoute.WayText(entry.points or {}))
+    local way = route and route.way or addon.MultiRoute.WayText(entry.lines or entry.points or {})
+    ui.editArea.edit:SetText(way)
     ui.editArea.scroll:SetVerticalScroll(0)
-    ui.editStatus:SetText("")
+    local _, bad = addon.MultiRoute.ParseWay(way)
+    ui.editStatus:SetText(#bad > 0 and L["EDIT_UNREAD"]:format(#bad) or "")
     ui.editDelete:SetShown(route ~= nil)
     ui.editDelete.label:SetText(L["EDIT_DELETE"])
     state.confirmDelete = nil
@@ -1456,19 +1459,19 @@ end
 -- Saves what is in the editor (a new route, or over the one being edited) and plans it, unless it was opened from a
 -- planned tour and its stops are as they were (only the name changed): then that plan stays, as there's nothing new
 -- to plan. The lines are saved as read, each with its map, so a line that named none (the player's map) or a zone by
--- name is the same wherever it is used.
+-- name is the same wherever it is used. Lines that couldn't be read are kept too, marked (MultiRoute.WayText).
 function Panel:SaveEditor()
     local editing = state.editing
     if not editing then return end
     local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-    local points, bad = addon.MultiRoute.ParseWay(ui.editArea.edit:GetText(), here, function(name) return addon:MapByName(name) end)
+    local points, bad, lines = addon.MultiRoute.ParseWay(ui.editArea.edit:GetText(), here, function(name) return addon:MapByName(name) end)
     if #points == 0 then
         ui.editStatus:SetText(L["PASTE_NONE"])
         return
     end
     local name = (ui.editName:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then name = L["ROUTE_UNNAMED"] end
-    local id = addon.MultiRoute:SaveRoute(editing.routeID, name, addon.MultiRoute.WayText(points))
+    local id = addon.MultiRoute:SaveRoute(editing.routeID, name, addon.MultiRoute.WayText(lines))
     local saved = addon.MultiRoute:FindRoute(id)
     if saved and editing.entry and editing.entry.inOrder ~= nil then saved.inOrder = editing.entry.inOrder end
     state.editing, state.confirmDelete = nil, nil
@@ -1481,7 +1484,7 @@ function Panel:SaveEditor()
         editing.entry.name, editing.entry.routeID = name, id
         self:DisplayPlan(editing.entry, editing.plan)  -- the same stops: the plan it had
     elseif editing.entry then
-        self:RouteTour(name, points, #bad, id)      -- saved from a route: planned again as saved
+        self:RouteTour(name, points, #bad, id, nil, nil, lines)      -- saved from a route: planned again as saved
     else
         ui.editor:Hide()
         self:Query(ui.search:GetText())            -- edited from the list: back to it

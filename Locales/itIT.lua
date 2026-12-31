@@ -232,6 +232,7 @@ addon:RegisterLocale("itIT", {
     EDIT_SAVE         = "Salva",
     EDIT_DELETE       = "Elimina",
     EDIT_DELETE_CONFIRM = "Eliminare?",
+    EDIT_UNREAD       = "Impossibile leggere %d righe. Restano, segnate con ?: correggile o eliminale.",
     ROUTE_UNNAMED     = "Il mio percorso",
     TOUR_PASTED       = "Coordinate incollate",
     TOUR_TOMTOM       = "Waypoint TomTom",
