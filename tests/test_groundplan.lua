@@ -48,7 +48,7 @@ local function plan(from, goal)
     -- game plans again when they're in
     local p
     for _ = 1, 2 do
-        local session = addon.Journey:Build(ctx, start, extras)
+        local session = addon.Journey:Build(ctx, start, extras, true)
         p = session and addon.Journey:Plan(session, "WAYPOINT_TEST")
     end
     return p

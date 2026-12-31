@@ -2022,7 +2022,7 @@ capped = function(self, instance, a, targets, opts)
     local stats = self.lastStats
     local o = {}
     for k, v in pairs(opts) do o[k] = v end
-    o.mode, o.noCap = "fastest", true
+    o.mode, o.noCap, o.enough = "fastest", true, nil
     if o.zs then
         o.zs = {}
         for k, i in ipairs(idx) do o.zs[k] = opts.zs[i] end
@@ -2343,8 +2343,10 @@ oneToMany = function(self, instance, a, targets, opts)
         return m
     end
     if caps then capLimit = capsLeft() end
+    local enough = opts.enough               -- target i: when it's reached, so is everything wanted (WalkPrices)
     while H.n > 0 do
         local key, d, u = H:pop()
+        if enough and best[enough] and key >= best[enough][1] then break end
         if caps and key > capLimit then
             capLimit = capsLeft()
             if key > capLimit then break end
@@ -2632,7 +2634,7 @@ end
 local function quickestOpts(opts)
     local o = {}
     for k, v in pairs(opts) do o[k] = v end
-    o.mode, o.rough = "fastest", 0
+    o.mode, o.rough, o.enough = "fastest", 0, nil
     return o
 end
 
@@ -2847,13 +2849,16 @@ end
 -- Where a ride leaves or arrives: walks to and from these are priced past REACH in their own zone. The Hinterlands' one
 -- flight master, 2,400 yd off, was priced by way of the zone's border and lost to a walk 2.5 minutes slower (2026-12-31).
 local RIDE_PREFIXES = { "TAXI_", "DOCK_", "ZEPPELIN_", "PORTAL_", "TRAM_" }
-function NavGround.Ride(id)
+local GATE_PREFIXES = { "BORDER_", "ENTRANCE_", "PASS_", "CITY_", "UNDERCITY_" }    -- between two zones, or a zone and a city
+local function prefixed(id, prefixes)
     if type(id) ~= "string" then return false end
-    for _, p in ipairs(RIDE_PREFIXES) do
+    for _, p in ipairs(prefixes) do
         if id:sub(1, #p) == p then return true end
     end
     return false
 end
+function NavGround.Ride(id) return prefixed(id, RIDE_PREFIXES) end
+function NavGround.Gate(id) return prefixed(id, GATE_PREFIXES) end
 
 function NavGround:Active()
     return addon.RULESET == "forever" and addon.Options ~= nil and addon.Options:Get("groundRouter") == true
@@ -3075,8 +3080,15 @@ function NavGround:PricesInto(c, to, froms, ids, opts)
     return out
 end
 local function covers(e, ids)
+    local stopped                       -- whether the place its search stopped at is asked for
     for _, id in ipairs(ids) do
         if not e.asked[id] then return false end
+        if id == e.enough then stopped = true end
+    end
+    if e.enough and not stopped then
+        for _, id in ipairs(ids) do
+            if not (e.prices and e.prices[id]) then return false end
+        end
     end
     return true
 end
@@ -3092,7 +3104,9 @@ function NavGround:WalkPrices(ctx, from, places, fixed, into)
     -- places.capFrom: the places from this index on (destinations over a zone border, TravelGraph departure) are
     -- priced only up to WALK_DETOUR times their straight distance: one over a ridge, reached only the long way round,
     -- would keep the search going over half the zone; the trip goes through the nodes between instead
-    local caps, anyCap = {}, false
+    -- places.enough: once the place at this index is reached the search stops: anywhere further off is no use on the way
+    -- to it, and counts as answered for a question with that place in it
+    local caps, anyCap, enough = {}, false, nil
     for i, p in ipairs(places) do
         local x, y, inst = worldOf(p)
         if x and inst == c.instance then x, y = hubSpot(c, p, x, y) end
@@ -3102,6 +3116,7 @@ function NavGround:WalkPrices(ctx, from, places, fixed, into)
         if d2 and (not over or ride or places.far == true or (places.far and d2 <= f2)) then
             targets[#targets + 1] = { x, y }
             ids[#ids + 1] = p.id or (x .. "," .. y)
+            if places.enough == i then enough = #ids end
             if places.capFrom and i >= places.capFrom then
                 caps[#targets] = self.WALK_DETOUR * math.max(sqrt(d2), self.NEAR)
                 anyCap = true
@@ -3134,9 +3149,9 @@ function NavGround:WalkPrices(ctx, from, places, fixed, into)
     end
     local asked = {}
     for _, id in ipairs(ids) do asked[id] = true end
-    local job = { sig = sig, x = fx, y = fy, asked = asked }
+    local job = { sig = sig, x = fx, y = fy, asked = asked, enough = enough and ids[enough] }
     pricePending[#pricePending + 1] = job
-    opts.searchOnly = true
+    opts.searchOnly, opts.enough = true, enough
     if anyCap then opts.caps = caps end
     local function finish(res)
         for k, e in ipairs(pricePending) do
@@ -3150,7 +3165,7 @@ function NavGround:WalkPrices(ctx, from, places, fixed, into)
         for k, r in ipairs(res) do
             if r.status == "ok" then prices[ids[k]] = r.cost end
         end
-        priceCache[#priceCache + 1] = { sig = sig, x = fx, y = fy, prices = prices, asked = asked }
+        priceCache[#priceCache + 1] = { sig = sig, x = fx, y = fy, prices = prices, asked = asked, enough = job.enough }
         if #priceCache > self.PRICE_CACHE then table.remove(priceCache, 1) end
         self:Ready()
     end

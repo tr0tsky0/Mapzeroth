@@ -950,7 +950,7 @@ function Panel:ShowRoute(entry, onReady)
     local ctx = addon:GetPlayerContext()
     state.ctx = ctx
     local start = addon:GetPlayerStart()
-    local session = start and Journey:Build(ctx, start, Journey:ExtrasOf(entry))
+    local session = start and Journey:Build(ctx, start, Journey:ExtrasOf(entry), Journey:TripOnly(entry))
     ui.status:ClearAllPoints()
     ui.status:SetPoint("TOPLEFT", PAD, -(LIST_TOP + 74))
     if not session then
