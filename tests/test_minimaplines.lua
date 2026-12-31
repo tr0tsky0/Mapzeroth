@@ -288,6 +288,43 @@ MinimapLines.state.frame._scripts.OnEvent(nil, "MINIMAP_UPDATE_ZOOM")      -- th
 check(nudges == 0, "and its echo a moment later doesn't nudge again")
 MinimapLines.state.frame._scripts.OnEvent(nil, "ZONE_CHANGED_NEW_AREA")
 check(nudges == 2, "a new zone always looks again")
+
+-- A client that says how far the minimap sees is asked, and the player's zoom is never touched.
+local viewYards = 60
+C_Minimap = { GetViewRadius = function() return viewYards end }
+nudges = 0
+zoomEvent()
+MinimapLines.state.frame._scripts.OnEvent(nil, "ZONE_CHANGED_NEW_AREA")
+MinimapLines:Update()
+check(nudges == 0 and zoom == 2, "asked for its view radius, the client's zoom isn't nudged: " .. nudges)
+local across, _, measured = MinimapLines:YardsAcross()
+check(across == 120 and measured == true, "the minimap spans twice its view radius: " .. tostring(across))
+viewYards = 400                                          -- the scale changes with no event (through a door)
+MinimapLines:Update()
+minX, maxX, minY, maxY = extent()
+check(math.abs(maxY - 170 / 800 * 140) < 0.5, "the next redraw is at the new scale, with no event: " .. maxY)
+check(nudges == 0, "still without a nudge")
+-- It stops saying (a secret, zero, an error): the zoom scales again, looked for once.
+local SECRET = 12345
+issecretvalue = function(v) return v == SECRET end
+mode, viewYards = "indoor", SECRET
+cvars.minimapZoom, cvars.minimapInsideZoom = "1", "2"
+MinimapLines:Update()
+MinimapLines:Update()
+across, _, measured = MinimapLines:YardsAcross()
+check(nudges == 2 and across == 180 and measured == false, "a secret radius: nudged once, indoors at zoom 2 is 180 yards: "
+    .. nudges .. ", " .. tostring(across))
+issecretvalue = nil
+viewYards = 0
+check(MinimapLines:YardsAcross() == 180, "zero isn't a radius")
+C_Minimap.GetViewRadius = function() error("not now") end
+check(MinimapLines:YardsAcross() == 180, "nor is an error")
+C_Minimap.GetViewRadius = nil
+check(MinimapLines:YardsAcross() == 180, "and a client without the call uses the zoom scales")
+C_Minimap = nil
+zoom, mode = 2, "outdoor"
+cvars.minimapZoom, cvars.minimapInsideZoom = "2", "1"
+zoomEvent()
 Minimap.SetZoom = inner
 followsAtOnce = true
 MinimapLines:Update()

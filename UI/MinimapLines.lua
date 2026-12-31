@@ -7,9 +7,10 @@ local addonName, addon = ...
 --
 -- The minimap is a window on the world, centred on the player, north up unless the player has set it to rotate:
 -- round, unless a minimap addon has made it square or square in some corners (it says so through the global
--- GetMinimapShape(), as minimap buttons read it). How many yards it spans depends on its zoom and on whether the player is indoors (the client
--- has separate zoom scales for each, and no call to ask which, so it is found by nudging the zoom and seeing
--- which of its two settings follows, falling back to IsIndoors()). Each piece of the route is worked out in yards on the
+-- GetMinimapShape(), as minimap buttons read it). How many yards it spans depends on its zoom and on whether the player is indoors: the
+-- client says (C_Minimap.GetViewRadius()). One that doesn't has separate zoom scales for each and no call to ask which,
+-- so there it is found by nudging the zoom and seeing which of its two settings follows, falling back to IsIndoors().
+-- Each piece of the route is worked out in yards on the
 -- map the player is on, with how far along it each point is (so the dots stay put on the ground as the player
 -- moves), and every 0.1 s its runs are shifted to the player, turned if the minimap rotates, scaled to pixels
 -- and clipped to its shape. A marker past the rim isn't shown (the navigator's arrow already points the way).
@@ -22,7 +23,7 @@ addon.MinimapLines = MinimapLines
 local Theme = addon.Theme
 local MapRoute = addon.MapRoute
 
--- How many yards the minimap spans across, by zoom level (0 furthest out).
+-- How many yards the minimap spans across, by zoom level (0 furthest out), for when the client doesn't say.
 local SIZES = {
     indoor = { [0] = 300, 240, 180, 120, 80, 50 },
     outdoor = { [0] = 466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 3, 200, 133 + 1 / 3 },
@@ -50,7 +51,16 @@ local function enabled()
     return addon.Options:Get("showRouteOnMinimap")
 end
 
--- Find out whether the minimap is on its indoor or outdoor zoom scale (see the top of the file). The client
+-- How many yards the client says the minimap shows from its centre to its rim, or nil when it doesn't say (no such call,
+-- a secret, nothing yet).
+local function viewRadius()
+    if not (C_Minimap and type(C_Minimap.GetViewRadius) == "function") then return nil end
+    local ok, yards = pcall(C_Minimap.GetViewRadius)
+    if not ok or type(yards) ~= "number" or (issecretvalue and issecretvalue(yards)) or yards <= 0 then return nil end
+    return yards
+end
+
+-- Without viewRadius: find out whether the minimap is on its indoor or outdoor zoom scale (see the top of the file). The client
 -- keeps one zoom setting (CVar) for each and changes the one for the mode it is in when the zoom changes,
 -- so: nudge the zoom to a level neither setting has, see which setting followed, and put it back. If neither
 -- did (a client that updates them later), the game's own IsIndoors() decides, and failing that, outdoors.
@@ -60,7 +70,10 @@ end
 local ECHO_SECONDS = 1
 local nudging, lastNudge = false, nil       -- lastNudge = { at, zoom, outdoor, indoor } as the last nudge left them
 local function refreshIndoors(force)
-    if nudging or not (GetCVar and Minimap.SetZoom) then return end
+    if nudging then return end
+    state.measured = viewRadius() ~= nil
+    if state.measured then return end          -- the client says: the player's zoom is left alone
+    if not (GetCVar and Minimap.SetZoom) then return end
     local zoom = Minimap:GetZoom()
     local outdoorBefore, indoorBefore = tonumber(GetCVar("minimapZoom")), tonumber(GetCVar("minimapInsideZoom"))
     local now = GetTime and GetTime() or 0
@@ -94,14 +107,20 @@ local function refreshIndoors(force)
 end
 
 local function yardsAcross()
+    local radius = viewRadius()
+    if radius then return radius * 2 end
+    if state.measured then refreshIndoors(true) end       -- it said until now, so the scale was never looked for
     local scale = SIZES[state.indoors and "indoor" or "outdoor"]
     return scale[Minimap:GetZoom()] or scale[3]
 end
 
--- How many yards the minimap spans now, and whether that is taken from the indoor scale (for the tools).
+-- How many yards the minimap spans now, whether that is taken from the indoor scale, and whether the client said it
+-- itself, in which case neither scale was used (for the tools).
 function MinimapLines:YardsAcross()
     if not self:IsAvailable() then return nil end
-    return yardsAcross(), state.indoors
+    local across = yardsAcross()
+    local measured = viewRadius() ~= nil
+    return across, not measured and state.indoors, measured
 end
 
 -- The zoom and zone events only matter while a trip is drawn: listen for them then, and not the rest of the session.
