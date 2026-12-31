@@ -5,10 +5,7 @@ local addonName, addon = ...
 -- minimap and the world map all show where to go next. Get near it and it moves on; a new step moves it at once.
 -- Addons can't draw on the ground, so a string of pins is the nearest thing to a line on it.
 --
--- Forever never shows the game's in-world marker (its target state reads Invalid and the frame stays at alpha 0), so
--- there our own beacon rides the game's navigation frame (C_Navigation.GetFrame: the engine keeps it on the tracked
--- spot's screen position). Not when another addon already draws one there: Daylight UI's quest marker hides the game's
--- pieces (their alpha 0) and draws any tracked waypoint itself.
+-- Forever never shows the game's in-world marker, so there only the maps show the pin.
 --
 -- The rules:
 -- * The waypoint is only set or cleared while the world map is closed. The client fires USER_WAYPOINT_UPDATED inside
@@ -33,7 +30,6 @@ RoutePin.FAR = 110          -- yards: farther than this (left behind, or the pla
 RoutePin.SAME = 5           -- yards: a spot this close to the pin is the pin
 RoutePin.SAME_UNITS = 0.002 -- map units, the same for a waypoint read back (the client may round what it stores)
 RoutePin.SETTLE = 5         -- seconds after login or /reload before a leftover pin is taken down
-RoutePin.BEACON = 44        -- pixels, our in-world beacon
 
 local ours          -- { map, x, y }: the waypoint set here, still on the map (or about to be)
 local trip          -- the trip being pinned: { saved = the player's waypoint to put back, quest, yielded, step, finished }
@@ -179,7 +175,6 @@ function RoutePin:Release()
     local t = trip
     trip = nil
     unpin(not t.finished and t.saved or nil, t.quest)
-    RoutePin:UpdateBeacon()
 end
 
 -- A trip to `dest` is over: it got there, or the player stopped it (UI/Navigator.lua, whether or not the setting is on).
@@ -240,7 +235,6 @@ function RoutePin:OnTrip(model)
         ours = nil
         store(nil)
         trip.yielded = true
-        RoutePin:UpdateBeacon()
         return
     end
     local sample = addon.Navigation:Sample()
@@ -260,7 +254,6 @@ function RoutePin:OnTrip(model)
         trip.first = nil
         trip.step = stepIndex
     end
-    RoutePin:UpdateBeacon()
 end
 
 -- After login or a /reload (Core.lua): a pin of ours left on the map, with no trip to follow, comes down.
@@ -273,75 +266,6 @@ function RoutePin:Init()
         ours = { map = left.map, x = left.x, y = left.y }
         unpin(nil, nil)
     end)
-end
-
--- ---------------------------------------------------------------------------------------
--- Our beacon on the game's navigation frame (Forever, where the game's own marker doesn't show).
-
-local beacon, holder
-
--- Someone draws the tracked spot already: the game (its frame shown, as on retail) or another addon (the game's
--- pieces hidden, as Daylight UI's marker does).
-local function drawnElsewhere()
-    local game = _G.SuperTrackedFrame
-    if type(game) ~= "table" or type(game.GetAlpha) ~= "function" then return false end
-    if game:IsShown() and game:GetAlpha() > 0.05 then return true end
-    local icon = game.Icon
-    return type(icon) == "table" and type(icon.GetAlpha) == "function" and icon:GetAlpha() == 0
-end
-
-local function beaconFrame()
-    if beacon then return beacon end
-    holder = CreateFrame("Frame", nil, UIParent)
-    holder:SetSize(1, 1)
-    holder:SetFrameStrata("BACKGROUND")
-    holder:EnableMouse(false)
-    beacon = addon.Theme:Beacon(holder)
-    beacon:SetSize(RoutePin.BEACON, RoutePin.BEACON)
-    beacon:SetPoint("CENTER", holder, "CENTER")
-    holder:SetScript("OnUpdate", function() RoutePin:PlaceBeacon() end)
-    holder:Hide()
-    return beacon
-end
-
--- Each frame while it shows: on the navigation frame, hidden off-screen or where something else draws the spot.
-function RoutePin:PlaceBeacon()
-    local nav = call("C_Navigation", "GetFrame")
-    local valid = call("C_Navigation", "HasValidScreenPosition")
-    local clamped = call("C_Navigation", "WasClampedToScreen")
-    if not (nav and valid == true and clamped ~= true and ours) or drawnElsewhere()
-        or call("C_SuperTrack", "IsSuperTrackingUserWaypoint") ~= true then
-        beacon:SetAlpha(0)
-        return
-    end
-    holder:ClearAllPoints()
-    holder:SetPoint("CENTER", nav, "CENTER")
-    local d = call("C_Navigation", "GetDistance")
-    local a = 1
-    if type(d) == "number" and not (issecretvalue and issecretvalue(d)) and d < RoutePin.NEAR then
-        a = math.max(0.3, d / RoutePin.NEAR)
-    end
-    beacon:SetAlpha(a)
-end
-
--- Shown while a trip has a pin of ours on the map; painted the current step's colour.
-function RoutePin:UpdateBeacon()
-    local on = trip ~= nil and not trip.yielded and ours ~= nil and C_Navigation ~= nil and C_Navigation.GetFrame ~= nil
-    if not on then
-        if holder then holder:Hide() end
-        return
-    end
-    local b = beaconFrame()
-    local plan = addon.Navigation:CurrentPlan()
-    local model = addon.Navigation:Model()
-    if plan and model and model.index and addon.RouteLines and addon.RouteLines.CurrentColor then
-        b:Paint(addon.RouteLines.CurrentColor(plan, model.index))
-    else
-        b:Paint(addon.Theme:MapColor("foot"))
-    end
-    b:SetMoving(addon.Theme:MotionOn())
-    b:Show()
-    holder:Show()
 end
 
 addon.Options:OnChange(function(key)
