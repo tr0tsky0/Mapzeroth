@@ -69,6 +69,7 @@ addon.DEFAULT_REAGENT_SAVING = 120
 -- from Stormwind Keep to the Trade District inn for the auction house, a short walk, leaving it on cooldown for
 -- when it matters. Short cooldowns (class teleports, a minute) are left alone. Rides on the ability's bias like
 -- the reagent saving, so the route's time stays true. The player can change it (Options.lua: cooldownSaving).
+-- The default is Forever's; Retail's is shorter (below, once the game is known).
 addon.DEFAULT_COOLDOWN_SAVING = 180
 addon.COOLDOWN_SAVING_FROM = 600
 
@@ -139,3 +140,7 @@ function addon:GetRuleset(override)
 end
 
 addon.RULESET = addon:GetRuleset()
+
+-- Retail trips are minutes long and players carry many teleports, so 3 minutes shut too many of them out: a Stormwind
+-- cloak lost to a route by the Timeless Isle and a flight, 2 minutes 20 longer (a player's report, 2026-12-28).
+if addon.RULESET == "modern" then addon.DEFAULT_COOLDOWN_SAVING = 120 end

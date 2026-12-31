@@ -2329,8 +2329,9 @@ do
     Options:Set("autoQuestRoute", "off")
 
     -- A chain (seen in game, quests 1243 -> 1244): the quest followed on is handed in at its NPC, the pick goes, and the
-    -- next quest is picked before the game has a spot for it. It waits for one, then routes, autoQuestRoute off or not.
-    local inLog, q126 = { [125] = true }, nil
+    -- next quest is picked before the game has a spot for it. The setting decides, as for any quest picked: "on" waits
+    -- for the spot, then routes; "ask" asks then; "off" does nothing (a player's report, 2026-12-28).
+    local inLog, q126 = {}, nil
     local onMap = C_QuestLog.GetQuestsOnMap
     C_QuestLog.GetLogIndexForQuestID = function(id) return inLog[id] and 1 or nil end
     C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 125 and not inLog[125] end
@@ -2339,33 +2340,49 @@ do
         if q126 then list[#list + 1] = { questID = 126, x = q126[1], y = q126[2] } end
         return list
     end
-    Options:Set("autoQuestRoute", "on")
-    followed = 0
-    WP:OnQuestChanged()
-    followed = 125
-    WP:OnQuestChanged()
-    check(Nav:IsActive(), "chain: routed to the first quest")
-    arrive()
-    addon.Navigator:Stop()
-    Options:Set("autoQuestRoute", "off")
-    inLog[125] = nil                                      -- handed in
-    followed = 0
-    WP:OnQuestChanged()
-    WP:OnQuestSpotChanged()
-    inLog[126], followed = true, 126                      -- the next one, accepted: no spot yet
-    WP:OnQuestChanged()
-    check(not Nav:IsActive() and select(2, WP:Following()) ~= nil, "chain: the next quest waits for its spot")
-    q126 = { 0.2, 0.3 }
-    WP:OnQuestSpotChanged()
-    check(destX() and math.abs(destX() - 0.2) < 1e-6, "chain: its spot came, routed there (setting off)")
-    check(WP:Following() and WP:Following().questID == 126, "chain: and that one is followed on in turn")
+    -- Routed to 125 and there, 125 handed in, then 126 picked with no spot yet. `late`: 126 is picked before the log
+    -- drops 125.
+    local function chain(mode, late)
+        Nav:Stop()
+        inLog, q126 = { [125] = true }, nil
+        Options:Set("autoQuestRoute", "on")
+        followed = 0
+        WP:OnQuestChanged()
+        followed = 125
+        WP:OnQuestChanged()
+        check(Nav:IsActive(), "chain: routed to the first quest")
+        arrive()
+        addon.Navigator:Stop()
+        Options:Set("autoQuestRoute", mode)
+        inLog[125], inLog[126] = nil, true                -- handed in
+        if not late then
+            followed = 0
+            WP:OnQuestChanged()
+            WP:OnQuestSpotChanged()
+        end
+        followed = 126                                    -- the next one, accepted: no spot yet
+        WP:OnQuestChanged()
+    end
+    for _, late in ipairs({ false, true }) do
+        chain("on", late)
+        check(not Nav:IsActive() and select(2, WP:Following()) ~= nil, "chain, on: the next quest waits for its spot")
+        q126 = { 0.2, 0.3 }
+        WP:OnQuestSpotChanged()
+        check(destX() and math.abs(destX() - 0.2) < 1e-6, "chain, on: its spot came, routed there")
+        check(WP:Following() and WP:Following().questID == 126, "chain, on: and that one is followed on in turn")
+        chain("off", late)
+        check(WP:Following() == nil and select(2, WP:Following()) == nil, "chain, off: nothing waits")
+        q126 = { 0.2, 0.3 }
+        WP:OnQuestSpotChanged()
+        check(not Nav:IsActive() and not WP:IsShown(), "chain, off: the next quest isn't routed to")
+        chain("ask", late)
+        q126 = { 0.2, 0.3 }
+        WP:OnQuestSpotChanged()
+        check(not Nav:IsActive() and WP:IsQuestShown(), "chain, ask: the next quest is asked about, not routed to")
+        WP:Answer("later")
+    end
     Nav:Stop()
-    -- Abandoned instead of handed in: the next quest picked is left to the setting (off: nothing).
-    inLog[126] = nil
-    WP:OnQuestSpotChanged()
-    followed = 124
-    WP:OnQuestChanged()
-    check(not Nav:IsActive() and not WP:IsShown(), "chain: after an abandon, the next pick is the setting's")
+    Options:Set("autoQuestRoute", "off")
     C_QuestLog.GetQuestsOnMap = onMap
 
     C_SuperTrack, C_QuestLog, GetQuestUiMapID = realTrack, realLog, realUiMap

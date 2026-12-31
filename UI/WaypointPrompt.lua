@@ -32,9 +32,7 @@ local ready = false             -- past login: before that, a waypoint is the on
 local lastSpot, lastAt          -- the place last asked about or routed to from here, and when (GetTime)
 local following                 -- { questID, spot }: the quest a trip was started to, carried on to its next spot
 local waiting                   -- { questID, mode, at }: a quest picked before the game has its spot (just accepted)
-local handedInAt                -- when the quest followed on was handed in (GetTime): the next one picked carries on
 local WAIT = 30                 -- seconds a picked quest with no spot yet is waited for
-local CHAIN = 120               -- seconds after a hand-in that the next quest picked is routed to as that one was
 
 local function build()
     ui = {}
@@ -254,24 +252,12 @@ function WaypointPrompt:OnQuestChanged()
     seenQuest = questID
     -- Another quest: that one is let go. None for a moment (the game can drop the pick as a step changes) keeps it,
     -- so the same quest picked again still goes on.
-    if following and questID and following.questID ~= questID then
-        -- Picked before the log said the last one was handed in: still the next of the chain.
-        local log = C_QuestLog
-        if log and log.IsQuestFlaggedCompleted and log.IsQuestFlaggedCompleted(following.questID) then
-            handedInAt = GetTime()
-        end
-        following = nil
-    end
+    if following and questID and following.questID ~= questID then following = nil end
     if waiting and questID and waiting.questID ~= questID then waiting = nil end
     -- The quest followed on, picked again: routed on only if its spot has moved.
     if following and questID then self:OnQuestSpotChanged() return end
     if self:IsQuestShown() and not (questID == nil and sameSpot(ui.spot, addon:GetWaypoint())) then self:Hide() end
     local mode = addon.Options:Get("autoQuestRoute")
-    -- The next quest of a chain, picked soon after the one followed on was handed in: routed to as that one was.
-    if questID and handedInAt then
-        if GetTime() - handedInAt <= CHAIN then mode = "on" end
-        handedInAt = nil
-    end
     if not (questID and ready) or mode == "off" or headingToQuest(questID) then return end
     self:PickQuest(questID, mode)
 end
@@ -311,9 +297,9 @@ function WaypointPrompt:OnTripStarted(entry)
     end
 end
 
--- The quest followed on and the spot last routed to ({ questID, spot }), or nil; the quest waiting for its spot; when
--- the one followed was handed in. For tests and /mzr questfollow.
-function WaypointPrompt:Following() return following, waiting, handedInAt end
+-- The quest followed on and the spot last routed to ({ questID, spot }), or nil; the quest waiting for its spot.
+-- For tests and /mzr questfollow.
+function WaypointPrompt:Following() return following, waiting end
 
 -- The trip was stopped by the player (Navigator:Stop on the way, not on arriving): a quest's stops being followed on.
 function WaypointPrompt:OnTripStopped(entry)
@@ -339,8 +325,8 @@ function WaypointPrompt:OnQuestSpotChanged()
     if not following then return end
     local log = C_QuestLog
     if log and log.GetLogIndexForQuestID and not log.GetLogIndexForQuestID(following.questID) then
-        -- Handed in: the next quest picked carries on (OnQuestChanged). Abandoned: that's the end of it.
-        if log.IsQuestFlaggedCompleted and log.IsQuestFlaggedCompleted(following.questID) then handedInAt = GetTime() end
+        -- Handed in or abandoned: that's the end of it. The next quest picked is up to the setting (OnQuestChanged),
+        -- however soon it comes: a hand-in once made it "on" for 2 minutes, which routed players who had it off.
         following = nil
         return
     end

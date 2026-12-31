@@ -297,6 +297,7 @@ addon:RegisterLocale("itIT", {
     TIP_TOUR_TOMTOM   = "Visita i tuoi punti TomTom nell'ordine più rapido. Togli la spunta a quelli da saltare.",
     TIP_TOUR_PASTE    = "Incolla coordinate /way e Mapzeroth le visita tutte nell'ordine più rapido.",
     CMD_HELP          = "Mapzeroth: /mapzeroth mostra o nasconde la finestra, /mapzeroth find [luogo] apre la ricerca rapida, /mapzeroth settings apre le impostazioni, /mapzeroth tour avvia il tour guidato.",
+    WAY_UNREAD        = "Mapzeroth non è riuscito a leggerlo. Usa /way 43.8 28.8 o /way Durotar 43.8 28.8, seguito da un nome se vuoi.",
     REPORT_TITLE      = "Rapporto sul percorso",
     REPORT_COPY       = "Premi Ctrl+C per copiare il rapporto, poi incollalo dove segnali il percorso.",
     MINIMAP_TIP_TOGGLE   = "Clic sinistro: mostra o nascondi la finestra",

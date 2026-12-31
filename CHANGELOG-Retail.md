@@ -3,12 +3,15 @@
 ## Unreleased
 
 ### Added
+- **/way without TomTom.** Type `/way 43.8 28.8` for a spot in the zone you're in, or `/way Durotar 43.8 28.8 Zunta` for another, and the route starts. A macro of several `/way` lines plans one trip through all of them. With TomTom or another addon using `/way`, it stays theirs.
 - **Just the arrow.** The trip window has a minimize button that swaps it for the arrow on its own, near the middle of the screen, while you're on foot. Clicks go straight through the arrow. Point at it for a small button: click to bring the window back, drag to move the arrow. The window comes back by itself for steps with nothing to point at, such as a flight or a hearthstone to use.
 
 ### Changed
+- **Teleport items are used for shorter savings.** A hearthstone, city cloak or other long cooldown now needs to save 2 minutes, not 3, before a route uses it, so a cloak to Stormwind is no longer passed over for a longer way there. If you've set Least time saved to use a long cooldown yourself, yours stays.
 - **Your map waypoint goes with its route.** Stopping a route to the waypoint you set on the map now clears the waypoint too, as arriving already did. One you've since set somewhere else stays. With the map open, it goes when you close the map.
 
 ### Fixed
+- **Route to the quest you follow stays off when it's off.** For two minutes after you handed in a quest you'd routed to, the next quest you followed was routed to as well, whatever that setting said, even one that had nothing to do with the last. Now the setting always decides: Off does nothing, Ask asks, and On still carries on through a chain.
 - **The arrow keeps to your part of the route.** Where a route doubles back close to itself, as in Maraudon's caves, the arrow could follow the wrong stretch while the minimap line showed the right one. Both now start from the same spot, and a shortcut moves both.
 - **Round trips stay on the way back.** When a round trip was worked out again on its way back, by you or by itself, it sent you to the destination a second time. Now it takes you home from where you are.
 - **Trips after a corpse run.** A trip picked up again once you were alive could stop updating, or close the moment you arrived.
