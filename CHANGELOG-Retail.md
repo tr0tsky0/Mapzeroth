@@ -19,6 +19,8 @@
 - **Multi-stop routes stay out of your way.** Going back, or opening the editor, while one was being planned no longer brings it up over what you were doing.
 - **Search without apostrophes.** "gromgol" finds Grom'gol, and "ungoro" finds Un'Goro.
 - **Pasted coordinates with decimal commas**, such as 43,8 28,8, are read correctly.
+- **Enter picks what you clicked.** Pressing Enter in the search box after clicking a result went to the first one in the list.
+- **Planning settings apply to the route on show.** Changing the loading screen, cooldown or flight point settings works the route out again, as the other planning settings did.
 
 ## 2.8.0
 

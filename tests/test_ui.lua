@@ -198,6 +198,40 @@ addon.Panel:Choose(flightMaster)
 check(state.view == "route" and state.plan, "choosing it plans the trip")
 check(#state.plan.steps >= 2 and state.plan.steps[#state.plan.steps].method == "taxi", "walk to the flight master, then fly")
 check(state.plan.cost > 0, "with a time")
+-- Enter in the search box after a click picks what was clicked, not the first result.
+if #state.results < 2 then addon.Panel:Query("iron") end
+do
+    local second = state.results[2]
+    addon.Panel:Choose(2)
+    check(state.entry == second, "the second result is on the panel")
+    local search = addon.Panel.widgets.search
+    search._scripts.OnEnterPressed(search)
+    check(state.entry == second and state.view == "route", "Enter after a click plans what was clicked again: " .. tostring(state.entry.name))
+    end
+-- The planning sliders plan the route shown again, once they have rested; a switch does at once.
+do
+    local real, timers, plans, realShow = C_Timer, {}, 0, addon.Panel.ShowRoute
+    C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+    addon.Panel.ShowRoute = function(...) plans = plans + 1 return realShow(...) end
+    for _, v in ipairs({ 2, 3, 4 }) do addon.Options:Set("maxCooldown", v) end
+    addon.Options:Set("loadingScreenTax", 1)
+    addon.Options:Set("cooldownSaving", 0)
+    check(plans == 0, "nothing is planned while a slider moves")
+    for i = 1, #timers do timers[i]() end
+    check(plans == 1, "and once when it rests: " .. plans)
+    addon.Options:Set("assumeFlightsFound", not addon.Options:Get("assumeFlightsFound"))
+    check(plans == 2, "a switch plans it at once")
+    addon.Panel:Query("iron")
+    addon.Options:Set("maxCooldown", 5)
+    timers[#timers]()
+    check(plans == 2, "not with the list up")
+    C_Timer, addon.Panel.ShowRoute = real, realShow
+    for _, key in ipairs({ "maxCooldown", "loadingScreenTax", "cooldownSaving", "assumeFlightsFound" }) do
+        addon.Options:Set(key, addon.Options:Default(key))
+    end
+    addon.Panel:Query("ironforge flight")
+    for i, r in ipairs(state.results) do if r.group == "flight" then addon.Panel:Choose(i) end end
+end
 
 -- Each step shows an icon of how it travels by default, or the colour chip if the player prefers it.
 do

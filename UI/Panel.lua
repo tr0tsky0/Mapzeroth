@@ -1219,13 +1219,14 @@ end
 function Panel:Choose(index)
     local entry = state.results[index]
     if not entry then return end
-    if entry.spacer then
-        return
-    elseif entry.header then
+    if entry.spacer then return end
+    state.selected = index                    -- a clicked row is the one Enter picks from then on
+    if entry.header then
         self:ToggleSection(entry.id)
     elseif entry.action == "paste" then
         self:TogglePaste()
     elseif entry.action == "sllcm" then
+        self:Render()                         -- the list stays up: the row picked now shows it
         self:ShowSllcmLink()
     elseif entry.action == "tomtom" then
         self:PickStops(L["TOUR_TOMTOM"], addon:GetTomTomPoints() or {}, nil, true)
@@ -1987,6 +1988,25 @@ function Panel:Toggle()
     return state.floatShown
 end
 
+-- A route on show is planned again with a setting just changed (not the trip being followed).
+local function replanShown()
+    if state.view == "route" and state.entry and not state.pinned then Panel:ShowRoute(state.entry) end
+end
+
+-- The same for a slider, once it has rested: it changes its setting at every step of a drag.
+local SLIDER_REST = 0.4                       -- seconds
+local slid = 0
+local function replanAfterSlide()
+    if not (C_Timer and C_Timer.After) then return replanShown() end
+    slid = slid + 1
+    local this = slid
+    C_Timer.After(SLIDER_REST, function() if this == slid then replanShown() end end)
+end
+
+local REPLAN = { groundRough = replanShown, groundDrops = replanShown, avoidTram = replanShown, assumeFlightsFound = replanShown,
+                 loadingScreenTax = replanAfterSlide, maxCooldown = replanAfterSlide, cooldownSaving = replanAfterSlide,
+                 reagentSaving = replanAfterSlide }
+
 -- Hooks the panel to the map opening. Returns false if the map isn't loaded yet.
 function Panel:Init()
     if self.inited then return true end
@@ -1995,9 +2015,7 @@ function Panel:Init()
     addon.Options:OnChange(function(key)
         if key == "scale" then Panel:ApplyScale() end
         -- A route on show is planned again with the new choice, as Fastest and Safest do.
-        if (key == "groundRough" or key == "groundDrops" or key == "avoidTram") and state.view == "route" and state.entry and not state.pinned then
-            Panel:ShowRoute(state.entry)
-        end
+        if REPLAN[key] then REPLAN[key]() end
         -- Icons or chips beside the steps (and a theme's icons) change how the steps are laid out.
         if (key == "stepMarkers" or key == "theme") and ui and state.view == "route" and state.plan then
             Panel:RenderSteps()

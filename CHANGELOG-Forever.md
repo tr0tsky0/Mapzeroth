@@ -24,6 +24,8 @@
 - **The last walk of a trip is timed the right way round.** The walk from a flight master, portal or border to where you're going was worked out as if you were walking away from it, so a cliff you'd have to go round could count as a quick drop, and the wrong flight master could win.
 - **Walking against flying is compared on real time.** Keeping to roads and round steep climbs still decides which way you walk, but it no longer makes the walk itself look slower than it is, so a short walk isn't passed over for a flight or a hearthstone that takes longer. Enemy ground still counts against a walk.
 - **Long walks inside one zone are timed properly.** Past 2,000 yards, a walk's time was a guess from the straight line until its route was drawn, and over mountains it could come out several times too short and beat a quicker flight.
+- **Enter picks what you clicked.** Pressing Enter in the search box after clicking a result went to the first one in the list.
+- **Planning settings apply to the route on show.** Changing the loading screen, cooldown or flight point settings works the route out again, as the other planning settings did.
 
 ## 2.1.0
 
