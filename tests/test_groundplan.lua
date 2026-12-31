@@ -104,6 +104,15 @@ local function checkPlan(name, p)
             if line and priced then
                 local parts = st.path and #st.path or 0
                 if parts <= 2 then
+                    -- a walk to the goal is priced from the goal back to each node round it (TravelGraph spotWalks), and
+                    -- drops and slopes make the two ways differ: over 2% for 4 in 10 pairs of hubs, 1 in 20 over 20%
+                    local a, b = st.path[1], st.path[#st.path]
+                    if b.id == "WAYPOINT_TEST" and a.id ~= "YOU_TEST" then
+                        local ax, ay, inst = addon.TravelGraph.WorldPosition(a)
+                        local bx, by = addon.TravelGraph.WorldPosition(b)
+                        local back = NG:Route(inst, { bx, by }, { ax, ay }, NG:QueryOpts(ctx))
+                        line = { cost = back.status == "ok" and back.cost or line.cost }
+                    end
                     soft(math.abs(line.cost - priced) <= 0.02 * priced, ("%s: step %d's line cost %.0f, priced %.0f (2%%)")
                         :format(name, i, line.cost, priced))
                 else
