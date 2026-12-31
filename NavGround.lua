@@ -2638,7 +2638,40 @@ local function quickestOpts(opts)
     return o
 end
 
--- OneToMany's costs as time (timeYards): { status, cost = yards on foot, price = the search's cost }. A second search,
+-- A short walk's time is its drawn line's: crossing regions at fixed points overprices it most, up to 3x in a city's
+-- small rooms. Ironforge's nearest vendor was the innkeeper 120 yd off, not the armory 70 yd up some stairs (Shaun,
+-- 2026-12-31). Within LINED yards, for the walks priced over LINED_OVER times the straight line.
+NavGround.LINED = 150
+NavGround.LINED_OVER = 1.2
+local function lineTimes(self, c, a, targets, opts, res)
+    local near, idx = {}, {}
+    local o = {}
+    for k, v in pairs(opts) do o[k] = v end
+    o.searchOnly, o.enough, o.caps = nil, nil, {}
+    for i, r in ipairs(res) do
+        local t = targets[i]
+        local straight = sqrt((t[1] - a[1]) ^ 2 + (t[2] - a[2]) ^ 2)
+        if r.status == "ok" and straight <= self.LINED and r.cost > self.LINED_OVER * straight then
+            near[#near + 1], idx[#idx + 1] = t, i
+            o.caps[#near] = r.price
+        end
+    end
+    if #near == 0 then return res end
+    for k, l in ipairs(self:OneToMany(c, a, near, o)) do
+        if l.status == "ok" then
+            local time = l.seconds * self.RUN                       -- swimming and lifts in it
+            local bit = (opts.faction and factionLetter(opts.faction) or c.faction) == "H" and 8 or 4
+            for cls, y in pairs(l.classes) do
+                if cls < 16 and cls % (bit * 2) >= bit then time = time + 9 * y end    -- enemy ground keeps its price
+            end
+            local r = res[idx[k]]
+            r.cost = min(r.cost, time)
+        end
+    end
+    return res
+end
+
+-- OneToMany's costs as time (timeYards, lineTimes): { status, cost = yards on foot, price = the search's cost }. A second search,
 -- for the quickest ways, where the character prefers some ground to other.
 function NavGround:OneToManyTimes(c, a, targets, opts)
     local res = self:OneToMany(c, a, targets, opts)
@@ -2649,7 +2682,7 @@ function NavGround:OneToManyTimes(c, a, targets, opts)
     end
     if not preferring(self, c, opts) then
         for i, r in ipairs(res) do if r.status == "ok" then time(i) end end
-        return res
+        return lineTimes(self, c, a, targets, opts, res)
     end
     local o = quickestOpts(opts)
     local again, idx = {}, {}
@@ -2664,7 +2697,7 @@ function NavGround:OneToManyTimes(c, a, targets, opts)
     for k, q in ipairs(self:OneToMany(c, a, again, o)) do
         time(idx[k], q.status == "ok" and q.cost or nil)
     end
-    return res
+    return lineTimes(self, c, a, targets, opts, res)
 end
 
 -- HubPrices as time, alike.
@@ -2837,7 +2870,8 @@ NavGround.PRICE_CACHE = 24        -- walk-price answers kept
 NavGround.REPLAN_GAP = 5          -- s: at most one re-plan for new ground answers this often
 
 -- Nodes only ever walked to, never through, with the ground router on (pack.py's DEST_PREFIXES: not hubs).
-local DEST_PREFIXES = { "TRAINER", "BANK", "AUCTION", "BATTLEMASTER", "BOOK", "REAGENT", "STABLE", "RANKQUEST", "MANKRIKS" }
+local DEST_PREFIXES = { "TRAINER", "BANK", "AUCTION", "BATTLEMASTER", "BOOK", "REAGENT", "REPAIR", "STABLE", "RANKQUEST",
+                        "MANKRIKS" }
 function NavGround.DestinationOnly(id)
     if type(id) ~= "string" then return false end
     for _, p in ipairs(DEST_PREFIXES) do

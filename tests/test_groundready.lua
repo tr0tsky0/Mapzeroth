@@ -87,7 +87,8 @@ check(NG:WalkPrices(ctx, spot("YOU_2", 40), { node }), "the player 40 yd on: the
 -- a drop, 1, and back up is 3. A trainer's (only ever walked to) stay one search outwards.
 do
     fresh()
-    local straight = NG.OneToMany
+    local straight, lined = NG.OneToMany, NG.LINED
+    NG.LINED = 0                                           -- these stand-in answers have no drawn lines
     NG.OneToMany = function(self, c, from, targets, opts)
         local out = straight(self, c, from, targets, opts)
         for i, t in ipairs(targets) do if t[1] < from[1] then out[i].cost = out[i].cost * 3 end end
@@ -103,6 +104,7 @@ do
     NG:Drain()
     check(NG:WalkPrices(ctx, dest, { top, foot }, true)[1] == 600 * NG.LINE_SHARE, "with its own answer")
     NG.OneToMany = straight
+    NG.LINED = lined
 end
 
 -- A walk is compared with flights and hearths by its real time, not by the price that picks the way: a second search, for
