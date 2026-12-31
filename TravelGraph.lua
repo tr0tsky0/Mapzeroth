@@ -556,8 +556,8 @@ end
 
 local function spotWalks(spot, nodes, fromSpot, ctx)
     -- The ground router (development option groundRouter, NavGround.lua), where it can answer: one search to every
-    -- node within its reach. Walks to the spot are priced from it (the search runs one way; drops are the difference).
-    local ground = ctx and addon.NavGround and addon.NavGround:WalkPrices(ctx, spot, nodes, not fromSpot)
+    -- node within its reach, or to the spot one from each.
+    local ground = ctx and addon.NavGround and addon.NavGround:WalkPrices(ctx, spot, nodes, not fromSpot, not fromSpot)
     if ground then
         local out = {}
         for i, node in ipairs(nodes) do
@@ -935,6 +935,15 @@ function TravelGraph:AddDestination(graph, ctx, dest, start, others)
         if insideCity(node) == insideCity(dest) and node.id ~= dest.id then nodes[#nodes + 1] = node end
     end
     local across = acrossBorders(dest, ctx)
+    -- A trainer or bank is a place to set out from only for a tour (it can be a stop) and a round trip's way back:
+    -- otherwise the ground router isn't asked for the walks from them.
+    if across and not others and not dest.id:find("^RETURN_") then
+        local through = {}
+        for _, node in ipairs(nodes) do
+            if not addon.NavGround.DestinationOnly(node.id) then through[#through + 1] = node end
+        end
+        if #through > 0 then nodes = through end
+    end
     for _, w in ipairs(spotWalks(dest, nodes, false, ctx)) do add(w[1], w[2] / speed, "walk", icon, w[2]) end
     -- true: in the destination's container; "ground": over a zone border, priced only by the ground router (within its
     -- reach: WalkPrices answers nil beyond)

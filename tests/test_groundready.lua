@@ -81,6 +81,28 @@ NG:WalkPrices(ctx, spot("YOU_1", 0), { node })
 NG:Drain()
 check(NG:WalkPrices(ctx, spot("YOU_2", 40), { node }), "the player 40 yd on: the same answer")
 
+-- Walks to a destination are priced from each place to it, not outwards from it: here a yard west to east (x growing) is
+-- a drop, 1, and back up is 3. A trainer's (only ever walked to) stay one search outwards.
+do
+    fresh()
+    local straight = NG.OneToMany
+    NG.OneToMany = function(self, c, from, targets, opts)
+        local out = straight(self, c, from, targets, opts)
+        for i, t in ipairs(targets) do if t[1] < from[1] then out[i].cost = out[i].cost * 3 end end
+        return out
+    end
+    local top, foot, trainer = spot("TOP", 700), spot("FOOT", 1000), spot("TRAINER_X", 1000)
+    NG:WalkPrices(ctx, dest, { top, foot, trainer }, true, true)
+    NG:Drain()
+    local into = NG:WalkPrices(ctx, dest, { top, foot, trainer }, true, true)
+    check(into and into[1] == 200 and into[2] == 300, "down to it from the top, up to it from the foot")
+    check(into[3] == 100 and searches == 3, "a trainer by one search outwards: " .. searches)
+    check(NG:WalkPrices(ctx, dest, { top, foot }, true) == nil, "the walks away from it are another question")
+    NG:Drain()
+    check(NG:WalkPrices(ctx, dest, { top, foot }, true)[1] == 600, "with its own answer")
+    NG.OneToMany = straight
+end
+
 -- Riding on an epic mount (14 yd a second): each re-plan asks for prices from where the player is. They come in and are
 -- used at the next one, so it ends there.
 fresh()

@@ -21,6 +21,7 @@
 - **Multi-stop routes stay out of your way.** Going back, or opening the editor, while one was being planned no longer brings it up over what you were doing.
 - **Search without apostrophes.** "gromgol" finds Grom'gol, and "ungoro" finds Un'Goro.
 - **Pasted coordinates with decimal commas**, such as 43,8 28,8, are read correctly.
+- **The last walk of a trip is timed the right way round.** The walk from a flight master, portal or border to where you're going was worked out as if you were walking away from it, so a cliff you'd have to go round could count as a quick drop, and the wrong flight master could win.
 
 ## 2.1.0
 

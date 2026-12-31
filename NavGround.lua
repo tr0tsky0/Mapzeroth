@@ -2939,13 +2939,32 @@ local function nearOf(self, from, fixed)
     local speed = type(from.id) == "string" and from.id:find("^YOU_") and addon.PlayerRunSpeed and addon.PlayerRunSpeed()
     return max(self.NEAR, (speed or 0) * (self.REPLAN_GAP + 2))
 end
+-- The walks to one spot from each of `froms` (ids alike): OneToMany's results. A search from each: priced outwards from
+-- the spot, as they once were, a drop off a cliff counted as a way up it and a climb as a way down, and 1 walk in 4 to 2
+-- came out over 140 yd wrong (red-team finding 1, measured 2026-12-30). A place that is only ever walked to
+-- (DestinationOnly) is left by a tour or a round trip alone: those are still one search outwards.
+function NavGround:PricesInto(c, to, froms, ids, opts)
+    local out, only, at = {}, {}, {}
+    for k, from in ipairs(froms) do
+        if NavGround.DestinationOnly(ids[k]) then
+            only[#only + 1], at[#at + 1] = from, k
+        else
+            out[k] = self:OneToMany(c, from, { to }, opts)[1]
+        end
+    end
+    if #only > 0 then
+        for j, r in ipairs(self:OneToMany(c, to, only, opts)) do out[at[j]] = r end
+    end
+    return out
+end
 local function covers(e, ids)
     for _, id in ipairs(ids) do
         if not e.asked[id] then return false end
     end
     return true
 end
-function NavGround:WalkPrices(ctx, from, places, fixed)
+-- into: the walks from each of `places` to `from` instead (PricesInto).
+function NavGround:WalkPrices(ctx, from, places, fixed, into)
     if not self:Active() then return nil end
     local c, fx, fy = continentAt(from, ctx)
     if not c then return nil end
@@ -2971,7 +2990,7 @@ function NavGround:WalkPrices(ctx, from, places, fixed)
     if #targets == 0 then return nil end
     local opts = self:QueryOpts(ctx)
     local _, bandKey = self:Bands(c, opts.level, opts.mode, opts.drops)
-    local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey .. "r" .. opts.rough
+    local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey .. "r" .. opts.rough .. (into and "<" or "")
     local near2 = nearOf(self, from, fixed) ^ 2
     for k = #priceCache, 1, -1 do
         local e = priceCache[k]
@@ -3011,10 +3030,13 @@ function NavGround:WalkPrices(ctx, from, places, fixed)
         if #priceCache > self.PRICE_CACHE then table.remove(priceCache, 1) end
         self:Ready()
     end
-    self:Sliced(function() return self:OneToMany(c, { fx, fy }, targets, opts) end, finish,
+    self:Sliced(function()
+        if into then return self:PricesInto(c, { fx, fy }, targets, ids, opts) end
+        return self:OneToMany(c, { fx, fy }, targets, opts)
+    end, finish,
         function() finish(nil) end, "prices")
     local e = priceCache[#priceCache]
-    if e and e.sig == sig and e.x == fx and e.y == fy then return self:WalkPrices(ctx, from, places, fixed) end
+    if e and e.sig == sig and e.x == fx and e.y == fy then return self:WalkPrices(ctx, from, places, fixed, into) end
     return nil                                  -- queued (worked out at once only where nothing drives frames)
 end
 
