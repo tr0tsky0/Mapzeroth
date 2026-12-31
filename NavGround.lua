@@ -2938,11 +2938,35 @@ end
 local retryQueued = false
 local pricePending, hubPending = {}, nil      -- walk-price jobs and the hub walks' key, queued or running
 local held = false                            -- Ready waited for them
+local loading = {}                            -- continents being loaded: "quiet" (a preload), or true: a plan waits on it
+local atOnce = 0                              -- re-plans of the panel's route still free of REPLAN_GAP (RouteShown)
+local function loadWanted()
+    for _, how in pairs(loading) do
+        if how == true then return true end
+    end
+    return false
+end
+
+-- Whether answers a plan asked for are still on their way: the route on the panel says it may change.
+function NavGround:Settling()
+    return #pricePending > 0 or hubPending ~= nil or loadWanted() or retryQueued
+end
+
+-- The panel shows a route the player asked for (not one planned again for new answers): its first re-plans don't wait
+-- for REPLAN_GAP, which is there for a route planned again and again as the player moves.
+NavGround.AT_ONCE = 3
+function NavGround:RouteShown() atOnce = self.AT_ONCE end
+
+local function settled()
+    if not NavGround:Settling() and addon.Panel and addon.Panel.GroundSettled then addon.Panel:GroundSettled() end
+end
+
 function NavGround:Ready()
-    if not missed then return end
+    if not missed then return settled() end
     -- More answers on their way: planned again once, with all of them. Planned on the first one in, the trip missed
     -- the rest, and by the next re-plan (REPLAN_GAP later) a mounted player was too far on to use them.
-    if #pricePending > 0 or hubPending then
+    -- A continent being loaded too: the plan made meanwhile has none of its walks.
+    if #pricePending > 0 or hubPending or loadWanted() then
         held = true
         return
     end
@@ -2965,12 +2989,15 @@ function NavGround:Ready()
         local ok, why = Nav:MayReplan(sample)
         if not ok then
             if why == "gap" or why == "loading" then retry() else missed = false end
-            return
+            return settled()
         end
     end
     if now() - lastReady < self.REPLAN_GAP then
-        retry()
-        return
+        if trip or atOnce <= 0 then
+            retry()
+            return
+        end
+        atOnce = atOnce - 1
     end
     missed = false
     lastReady = now()
@@ -2982,10 +3009,10 @@ function NavGround:Ready()
     if trip and Navigator and Navigator.Refine then Navigator:Refine("ground") end
     -- A route only shown on the panel (nothing followed) is planned again with the answers: it kept the estimates.
     if not trip and addon.Panel and addon.Panel.GroundReady then addon.Panel:GroundReady() end
+    settled()
 end
 
 -- Loading a continent: its data addon (one call: the client reads the files) and then its own set-up over frames.
-local loading = {}
 -- quiet (a preload): nobody is waiting on it, so nothing is planned again when it's in. rough: the offroading level
 -- whose prices are wanted with it, loaded in the same job; the continent isn't handed out until they're in (or there
 -- are none).
@@ -2993,9 +3020,15 @@ function NavGround:Ensure(instance, quiet, rough)
     rough = rough or 0
     local have = continents[instance]
     if have and (rough == 0 or have.rough[rough] ~= nil) then return have end
-    if loading[instance] or loadFailed[instance] or not CONTINENTS[instance] then return nil end
-    loading[instance] = true
+    if loadFailed[instance] or not CONTINENTS[instance] then return nil end
+    -- Asked for while it loads (by a preload or for an earlier plan): this plan waits on it too. Not noted, a route
+    -- planned again for other answers meanwhile was never planned with this continent's walks (Shaun, 2026-12-31).
     if not quiet then missed = true end
+    if loading[instance] then
+        if not quiet then loading[instance] = true end
+        return nil
+    end
+    loading[instance] = quiet and "quiet" or true
     self:Sliced(function()
         local c = self:Continent(instance)
         if c then
@@ -3009,6 +3042,7 @@ function NavGround:Ensure(instance, quiet, rough)
             loadFailed[instance] = true
             NavGround.Trace("failed", "load " .. tostring(CONTINENTS[instance]) .. ": no data")
             lineFailed()
+            if held then self:Ready() else settled() end    -- the others' answers were waiting on this one
             return
         end
         NavGround.Trace(quiet and "preload" or "loaded", ("%s %.0f ms"):format(CONTINENTS[instance],
@@ -3019,6 +3053,7 @@ function NavGround:Ensure(instance, quiet, rough)
     end, function(err)
         loading[instance] = nil
         NavGround.Trace("failed", "load " .. tostring(CONTINENTS[instance]) .. ": " .. tostring(err))
+        if held then self:Ready() else settled() end
     end, "load")
     have = continents[instance]              -- worked out at once only where nothing drives frames
     return have and (rough == 0 or have.rough[rough] ~= nil) and have or nil
@@ -3158,7 +3193,7 @@ function NavGround:WalkPrices(ctx, from, places, fixed, into)
             if e == job then table.remove(pricePending, k) break end
         end
         if not res then
-            if held then self:Ready() end               -- the others' answers were waiting on this one
+            if held then self:Ready() else settled() end    -- the others' answers were waiting on this one
             return
         end
         local prices = {}
@@ -3266,7 +3301,7 @@ function NavGround:HubWalks(ctx)
             self:Ready()
         end, function()
             if hubPending == key then hubPending = nil end
-            if held then self:Ready() end
+            if held then self:Ready() else settled() end
         end, "hubs")
     end
     if hubWalks.key == key then return hubWalks.walks, key end
@@ -3543,7 +3578,7 @@ function NavGround:ResetJobs()
     for k in pairs(priceCache) do priceCache[k] = nil end
     for k in pairs(pricePending) do pricePending[k] = nil end
     for k in pairs(runs) do runs[k] = nil end
-    hubWalks, hubPending, missed, lastReady, retryQueued, held = {}, nil, false, -huge, false, false
+    hubWalks, hubPending, missed, lastReady, retryQueued, held, atOnce = {}, nil, false, -huge, false, false, 0
     for k in pairs(loading) do loading[k] = nil end
     for k in pairs(recentLines) do recentLines[k] = nil end
 end

@@ -402,6 +402,20 @@ check(box.more._text == ("%d more below"):format(#longSteps - state.stepRows), "
 addon.Panel:Scroll(1000)
 check(box.steps[state.stepRows].name._text == "Step " .. #longSteps, "scrolling reaches the last step with fewer rows")
 box.routeHint.GetStringHeight = nil
+-- Walk times still on their way: the route says it's being planned until they're in, or nothing more is coming.
+do
+    local NG = addon.NavGround
+    local active, settling = NG.Active, NG.Settling
+    local coming = true
+    NG.Active = function() return true end
+    NG.Settling = function() return coming end
+    addon.Panel:RenderHints()
+    check(box.routeHint._text:find(addon.L["ROUTE_PLANNING"], 1, true), "still planning: " .. tostring(box.routeHint._text))
+    coming = false
+    addon.Panel:GroundSettled()
+    check(not box.routeHint._text:find(addon.L["ROUTE_PLANNING"], 1, true), "settled: " .. tostring(box.routeHint._text))
+    NG.Active, NG.Settling = active, settling
+end
 addon.Journey.FareText = realFareText
 
 -- Escape goes back, then clears, then leaves the box.

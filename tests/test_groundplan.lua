@@ -256,6 +256,7 @@ do
     end
     local readies = 0
     NG.onReady = function() readies = readies + 1 end
+    NG:ResetJobs()                      -- an answer a plan above still waited for would be a re-plan, 5 s on
     NG.manual, NG.sync = true, nil
     NG:Ensure(1, true)
     NG:Drain()

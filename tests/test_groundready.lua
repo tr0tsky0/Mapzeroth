@@ -196,6 +196,45 @@ for _ = 1, 60 do
 end
 check(plans <= 6, "a minute's ride: the re-plans end once the answers are used, " .. plans)
 GetUnitSpeed, NG.onReady = real.GetUnitSpeed, real.onReady
+
+-- A route planned while a continent's data loads, and planned again meanwhile for another answer: planned again once
+-- the data is in, at once for a route the player just asked for, and the panel is told when nothing more is coming.
+do
+    local realRough, realNav = NG.LoadRough, MapzerothNav
+    local realPanelReady, realSettled = addon.Panel.GroundReady, addon.Panel.GroundSettled
+    local loaded, told, again = false, 0, {}
+    NG.Ensure = function(self, inst, quiet, rough)
+        if loaded then return fake end
+        return real.Ensure(self, inst, quiet, rough)
+    end
+    NG.LoadRough = function() loaded = true end
+    addon.Panel.GroundSettled = function() told = told + 1 end
+    local far = { spot("FAR", 1900) }
+    local function plan() again[#again + 1] = NG:WalkPrices(ctx, spot("YOU_0", 0), far) or false end
+    addon.Panel.GroundReady = plan
+    for _, preloading in ipairs({ false, true }) do
+        fresh()
+        NG:Reset()
+        MapzerothNav = { [1] = { loaded = true, version = 1, scale = 1, zones = {}, hubs = {}, va = "" } }
+        loaded, told, again = false, 0, {}
+        if preloading then
+            NG:Ensure(1, true)
+            check(not NG:Settling(), "a preload alone holds no route")
+        end
+        NG:RouteShown()
+        plan()
+        check(again[1] == false and NG:Settling(), "the data isn't in: the route may change")
+        NG:Ready()                                              -- another answer in first
+        check(#again == 1, "waits for the data too, planned again once with both")
+        NG:Drain()
+        runTimers()
+        check(again[#again] and again[#again][1] == 1900, "planned again with the walks, with no wait")
+        check(not NG:Settling() and told >= 1, "and the panel told nothing more is coming")
+    end
+    NG:Reset()
+    NG.LoadRough, MapzerothNav = realRough, realNav
+    addon.Panel.GroundReady, addon.Panel.GroundSettled = realPanelReady, realSettled
+end
 NG.manual = nil
 NG:ResetJobs()
 NG.Ensure, NG.OneToMany = real.Ensure, real.OneToMany
