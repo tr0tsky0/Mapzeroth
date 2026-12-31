@@ -2605,6 +2605,85 @@ function NavGround:HubPrices(c, level, mode, faction, drops, rough)
     return out
 end
 
+-- How long a walk really takes, in yards on foot, from its price and the price of the quickest way there (Fastest, any
+-- climbing, the same drops). The price picks which way to walk: off-road ground up to 3x on Safest, steep climbs more.
+-- Compared with a flight or a hearthstone it made walks look slower than they are (Shaun, 2026-12-30: compare the way's
+-- real time; enemy ground keeps its price in both). The way's own yards aren't in the packed tables, but they lie
+-- between the two prices, near the quickest's (TIME_SHARE), less what straightening the line saves (LINE_SHARE): a
+-- search crosses regions at fixed points, and over 1,874 walks between random spots its yards were 13% over the drawn
+-- line's time (2026-12-31).
+NavGround.TIME_SHARE = 0.25
+NavGround.LINE_SHARE = 0.89
+local function timeYards(price, quickest, straight)
+    if quickest and quickest < price then price = quickest + (price - quickest) * NavGround.TIME_SHARE end
+    return max(price * NavGround.LINE_SHARE, min(price, straight or 0))
+end
+NavGround.TimeYards = timeYards
+
+-- Whether a query's prices are anything but the quickest way's.
+local function preferring(self, c, opts)
+    if (opts.rough or 0) > 0 then return true end
+    for _, b in pairs((self:Bands(c, opts.level, opts.mode, opts.drops))) do
+        if b > 0 then return true end
+    end
+    return false
+end
+
+local function quickestOpts(opts)
+    local o = {}
+    for k, v in pairs(opts) do o[k] = v end
+    o.mode, o.rough = "fastest", 0
+    return o
+end
+
+-- OneToMany's costs as time (timeYards): { status, cost = yards on foot, price = the search's cost }. A second search,
+-- for the quickest ways, where the character prefers some ground to other.
+function NavGround:OneToManyTimes(c, a, targets, opts)
+    local res = self:OneToMany(c, a, targets, opts)
+    local function time(i, quickest)
+        local r, t = res[i], targets[i]
+        r.price = r.cost
+        r.cost = timeYards(r.cost, quickest, sqrt((t[1] - a[1]) ^ 2 + (t[2] - a[2]) ^ 2))
+    end
+    if not preferring(self, c, opts) then
+        for i, r in ipairs(res) do if r.status == "ok" then time(i) end end
+        return res
+    end
+    local o = quickestOpts(opts)
+    local again, idx = {}, {}
+    o.caps, o.searchOnly = {}, true
+    for i, r in ipairs(res) do
+        if r.status == "ok" then
+            again[#again + 1], idx[#idx + 1] = targets[i], i
+            o.caps[#again] = r.cost                 -- never dearer than the way picked
+        end
+    end
+    if #again == 0 then return res end
+    for k, q in ipairs(self:OneToMany(c, a, again, o)) do
+        time(idx[k], q.status == "ok" and q.cost or nil)
+    end
+    return res
+end
+
+-- HubPrices as time, alike.
+function NavGround:HubTimes(c, opts)
+    local quick = preferring(self, c, opts)
+        and self:HubPrices(c, opts.level, "fastest", opts.faction, opts.drops, 0) or nil
+    local prices = self:HubPrices(c, opts.level, opts.mode, opts.faction, opts.drops, opts.rough)
+    if not prices then return nil end
+    local out, at = {}, self:Hubs(c)
+    for h, row in pairs(prices) do
+        local m, q, a = {}, quick and quick[h] or {}, at[h + 1]
+        for t, v in pairs(row) do
+            local b = at[t + 1]
+            m[t] = timeYards(v, q[t], sqrt((b[2] - a[2]) ^ 2 + (b[3] - a[3]) ^ 2))
+        end
+        out[h] = m
+        Tick()
+    end
+    return out
+end
+
 -- The hub ids and their positions: { { id, x, y }, ... } (index + 1).
 function NavGround:Hubs(c)
     local out = {}
@@ -2745,6 +2824,8 @@ end
 
 NavGround.WALK_DETOUR = 1.5          -- a walk over a zone border (WalkPrices' capFrom) is priced up to this times its straight yards
 NavGround.REACH = 2000            -- yd: walks priced by a search only this far (pack.py's HUB_REACH)
+NavGround.FAR = 6000              -- yd: ... but the trip's own walk, start to destination, over borders this far
+NavGround.FAR_DETOUR = 3          -- ... priced up to this times its straight yards, as a ride's walk past REACH is
 NavGround.OFF_LINE = 25           -- yd off a step's line before Navigation plans again (40 felt slow to react, 2026-12-19)
 NavGround.NEAR = 60               -- yd: walk prices worked out from where the player was are used this close to it
 NavGround.NEAR_FIXED = 5          -- yd: ... and those of a place that stays put (a destination) only this close: 60 yd
@@ -2758,6 +2839,17 @@ local DEST_PREFIXES = { "TRAINER", "BANK", "AUCTION", "BATTLEMASTER", "BOOK", "R
 function NavGround.DestinationOnly(id)
     if type(id) ~= "string" then return false end
     for _, p in ipairs(DEST_PREFIXES) do
+        if id:sub(1, #p) == p then return true end
+    end
+    return false
+end
+
+-- Where a ride leaves or arrives: walks to and from these are priced past REACH in their own zone. The Hinterlands' one
+-- flight master, 2,400 yd off, was priced by way of the zone's border and lost to a walk 2.5 minutes slower (2026-12-31).
+local RIDE_PREFIXES = { "TAXI_", "DOCK_", "ZEPPELIN_", "PORTAL_", "TRAM_" }
+function NavGround.Ride(id)
+    if type(id) ~= "string" then return false end
+    for _, p in ipairs(RIDE_PREFIXES) do
         if id:sub(1, #p) == p then return true end
     end
     return false
@@ -2797,6 +2889,30 @@ function NavGround:Covers(place)
     if not self:Active() or not place then return false end
     local _, _, inst = worldOf(place)
     return inst ~= nil and CONTINENTS[inst] ~= nil and self:DataAddon(inst) ~= nil
+end
+
+-- Why a walk step has no line, for the notices on the panel and the navigator: "missing" (its continent's data addon
+-- isn't there or is turned off) and that addon's title, "noline" (no way found between its ends), or nil (it has one,
+-- it's still coming, or it's short enough that straight there will do).
+NavGround.SHORT_WALK = 40        -- yards
+function NavGround:LineProblem(step)
+    local path = step and step.method == "walk" and step.path
+    if not (path and #path >= 2 and self:Covers(path[1])) then return nil end
+    local x, y, inst = worldOf(path[1])
+    local tx, ty = worldOf(path[#path])
+    if x and tx and (x - tx) ^ 2 + (y - ty) ^ 2 < self.SHORT_WALK ^ 2 then return nil end
+    if loadFailed[inst] then
+        local name = self:DataAddon(inst)
+        local title = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Title")
+        return "missing", title or name
+    end
+    local g = step.ground
+    return g and g.failed and not g.interim and "noline" or nil
+end
+
+-- A line, or a continent's data, came to nothing: the panel's route says so (the navigator looks each update).
+local function lineFailed()
+    if addon.Panel and addon.Panel.LinesFailed then addon.Panel:LinesFailed() end
 end
 
 -- A planner call that got nil because a job had to be queued: when one finishes, the trip is planned again with it.
@@ -2887,6 +3003,7 @@ function NavGround:Ensure(instance, quiet, rough)
         if not continents[instance] then
             loadFailed[instance] = true
             NavGround.Trace("failed", "load " .. tostring(CONTINENTS[instance]) .. ": no data")
+            lineFailed()
             return
         end
         NavGround.Trace(quiet and "preload" or "loaded", ("%s %.0f ms"):format(CONTINENTS[instance],
@@ -2925,7 +3042,7 @@ local function continentAt(place, ctx)
     return c, x, y
 end
 
--- Walk prices (priced yards: the search's cost, the road preference in it) from place `from` to each of `places`
+-- Walk prices (yards on foot, OneToManyTimes: what a walk is compared with other ways to travel by) from place `from` to each of `places`
 -- within REACH on its continent: { [index] = yards }, or nil when there's no answer (yet: the search is queued, and
 -- the trip planned again when it's done). An answer worked out from a spot within NEAR yards is used: the player
 -- moves while it's worked out. A search asked for more places answers for any of them: the start's search takes the
@@ -2939,18 +3056,39 @@ local function nearOf(self, from, fixed)
     local speed = type(from.id) == "string" and from.id:find("^YOU_") and addon.PlayerRunSpeed and addon.PlayerRunSpeed()
     return max(self.NEAR, (speed or 0) * (self.REPLAN_GAP + 2))
 end
+-- The walks to one spot from each of `froms` (ids alike): OneToMany's results. A search from each: priced outwards from
+-- the spot, as they once were, a drop off a cliff counted as a way up it and a climb as a way down, and 1 walk in 4 to 2
+-- came out over 140 yd wrong (red-team finding 1, measured 2026-12-30). A place that is only ever walked to
+-- (DestinationOnly) is left by a tour or a round trip alone: those are still one search outwards.
+function NavGround:PricesInto(c, to, froms, ids, opts)
+    local out, only, at = {}, {}, {}
+    for k, from in ipairs(froms) do
+        if NavGround.DestinationOnly(ids[k]) then
+            only[#only + 1], at[#at + 1] = from, k
+        else
+            out[k] = self:OneToManyTimes(c, from, { to }, opts)[1]
+        end
+    end
+    if #only > 0 then
+        for j, r in ipairs(self:OneToManyTimes(c, to, only, opts)) do out[at[j]] = r end
+    end
+    return out
+end
 local function covers(e, ids)
     for _, id in ipairs(ids) do
         if not e.asked[id] then return false end
     end
     return true
 end
-function NavGround:WalkPrices(ctx, from, places, fixed)
+-- into: the walks from each of `places` to `from` instead (PricesInto).
+function NavGround:WalkPrices(ctx, from, places, fixed, into)
     if not self:Active() then return nil end
     local c, fx, fy = continentAt(from, ctx)
     if not c then return nil end
     local targets, ids = {}, {}
-    local r2 = self.REACH * self.REACH
+    local r2, f2 = self.REACH * self.REACH, self.FAR * self.FAR
+    -- places.far: priced past REACH too (one search to one place, AddDestination's walk straight there): true however
+    -- far, "border" (over a zone border) within FAR and up to FAR_DETOUR times the straight distance.
     -- places.capFrom: the places from this index on (destinations over a zone border, TravelGraph departure) are
     -- priced only up to WALK_DETOUR times their straight distance: one over a ridge, reached only the long way round,
     -- would keep the search going over half the zone; the trip goes through the nodes between instead
@@ -2959,11 +3097,16 @@ function NavGround:WalkPrices(ctx, from, places, fixed)
         local x, y, inst = worldOf(p)
         if x and inst == c.instance then x, y = hubSpot(c, p, x, y) end
         local d2 = x and inst == c.instance and (x - fx) ^ 2 + (y - fy) ^ 2
-        if d2 and d2 <= r2 then
+        local over = d2 and d2 > r2
+        local ride = over and not places.far and self.Ride(p.id)
+        if d2 and (not over or ride or places.far == true or (places.far and d2 <= f2)) then
             targets[#targets + 1] = { x, y }
             ids[#ids + 1] = p.id or (x .. "," .. y)
             if places.capFrom and i >= places.capFrom then
                 caps[#targets] = self.WALK_DETOUR * math.max(sqrt(d2), self.NEAR)
+                anyCap = true
+            elseif over and places.far ~= true then
+                caps[#targets] = self.FAR_DETOUR * sqrt(d2)
                 anyCap = true
             end
         end
@@ -2971,7 +3114,7 @@ function NavGround:WalkPrices(ctx, from, places, fixed)
     if #targets == 0 then return nil end
     local opts = self:QueryOpts(ctx)
     local _, bandKey = self:Bands(c, opts.level, opts.mode, opts.drops)
-    local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey .. "r" .. opts.rough
+    local sig = c.instance .. "|" .. factionLetter(opts.faction) .. bandKey .. "r" .. opts.rough .. (into and "<" or "")
     local near2 = nearOf(self, from, fixed) ^ 2
     for k = #priceCache, 1, -1 do
         local e = priceCache[k]
@@ -3011,10 +3154,13 @@ function NavGround:WalkPrices(ctx, from, places, fixed)
         if #priceCache > self.PRICE_CACHE then table.remove(priceCache, 1) end
         self:Ready()
     end
-    self:Sliced(function() return self:OneToMany(c, { fx, fy }, targets, opts) end, finish,
+    self:Sliced(function()
+        if into then return self:PricesInto(c, { fx, fy }, targets, ids, opts) end
+        return self:OneToManyTimes(c, { fx, fy }, targets, opts)
+    end, finish,
         function() finish(nil) end, "prices")
     local e = priceCache[#priceCache]
-    if e and e.sig == sig and e.x == fx and e.y == fy then return self:WalkPrices(ctx, from, places, fixed) end
+    if e and e.sig == sig and e.x == fx and e.y == fy then return self:WalkPrices(ctx, from, places, fixed, into) end
     return nil                                  -- queued (worked out at once only where nothing drives frames)
 end
 
@@ -3058,7 +3204,7 @@ if CreateFrame then
     end
 end
 
--- Hub-to-hub walk prices on every continent loaded, for a character: { [fromID] = { [toID] = yards } } and a key that
+-- Hub-to-hub walk prices (as time, HubTimes) on every continent loaded, for a character: { [fromID] = { [toID] = yards } } and a key that
 -- changes when they do (TravelGraph's edge cache), or nil. A new key's prices are decoded over frames (nil till then).
 local hubWalks = {}
 function NavGround:HubWalks(ctx)
@@ -3087,7 +3233,7 @@ function NavGround:HubWalks(ctx)
         self:Sliced(function()
             local out = {}
             for _, c in ipairs(list) do
-                local prices = self:HubPrices(c, opts.level, opts.mode, opts.faction, opts.drops, opts.rough)
+                local prices = self:HubTimes(c, opts)
                 if prices then
                     local hubs = c.N.hubs
                     for h, row in pairs(prices) do
@@ -3333,6 +3479,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
         if not pts then
             g.failed = true
             NavGround.Trace("failed", tostring(step.text) .. ": no route")
+            lineFailed()
             return
         end
         NavGround.Trace("landed", ("%s: %d points, %.0f yd"):format(tostring(step.text), #pts, cost))
@@ -3360,6 +3507,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
     end, function(err)
         g.failed = true
         NavGround.Trace("failed", tostring(step.text) .. ": " .. tostring(err))
+        lineFailed()
     end, "line", function()
         local alive = step.ground == g
         if not alive then NavGround.Trace("dropped", step.text) end

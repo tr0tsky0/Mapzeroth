@@ -41,7 +41,7 @@ local definitions = {
     -- how steep the climb (MapRoute.TravelColor). Trial (Shaun, 2026-12-21), off by default.
     travelColors = { default = false, boolean = true },
     -- The game's map waypoint kept a little way ahead on the route while following a trip, so its in-world marker
-    -- leads the way (UI/RoutePin.lua). Shelved (Shaun, 2026-12-15): off, and not on the options page.
+    -- (Retail) leads the way (UI/RoutePin.lua). Shelved (Shaun, 2026-12-15): off, and not on the options page.
     routePin = { default = false, boolean = true },
     -- A flight point Mapzeroth hasn't seen a flight master's window about counts as found (FlightKnowledge.lua). Off on
     -- Forever, where nearly everyone starts a fresh character and has found nothing yet.

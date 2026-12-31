@@ -22,6 +22,14 @@
 - **Multi-stop routes stay out of your way.** Going back, or opening the editor, while one was being planned no longer brings it up over what you were doing.
 - **Search without apostrophes.** "gromgol" finds Grom'gol, and "ungoro" finds Un'Goro.
 - **Pasted coordinates with decimal commas**, such as 43,8 28,8, are read correctly.
+- **The last walk of a trip is timed the right way round.** The walk from a flight master, portal or border to where you're going was worked out as if you were walking away from it, so a cliff you'd have to go round could count as a quick drop, and the wrong flight master could win.
+- **Walking against flying is compared on real time.** Keeping to roads and round steep climbs still decides which way you walk, but it no longer makes the walk itself look slower than it is, so a short walk isn't passed over for a flight or a hearthstone that takes longer. Enemy ground still counts against a walk.
+- **Long walks are timed properly.** Past 2,000 yards, a walk inside one zone was a guess from the straight line, which over mountains could come out several times too short and beat a quicker flight. A walk over a zone border was added up from place to place, which could make it look much longer than it is, so a slower flight won. A flight master further off than that could be passed over the same way.
+- **Walking times are closer to the real thing.** Every walk was planned about an eighth longer than the line it's drawn as.
+- **Enter picks what you clicked.** Pressing Enter in the search box after clicking a result went to the first one in the list.
+- **Planning settings apply to the route on show.** Changing the loading screen, cooldown or flight point settings works the route out again, as the other planning settings did.
+- **Saving a route keeps every line.** A line that couldn't be read used to be deleted when you saved. Now it stays, marked with ?, and the editor says how many there are, so you can put them right.
+- **It says when a walk can't be drawn.** If a ground data addon is missing or turned off, the route names it. If no way on foot is found, the route says so, and the navigator notes that its arrow points straight there.
 
 ## 2.1.0
 

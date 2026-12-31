@@ -48,7 +48,7 @@ bytes; i24 is two's complement; coordinates and yards in eighths unless said oth
     rt_* / rtpool_*  the same on the reversed graph (boundary vertex to vertex), for the goal's cell
   Hubs (the planner's transport points and towns: hub to hub walks priced offline)
     hubs   list of node ids;  hx  H x [x i24][y i24]
-    hps    (H + 1) x u16 into hpt;  hpt  u16 targets (hub indexes within HUB_REACH yd)
+    hps    (H + 1) x u16 into hpt;  hpt  u16 targets (hub indexes within HUB_REACH yd, or in the same zone)
     cfg    list of configurations (a character per zone index: its band + 4 x drop tier, "0-9ab"); hp_A / hp_H: one per
            configuration, a u24 price (eighths) per (hub, target) pair in hps order, 0xFFFFFF none
   Locating
@@ -484,7 +484,11 @@ class Pack:
         H = len(hubs)
         xy = np.array([[n["x"], n["y"]] for n in hubs]) if H else np.zeros((0, 2))
         d = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1]) if H else np.zeros((0, 0))
-        tg = [[j for j in range(H) if j != i and d[i, j] <= HUB_REACH] for i in range(H)]
+        # Any two hubs of one zone too: the planner joins them (TravelGraph's geometry), and a pair left out is priced
+        # as its own estimate there, 10% under the ground router's (Everlook to the Hyjal border, 2026-12-30).
+        zone = np.array([n["map"] for n in hubs])
+        near = (d <= HUB_REACH) | (zone[:, None] == zone[None, :])
+        tg = [[j for j in range(H) if j != i and near[i, j]] for i in range(H)]
         hps = np.concatenate([[0], np.cumsum([len(t) for t in tg])]).astype(np.int64)
         self.out["hubs"] = [n["id"] for n in hubs]
         self.put("hx", rec(i24(q(xy[:, 0])), i24(q(xy[:, 1]))) if H else b"", "hubs")

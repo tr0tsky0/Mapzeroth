@@ -279,9 +279,9 @@ local function build(parent)
     ui.editHint:SetWidth(INNER - 20)
     ui.editHint:SetWordWrap(true)
     ui.editHint:SetText(L["PASTE_PROMPT"])
-    ui.editArea.edit:SetScript("OnTextChanged", function(self)
+    ui.editArea.edit:SetScript("OnTextChanged", function(self, typed)
         ui.editHint:SetShown(self:GetText() == "")
-        ui.editStatus:SetText("")
+        if typed then ui.editStatus:SetText("") end      -- not for the text the editor opens with, which may have a note
     end)
     ui.editArea.edit:SetScript("OnEscapePressed", function() Panel:CloseEditor() end)
     ui.editStatus = Theme:Text(ui.editor, "warn")
@@ -1109,14 +1109,45 @@ function Panel:DisplayPlan(entry, plan)
             end
         end
     end
+    ui.split:SetParts(Panel.SplitShares(plan))
+    self:RenderHints()
+    ui.start:SetShown(#plan.steps > 0 and not state.pinned and not plan.unaffordable)
+    self:RenderSteps()
+end
+
+-- Why a walk on the plan has no line (NavGround:LineProblem), in words, or nil. Missing data is said before a way not found.
+local function lineNote(plan)
+    local NG, noline = addon.NavGround, nil
+    if not NG then return nil end
+    for _, way in ipairs({ plan, plan.back }) do
+        for _, step in ipairs(way.steps or {}) do
+            local why, title = NG:LineProblem(step)
+            if why == "missing" then return L["ROUTE_GROUND_MISSING"]:format(title) end
+            noline = noline or why
+        end
+    end
+    return noline and L["ROUTE_NO_LINE"] or nil
+end
+
+-- A walk's line, or the data for it, came to nothing since the route was put up (NavGround).
+function Panel:LinesFailed()
+    if state.view ~= "route" or not state.plan or not ui then return end
+    self:RenderHints()
+    self:RenderSteps()
+end
+
+-- The notes under the total, and the steps below them.
+function Panel:RenderHints()
+    local entry, plan = state.entry, state.plan
+    local legs = Journey:Legs(plan)
     local fare = (plan.fare or 0) + (plan.back and plan.back.fare or 0)
     local fareNote = fare > 0 and L["ROUTE_FARES"]:format(Journey:FormatMoney(fare)) or nil
-    ui.split:SetParts(Panel.SplitShares(plan))
     -- Each may be nil, so not ipairs over one table (it would stop at the first nil: a route with no fare note lost
     -- its flight hint that way).
     local hints = {}
     local function add(text) if text then hints[#hints + 1] = text end end
     if legs then add(fareNote) end
+    add(lineNote(plan))
     if plan.dropped and #plan.dropped > 0 then add(L["ROUTE_TOUR_DROPPED"]:format(table.concat(plan.dropped, ", "))) end
     if entry.unread and entry.unread > 0 then add(L["ROUTE_TOUR_UNREAD"]:format(entry.unread)) end
     add(Journey:FareText(plan))
@@ -1124,8 +1155,6 @@ function Panel:DisplayPlan(entry, plan)
     add(Journey:AssumedText(plan))
     ui.routeHint:SetText(table.concat(hints, "\n"))
     layoutSteps()
-    ui.start:SetShown(#plan.steps > 0 and not state.pinned and not plan.unaffordable)
-    self:RenderSteps()
 end
 
 -- Draw the STEPS-tall window of the route's steps starting at state.stepOffset (mouse wheel
@@ -1219,13 +1248,14 @@ end
 function Panel:Choose(index)
     local entry = state.results[index]
     if not entry then return end
-    if entry.spacer then
-        return
-    elseif entry.header then
+    if entry.spacer then return end
+    state.selected = index                    -- a clicked row is the one Enter picks from then on
+    if entry.header then
         self:ToggleSection(entry.id)
     elseif entry.action == "paste" then
         self:TogglePaste()
     elseif entry.action == "sllcm" then
+        self:Render()                         -- the list stays up: the row picked now shows it
         self:ShowSllcmLink()
     elseif entry.action == "tomtom" then
         self:PickStops(L["TOUR_TOMTOM"], addon:GetTomTomPoints() or {}, nil, true)
@@ -1269,7 +1299,7 @@ end
 -- name none. With no coordinates in it, the box says so and stays open.
 function Panel:RoutePasted(text)
     local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-    local points, bad = addon.MultiRoute.ParseWay(text, here, function(name) return addon:MapByName(name) end)
+    local points, bad, lines = addon.MultiRoute.ParseWay(text, here, function(name) return addon:MapByName(name) end)
     if #points == 0 then
         ui.pasteStatus:SetText(L["PASTE_NONE"])
         ui.pasteInOrder:Hide()
@@ -1277,17 +1307,18 @@ function Panel:RoutePasted(text)
     end
     state.pasteOpen = nil
     ui.pasteArea.edit:ClearFocus()
-    self:RouteTour(L["TOUR_PASTED"], points, #bad)
+    self:RouteTour(L["TOUR_PASTED"], points, #bad, nil, nil, nil, lines)
 end
 
 -- A tour through points ({ mapID, x, y, name }: pasted /way lines, TomTom's waypoints, a saved route), planned and
 -- shown like any route. unread: how many pasted lines couldn't be read (a note under the route says so). routeID: the
 -- saved route it is (its route view then offers Edit, not Save). tomtom: TomTom's waypoints (a trip of them can drop
--- the stops deleted in TomTom: Navigator:CheckTomTom).
-function Panel:RouteTour(name, points, unread, routeID, holiday, tomtom)
+-- the stops deleted in TomTom: Navigator:CheckTomTom). lines: the points with the unread lines among them (ParseWay),
+-- for the editor to keep.
+function Panel:RouteTour(name, points, unread, routeID, holiday, tomtom, lines)
     local entry = addon.MultiRoute:Entry(name, points, holiday ~= nil)    -- a holiday's stops are in the past
     entry.unread, entry.routeID, entry.holiday = unread, routeID, holiday     -- holiday: drawn in its look (Theme)
-    entry.tomtom = tomtom or nil
+    entry.tomtom, entry.lines = tomtom or nil, lines
     self:ShowRoute(entry)
 end
 
@@ -1426,9 +1457,11 @@ function Panel:OpenEditor(routeID)
     setStatus(nil)
     ui.editTitle:SetText(L[route and "EDIT_TITLE" or "EDIT_TITLE_NEW"])
     ui.editName:SetText(route and route.name or entry.name or "")
-    ui.editArea.edit:SetText(route and route.way or addon.MultiRoute.WayText(entry.points or {}))
+    local way = route and route.way or addon.MultiRoute.WayText(entry.lines or entry.points or {})
+    ui.editArea.edit:SetText(way)
     ui.editArea.scroll:SetVerticalScroll(0)
-    ui.editStatus:SetText("")
+    local _, bad = addon.MultiRoute.ParseWay(way)
+    ui.editStatus:SetText(#bad > 0 and L["EDIT_UNREAD"]:format(#bad) or "")
     ui.editDelete:SetShown(route ~= nil)
     ui.editDelete.label:SetText(L["EDIT_DELETE"])
     state.confirmDelete = nil
@@ -1455,19 +1488,19 @@ end
 -- Saves what is in the editor (a new route, or over the one being edited) and plans it, unless it was opened from a
 -- planned tour and its stops are as they were (only the name changed): then that plan stays, as there's nothing new
 -- to plan. The lines are saved as read, each with its map, so a line that named none (the player's map) or a zone by
--- name is the same wherever it is used.
+-- name is the same wherever it is used. Lines that couldn't be read are kept too, marked (MultiRoute.WayText).
 function Panel:SaveEditor()
     local editing = state.editing
     if not editing then return end
     local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-    local points, bad = addon.MultiRoute.ParseWay(ui.editArea.edit:GetText(), here, function(name) return addon:MapByName(name) end)
+    local points, bad, lines = addon.MultiRoute.ParseWay(ui.editArea.edit:GetText(), here, function(name) return addon:MapByName(name) end)
     if #points == 0 then
         ui.editStatus:SetText(L["PASTE_NONE"])
         return
     end
     local name = (ui.editName:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then name = L["ROUTE_UNNAMED"] end
-    local id = addon.MultiRoute:SaveRoute(editing.routeID, name, addon.MultiRoute.WayText(points))
+    local id = addon.MultiRoute:SaveRoute(editing.routeID, name, addon.MultiRoute.WayText(lines))
     local saved = addon.MultiRoute:FindRoute(id)
     if saved and editing.entry and editing.entry.inOrder ~= nil then saved.inOrder = editing.entry.inOrder end
     state.editing, state.confirmDelete = nil, nil
@@ -1480,7 +1513,7 @@ function Panel:SaveEditor()
         editing.entry.name, editing.entry.routeID = name, id
         self:DisplayPlan(editing.entry, editing.plan)  -- the same stops: the plan it had
     elseif editing.entry then
-        self:RouteTour(name, points, #bad, id)      -- saved from a route: planned again as saved
+        self:RouteTour(name, points, #bad, id, nil, nil, lines)      -- saved from a route: planned again as saved
     else
         ui.editor:Hide()
         self:Query(ui.search:GetText())            -- edited from the list: back to it
@@ -1987,6 +2020,25 @@ function Panel:Toggle()
     return state.floatShown
 end
 
+-- A route on show is planned again with a setting just changed (not the trip being followed).
+local function replanShown()
+    if state.view == "route" and state.entry and not state.pinned then Panel:ShowRoute(state.entry) end
+end
+
+-- The same for a slider, once it has rested: it changes its setting at every step of a drag.
+local SLIDER_REST = 0.4                       -- seconds
+local slid = 0
+local function replanAfterSlide()
+    if not (C_Timer and C_Timer.After) then return replanShown() end
+    slid = slid + 1
+    local this = slid
+    C_Timer.After(SLIDER_REST, function() if this == slid then replanShown() end end)
+end
+
+local REPLAN = { groundRough = replanShown, groundDrops = replanShown, avoidTram = replanShown, assumeFlightsFound = replanShown,
+                 loadingScreenTax = replanAfterSlide, maxCooldown = replanAfterSlide, cooldownSaving = replanAfterSlide,
+                 reagentSaving = replanAfterSlide }
+
 -- Hooks the panel to the map opening. Returns false if the map isn't loaded yet.
 function Panel:Init()
     if self.inited then return true end
@@ -1995,9 +2047,7 @@ function Panel:Init()
     addon.Options:OnChange(function(key)
         if key == "scale" then Panel:ApplyScale() end
         -- A route on show is planned again with the new choice, as Fastest and Safest do.
-        if (key == "groundRough" or key == "groundDrops" or key == "avoidTram") and state.view == "route" and state.entry and not state.pinned then
-            Panel:ShowRoute(state.entry)
-        end
+        if REPLAN[key] then REPLAN[key]() end
         -- Icons or chips beside the steps (and a theme's icons) change how the steps are laid out.
         if (key == "stepMarkers" or key == "theme") and ui and state.view == "route" and state.plan then
             Panel:RenderSteps()

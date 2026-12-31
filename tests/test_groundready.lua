@@ -35,6 +35,8 @@ NG.OneToMany = function(_, _, from, targets)
     return out
 end
 addon.Options:Set("groundRouter", true)
+local roughWas = addon.Options:Get("groundRough")
+addon.Options:Set("groundRough", "any")            -- one search an answer: no ground preferred to other
 local ctx = { level = 40, faction = "Alliance" }
 local function spot(id, x, y) return { id = id, world = { continent = 1, x = x, y = y or 0 } } end
 local function fresh()
@@ -81,6 +83,68 @@ NG:WalkPrices(ctx, spot("YOU_1", 0), { node })
 NG:Drain()
 check(NG:WalkPrices(ctx, spot("YOU_2", 40), { node }), "the player 40 yd on: the same answer")
 
+-- Walks to a destination are priced from each place to it, not outwards from it: here a yard west to east (x growing) is
+-- a drop, 1, and back up is 3. A trainer's (only ever walked to) stay one search outwards.
+do
+    fresh()
+    local straight = NG.OneToMany
+    NG.OneToMany = function(self, c, from, targets, opts)
+        local out = straight(self, c, from, targets, opts)
+        for i, t in ipairs(targets) do if t[1] < from[1] then out[i].cost = out[i].cost * 3 end end
+        return out
+    end
+    local top, foot, trainer = spot("TOP", 700), spot("FOOT", 1000), spot("TRAINER_X", 1000)
+    NG:WalkPrices(ctx, dest, { top, foot, trainer }, true, true)
+    NG:Drain()
+    local into = NG:WalkPrices(ctx, dest, { top, foot, trainer }, true, true)
+    check(into and into[1] == 200 and into[2] == 300 * NG.LINE_SHARE, "down to it from the top, up to it from the foot")
+    check(into[3] == 100 and searches == 3, "a trainer by one search outwards: " .. searches)
+    check(NG:WalkPrices(ctx, dest, { top, foot }, true) == nil, "the walks away from it are another question")
+    NG:Drain()
+    check(NG:WalkPrices(ctx, dest, { top, foot }, true)[1] == 600 * NG.LINE_SHARE, "with its own answer")
+    NG.OneToMany = straight
+end
+
+-- A walk is compared with flights and hearths by its real time, not by the price that picks the way: a second search, for
+-- the quickest way, says how much of the price is only the preference (NavGround.TIME_SHARE).
+do
+    fresh()
+    addon.Options:Set("groundRough", "little")
+    local straight, dear = NG.OneToMany, 2
+    NG.OneToMany = function(self, c, from, targets, opts)
+        local out = straight(self, c, from, targets, opts)
+        if opts.rough > 0 then for _, r in ipairs(out) do r.cost = r.cost * dear end end
+        return out
+    end
+    NG:WalkPrices(ctx, spot("YOU_9", 0), { spot("NODE", 400) })
+    NG:Drain()
+    local got = NG:WalkPrices(ctx, spot("YOU_9", 0), { spot("NODE", 400) })
+    check(searches == 2 and got and got[1] == (400 + 400 * NG.TIME_SHARE) * NG.LINE_SHARE, "priced 800, 400 at the quickest: "
+        .. tostring(got and got[1]))
+    check(NG.TimeYards(300, 400) == 300 * NG.LINE_SHARE and NG.TimeYards(300, nil) == 300 * NG.LINE_SHARE,
+        "never over the price, less what straightening the line saves")
+    check(NG.TimeYards(300, nil, 290) == 290 and NG.TimeYards(300, nil, 310) == 300, "but not under the straight line")
+    NG.OneToMany = straight
+    addon.Options:Set("groundRough", "any")
+end
+
+-- Past its reach a walk is only priced when it is the one straight to the trip's own place.
+fresh()
+check(NG:WalkPrices(ctx, spot("YOU_1", 0), { spot("FAR", 3000) }) == nil and NG:Pending() == 0, "3,000 yd: not asked")
+NG:WalkPrices(ctx, spot("YOU_1", 0), { spot("FAR", 3000), far = true })
+NG:Drain()
+check((NG:WalkPrices(ctx, spot("YOU_1", 0), { spot("FAR", 3000), far = true }) or {})[1] == 3000, "but straight there it is")
+-- Over a zone border too, though not past FAR; and a flight master or a dock is asked for past the reach.
+local function asked(places)
+    fresh()
+    NG:WalkPrices(ctx, spot("YOU_1", 0), places)
+    NG:Drain()
+    return (NG:WalkPrices(ctx, spot("YOU_1", 0), places) or {})[1]
+end
+check(asked({ spot("FAR", 3000), far = "border" }) == 3000, "over a border, 3,000 yd")
+check(asked({ spot("FAR", NG.FAR + 100), far = "border" }) == nil, "not past FAR")
+check(asked({ spot("TAXI_9", 3000) }) == 3000, "a flight master 3,000 yd off")
+
 -- Riding on an epic mount (14 yd a second): each re-plan asks for prices from where the player is. They come in and are
 -- used at the next one, so it ends there.
 fresh()
@@ -107,6 +171,7 @@ NG.manual = nil
 NG:ResetJobs()
 NG.Ensure, NG.OneToMany = real.Ensure, real.OneToMany
 addon.Options:Set("groundRouter", false)
+addon.Options:Set("groundRough", roughWas)
 
 -- Planned again on the same way (Navigator:Refine): kept, part way along a walk its line has timed again.
 do

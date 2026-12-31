@@ -509,11 +509,14 @@ end
 -- TomTom's /way lines, one point a line: "/way #1 43.8 28.8 Zunta" (map 1, 43.8% across, 28.8% down, named Zunta).
 -- The map can be a zone's name instead ("/way Durotar 43.8 28.8 Zunta"), read by mapByName(name) (addon:MapByName in
 -- the game); the "/way" and the map may be left out (then the point is on defaultMapID, if given); commas between the
--- numbers are fine, and the name is optional. Returns { { mapID, x, y, name } } with x and y as 0-1, and the lines
--- that couldn't be read.
+-- numbers are fine, and the name is optional. Returns { { mapID, x, y, name } } with x and y as 0-1, the lines that
+-- couldn't be read, and both in the order written (a point, or an unread line's text), for WayText. An unread line kept
+-- in a saved route starts with UNREAD, which is passed over here, so it is read once it's put right.
+MultiRoute.UNREAD = "? "
 function MultiRoute.ParseWay(text, defaultMapID, mapByName)
-    local points, bad = {}, {}
+    local points, bad, lines = {}, {}, {}
     for line in (text or ""):gmatch("[^\r\n]+") do
+        line = line:gsub("^%s*%?%s*", "")
         local rest = line:gsub("^%s*/way%s*", ""):gsub("^%s+", ""):gsub("%s+$", "")
         if rest ~= "" then
             local mapID = defaultMapID
@@ -534,12 +537,14 @@ function MultiRoute.ParseWay(text, defaultMapID, mapByName)
             x, y = tonumber(x), tonumber(y)
             if mapID and x and y then
                 points[#points + 1] = { mapID = mapID, x = x / 100, y = y / 100, name = name ~= "" and name or nil }
+                lines[#lines + 1] = points[#points]
             else
                 bad[#bad + 1] = line
+                lines[#lines + 1] = line
             end
         end
     end
-    return points, bad
+    return points, bad, lines
 end
 
 -- A tour entry for points ({ mapID, x, y, name }, as ParseWay gives them): each becomes a stop at the place the
@@ -635,15 +640,21 @@ function MultiRoute:RoutePoints(route)
     return (MultiRoute.ParseWay(route.way))
 end
 
--- Points as /way lines, each with its map: what a route is saved as.
+-- Points as /way lines, each with its map: what a route is saved as. Among them, lines that couldn't be read (their
+-- text, as ParseWay's third answer has them) are kept as written, marked.
 function MultiRoute.WayText(points)
     local lines = {}
     local function coordinate(v)
         return (("%.2f"):format(v * 100):gsub("0+$", ""):gsub("%.$", ""))
     end
     for _, point in ipairs(points) do
-        local line = ("/way #%d %s %s"):format(point.mapID, coordinate(point.x), coordinate(point.y))
-        if point.name and point.name ~= "" then line = line .. " " .. point.name end
+        local line
+        if type(point) == "string" then
+            line = MultiRoute.UNREAD .. point
+        else
+            line = ("/way #%d %s %s"):format(point.mapID, coordinate(point.x), coordinate(point.y))
+            if point.name and point.name ~= "" then line = line .. " " .. point.name end
+        end
         lines[#lines + 1] = line
     end
     return table.concat(lines, "\n")

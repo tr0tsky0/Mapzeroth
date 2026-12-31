@@ -10,7 +10,9 @@ runtime (lupa) with just enough WoW API stubbed, then runs Lua test files.
                                                   # `--toc <any>_Mainline.toc` means --modern with that TOC.
     python tests/harness.py --toc <name>.toc t1 t2   # run named files against a different TOC
     Add --verbose (anywhere) for a PASS/FAIL line per test and the tests' print output. By default a passing run
-    prints one summary line ("N/N passed"); only failures print their name, error and captured print output.
+    prints one summary line ("N/N passed"); only failures print their name, error and captured print output. A test
+    that couldn't check anything (no ground data: skip(why)) counts as skipped, not passed, and is named with why; one
+    that left a part out (skip(why, true)) passes, and says so.
     python tests/harness.py --navground [--n 100]    # NavGround.lua against tools/navsim/router.py: parity, memory,
                                                      # time per query (tests/navground.py; needs the navsim cache
                                                      # and the data addons from tools/navsim/pack.py)
@@ -19,6 +21,9 @@ import pathlib
 import sys
 
 from lupa.lua51 import LuaRuntime
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import navsample  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOC = ROOT / "Mapzeroth-Dev_Forever.toc"          # the client loads one per game: _Forever on Forever, _Mainline on retail
@@ -44,6 +49,25 @@ function IsPlayerSpell() return false end
 PRELUDE = r"""
 function check(cond, msg)
     if not cond then error("CHECK FAILED: " .. tostring(msg), 2) end
+end
+
+-- Why a test, or (part) a part of one, wasn't run: `skip(why) return`, or `skip(why, true)` and on with the rest.
+skips = {}
+function skip(why, part)
+    skips[#skips + 1] = { why = why, part = part or false }
+end
+
+-- Loads a ground data addon's files (navdata/, or the committed sample of Zephras Isle), as "Kalimdor" or
+-- "ZephrasIsleRough1". Returns false, loading nothing, when they aren't there.
+function loadNavData(name)
+    local full = "Mapzeroth-Dev_Nav" .. name
+    local folder = navDataFolder(full)
+    if not folder then return false end
+    for line in io.lines(folder .. full .. ".toc") do
+        line = line:gsub("\r$", "")
+        if line ~= "" and not line:match("^#") then assert(loadfile(folder .. line))(full, {}) end
+    end
+    return true
 end
 
 -- A player context. overrides: faction, class, race, level, spells = {id, ...}
@@ -219,8 +243,10 @@ def new_runtime(toc=None, modern=False):
 
 
 def run_test(name, toc=None, modern=False, verbose=False):
+    """Runs one test file. Returns "pass", "fail" or "skip", and why whatever was skipped was."""
     lua = new_runtime(toc, modern)
     path = ROOT / "tests" / f"{name}.lua"
+    lua.globals().navDataFolder = navsample.folder
     lua.execute(PRELUDE)
     # The ground router is on by default (2.0.0); the road-router tests want it off, and the tests for the router
     # itself switch it on.
@@ -234,13 +260,15 @@ def run_test(name, toc=None, modern=False, verbose=False):
     outcome = lua.eval("pcall")(chunk)
     # pcall gives a bare true on success, (false, message) on failure.
     ok, result = outcome if isinstance(outcome, tuple) else (outcome, None)
+    skips = [(s.why, s.part) for s in lua.globals().skips.values()]
+    outcome = "fail" if not ok else "skip" if any(not part for _, part in skips) else "pass"
     if verbose:
-        print(f"{'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f": {result}"))
+        print(f"{outcome.upper()} {name}" + ("" if ok else f": {result}"))
     elif not ok:
         print(f"FAIL {name}: {result}")
         for line in printed[-40:]:
             print(f"  | {line}")
-    return bool(ok)
+    return outcome, [f"{name}{' (in part)' if part else ''}: {why}" for why, part in skips]
 
 
 def main():
@@ -262,9 +290,14 @@ def main():
         args = args[2:]
     names = args or sorted(p.stem for p in (ROOT / "tests").glob("test_*.lua"))
     results = [run_test(n, toc, modern, verbose) for n in names]
+    outcomes = [outcome for outcome, _ in results]
+    skipped = outcomes.count("skip")
     if not verbose:
-        print(f"{sum(results)}/{len(results)} passed")
-    raise SystemExit(0 if all(results) else 1)
+        print(f"{outcomes.count('pass')}/{len(outcomes)} passed" + (f", {skipped} skipped" if skipped else ""))
+    for _, whys in results:
+        for why in whys:
+            print(f"SKIPPED {why}")
+    raise SystemExit(1 if "fail" in outcomes else 0)
 
 
 if __name__ == "__main__":

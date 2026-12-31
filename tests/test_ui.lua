@@ -198,6 +198,66 @@ addon.Panel:Choose(flightMaster)
 check(state.view == "route" and state.plan, "choosing it plans the trip")
 check(#state.plan.steps >= 2 and state.plan.steps[#state.plan.steps].method == "taxi", "walk to the flight master, then fly")
 check(state.plan.cost > 0, "with a time")
+-- A walk that can't be drawn: the route says why, and the navigator that its arrow points straight there.
+do
+    local NG, walk = addon.NavGround, nil
+    for _, step in ipairs(state.plan.steps) do walk = walk or step.method == "walk" and step end
+    local real, why = NG.LineProblem, nil
+    NG.LineProblem = function(_, step) if step.method == "walk" then return why, "Ground data" end end
+    local hint = addon.Panel.widgets.routeHint
+    why = "missing"
+    addon.Panel:LinesFailed()
+    check(walk and hint:GetText():find(addon.L["ROUTE_GROUND_MISSING"]:format("Ground data"), 1, true), "missing data is named under the total: " .. hint:GetText())
+    why = "noline"
+    addon.Panel:LinesFailed()
+    check(hint:GetText():find(addon.L["ROUTE_NO_LINE"], 1, true) and not hint:GetText():find("Ground data", 1, true), "or that no way was found")
+    addon.Navigation:Start(state.entry, state.plan)
+    addon.Navigator:Show()
+    local model = { kind = "walk", step = walk, index = 1, total = 1, remaining = 60, distance = 300, heading = 0 }
+    addon.Navigator:Render(model)
+    check(addon.Navigator.widgets.note:GetText() == addon.L["NAV_NO_LINE"], "the navigator says so beside the arrow")
+    why = nil
+    addon.Navigator:Render(model)
+    check(addon.Navigator.widgets.note:GetText() == "", "and nothing once there's a line")
+    addon.Navigator:Stop()
+    NG.LineProblem = real
+    addon.Panel:Query("ironforge flight")
+    for i, r in ipairs(state.results) do if r.group == "flight" then addon.Panel:Choose(i) end end
+end
+-- Enter in the search box after a click picks what was clicked, not the first result.
+if #state.results < 2 then addon.Panel:Query("iron") end
+do
+    local second = state.results[2]
+    addon.Panel:Choose(2)
+    check(state.entry == second, "the second result is on the panel")
+    local search = addon.Panel.widgets.search
+    search._scripts.OnEnterPressed(search)
+    check(state.entry == second and state.view == "route", "Enter after a click plans what was clicked again: " .. tostring(state.entry.name))
+    end
+-- The planning sliders plan the route shown again, once they have rested; a switch does at once.
+do
+    local real, timers, plans, realShow = C_Timer, {}, 0, addon.Panel.ShowRoute
+    C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+    addon.Panel.ShowRoute = function(...) plans = plans + 1 return realShow(...) end
+    for _, v in ipairs({ 2, 3, 4 }) do addon.Options:Set("maxCooldown", v) end
+    addon.Options:Set("loadingScreenTax", 1)
+    addon.Options:Set("cooldownSaving", 0)
+    check(plans == 0, "nothing is planned while a slider moves")
+    for i = 1, #timers do timers[i]() end
+    check(plans == 1, "and once when it rests: " .. plans)
+    addon.Options:Set("assumeFlightsFound", not addon.Options:Get("assumeFlightsFound"))
+    check(plans == 2, "a switch plans it at once")
+    addon.Panel:Query("iron")
+    addon.Options:Set("maxCooldown", 5)
+    timers[#timers]()
+    check(plans == 2, "not with the list up")
+    C_Timer, addon.Panel.ShowRoute = real, realShow
+    for _, key in ipairs({ "maxCooldown", "loadingScreenTax", "cooldownSaving", "assumeFlightsFound" }) do
+        addon.Options:Set(key, addon.Options:Default(key))
+    end
+    addon.Panel:Query("ironforge flight")
+    for i, r in ipairs(state.results) do if r.group == "flight" then addon.Panel:Choose(i) end end
+end
 
 -- Each step shows an icon of how it travels by default, or the colour chip if the player prefers it.
 do
@@ -1894,8 +1954,26 @@ do
     for _, entry in ipairs(state.results) do if entry.action == "route" then renamed = entry.name end end
     check(renamed == "Renamed", "where it is listed by its new name: " .. tostring(renamed))
 
-    -- Delete asks once more, then it's gone.
+    -- A line that can't be read is kept, marked, and the editor says so when it's opened again.
+    addon.Panel:OpenEditor(state.results[routeRowIndex()].routeID)
+    check(box.editStatus:GetText() == "", "nothing unread: no note")
+    box.editArea.edit:SetText("/way #1429 41.7 65.6 Goldshire Inn\n/way #1429 north\n/way #1429 84 69 Eastvale")
+    addon.Panel:SaveEditor()
+    check(MapzerothRebuildDB.routes[1].way == "/way #1429 41.7 65.6 Goldshire Inn\n? /way #1429 north\n/way #1429 84 69 Eastvale",
+        "saved with the unread line in its place: " .. MapzerothRebuildDB.routes[1].way)
+    check(#addon.MultiRoute:RoutePoints(MapzerothRebuildDB.routes[1]) == 2, "which isn't a stop")
+    addon.Panel:OpenEditor(state.results[routeRowIndex()].routeID)
+    check(box.editStatus:GetText() == addon.L["EDIT_UNREAD"]:format(1), "the editor names it: " .. tostring(box.editStatus:GetText()))
+    box.editArea.edit._scripts.OnTextChanged(box.editArea.edit, true)
+    check(box.editStatus:GetText() == "", "until something is typed")
+    addon.Panel:CloseEditor()
+    addon.Panel:RoutePasted("/way #1429 41.7 65.6 Goldshire Inn\nnorth of there\n/way #1429 84 69 Eastvale")
     addon.Panel:OpenEditor()
+    check(box.editArea.edit:GetText():find("\n? north of there\n", 1, true), "a pasted tour's unread line is in the editor too")
+    addon.Panel:CloseEditor()
+
+    -- Delete asks once more, then it's gone.
+    addon.Panel:OpenEditor(state.results[routeRowIndex()].routeID)
     addon.Panel:DeleteEditor()
     check(#MapzerothRebuildDB.routes == 1 and box.editDelete.label:GetText() == addon.L["EDIT_DELETE_CONFIRM"], "the first Delete asks")
     addon.Panel:DeleteEditor()
