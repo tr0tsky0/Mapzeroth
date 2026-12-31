@@ -2609,12 +2609,14 @@ end
 -- climbing, the same drops). The price picks which way to walk: off-road ground up to 3x on Safest, steep climbs more.
 -- Compared with a flight or a hearthstone it made walks look slower than they are (Shaun, 2026-12-30: compare the way's
 -- real time; enemy ground keeps its price in both). The way's own yards aren't in the packed tables, but they lie
--- between the two prices, near the quickest's: over 1,990 hub walks this was within 7% for 9 in 10, 1% over on average,
--- where the price was 8% over on average and up to 2.2x.
+-- between the two prices, near the quickest's (TIME_SHARE), less what straightening the line saves (LINE_SHARE): a
+-- search crosses regions at fixed points, and over 1,874 walks between random spots its yards were 13% over the drawn
+-- line's time (2026-12-31).
 NavGround.TIME_SHARE = 0.25
-local function timeYards(price, quickest)
-    if not quickest or quickest >= price then return price end
-    return quickest + (price - quickest) * NavGround.TIME_SHARE
+NavGround.LINE_SHARE = 0.89
+local function timeYards(price, quickest, straight)
+    if quickest and quickest < price then price = quickest + (price - quickest) * NavGround.TIME_SHARE end
+    return max(price * NavGround.LINE_SHARE, min(price, straight or 0))
 end
 NavGround.TimeYards = timeYards
 
@@ -2638,7 +2640,15 @@ end
 -- for the quickest ways, where the character prefers some ground to other.
 function NavGround:OneToManyTimes(c, a, targets, opts)
     local res = self:OneToMany(c, a, targets, opts)
-    if not preferring(self, c, opts) then return res end
+    local function time(i, quickest)
+        local r, t = res[i], targets[i]
+        r.price = r.cost
+        r.cost = timeYards(r.cost, quickest, sqrt((t[1] - a[1]) ^ 2 + (t[2] - a[2]) ^ 2))
+    end
+    if not preferring(self, c, opts) then
+        for i, r in ipairs(res) do if r.status == "ok" then time(i) end end
+        return res
+    end
     local o = quickestOpts(opts)
     local again, idx = {}, {}
     o.caps, o.searchOnly = {}, true
@@ -2650,9 +2660,7 @@ function NavGround:OneToManyTimes(c, a, targets, opts)
     end
     if #again == 0 then return res end
     for k, q in ipairs(self:OneToMany(c, a, again, o)) do
-        local r = res[idx[k]]
-        r.price = r.cost
-        if q.status == "ok" then r.cost = timeYards(r.cost, q.cost) end
+        time(idx[k], q.status == "ok" and q.cost or nil)
     end
     return res
 end
@@ -2662,11 +2670,14 @@ function NavGround:HubTimes(c, opts)
     local quick = preferring(self, c, opts)
         and self:HubPrices(c, opts.level, "fastest", opts.faction, opts.drops, 0) or nil
     local prices = self:HubPrices(c, opts.level, opts.mode, opts.faction, opts.drops, opts.rough)
-    if not (prices and quick) then return prices end
-    local out = {}
+    if not prices then return nil end
+    local out, at = {}, self:Hubs(c)
     for h, row in pairs(prices) do
-        local m, q = {}, quick[h] or {}
-        for t, v in pairs(row) do m[t] = timeYards(v, q[t]) end
+        local m, q, a = {}, quick and quick[h] or {}, at[h + 1]
+        for t, v in pairs(row) do
+            local b = at[t + 1]
+            m[t] = timeYards(v, q[t], sqrt((b[2] - a[2]) ^ 2 + (b[3] - a[3]) ^ 2))
+        end
         out[h] = m
         Tick()
     end
@@ -2813,6 +2824,8 @@ end
 
 NavGround.WALK_DETOUR = 1.5          -- a walk over a zone border (WalkPrices' capFrom) is priced up to this times its straight yards
 NavGround.REACH = 2000            -- yd: walks priced by a search only this far (pack.py's HUB_REACH)
+NavGround.FAR = 6000              -- yd: ... but the trip's own walk, start to destination, over borders this far
+NavGround.FAR_DETOUR = 3          -- ... priced up to this times its straight yards, as a ride's walk past REACH is
 NavGround.OFF_LINE = 25           -- yd off a step's line before Navigation plans again (40 felt slow to react, 2026-12-19)
 NavGround.NEAR = 60               -- yd: walk prices worked out from where the player was are used this close to it
 NavGround.NEAR_FIXED = 5          -- yd: ... and those of a place that stays put (a destination) only this close: 60 yd
@@ -2826,6 +2839,17 @@ local DEST_PREFIXES = { "TRAINER", "BANK", "AUCTION", "BATTLEMASTER", "BOOK", "R
 function NavGround.DestinationOnly(id)
     if type(id) ~= "string" then return false end
     for _, p in ipairs(DEST_PREFIXES) do
+        if id:sub(1, #p) == p then return true end
+    end
+    return false
+end
+
+-- Where a ride leaves or arrives: walks to and from these are priced past REACH in their own zone. The Hinterlands' one
+-- flight master, 2,400 yd off, was priced by way of the zone's border and lost to a walk 2.5 minutes slower (2026-12-31).
+local RIDE_PREFIXES = { "TAXI_", "DOCK_", "ZEPPELIN_", "PORTAL_", "TRAM_" }
+function NavGround.Ride(id)
+    if type(id) ~= "string" then return false end
+    for _, p in ipairs(RIDE_PREFIXES) do
         if id:sub(1, #p) == p then return true end
     end
     return false
@@ -3062,8 +3086,9 @@ function NavGround:WalkPrices(ctx, from, places, fixed, into)
     local c, fx, fy = continentAt(from, ctx)
     if not c then return nil end
     local targets, ids = {}, {}
-    local r2 = self.REACH * self.REACH
-    -- places.far: priced past REACH too (one search to one place, AddDestination's walk straight there).
+    local r2, f2 = self.REACH * self.REACH, self.FAR * self.FAR
+    -- places.far: priced past REACH too (one search to one place, AddDestination's walk straight there): true however
+    -- far, "border" (over a zone border) within FAR and up to FAR_DETOUR times the straight distance.
     -- places.capFrom: the places from this index on (destinations over a zone border, TravelGraph departure) are
     -- priced only up to WALK_DETOUR times their straight distance: one over a ridge, reached only the long way round,
     -- would keep the search going over half the zone; the trip goes through the nodes between instead
@@ -3072,11 +3097,16 @@ function NavGround:WalkPrices(ctx, from, places, fixed, into)
         local x, y, inst = worldOf(p)
         if x and inst == c.instance then x, y = hubSpot(c, p, x, y) end
         local d2 = x and inst == c.instance and (x - fx) ^ 2 + (y - fy) ^ 2
-        if d2 and (d2 <= r2 or places.far) then
+        local over = d2 and d2 > r2
+        local ride = over and not places.far and self.Ride(p.id)
+        if d2 and (not over or ride or places.far == true or (places.far and d2 <= f2)) then
             targets[#targets + 1] = { x, y }
             ids[#ids + 1] = p.id or (x .. "," .. y)
             if places.capFrom and i >= places.capFrom then
                 caps[#targets] = self.WALK_DETOUR * math.max(sqrt(d2), self.NEAR)
+                anyCap = true
+            elseif over and places.far ~= true then
+                caps[#targets] = self.FAR_DETOUR * sqrt(d2)
                 anyCap = true
             end
         end

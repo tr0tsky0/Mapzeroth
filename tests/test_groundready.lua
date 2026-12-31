@@ -97,11 +97,11 @@ do
     NG:WalkPrices(ctx, dest, { top, foot, trainer }, true, true)
     NG:Drain()
     local into = NG:WalkPrices(ctx, dest, { top, foot, trainer }, true, true)
-    check(into and into[1] == 200 and into[2] == 300, "down to it from the top, up to it from the foot")
+    check(into and into[1] == 200 and into[2] == 300 * NG.LINE_SHARE, "down to it from the top, up to it from the foot")
     check(into[3] == 100 and searches == 3, "a trainer by one search outwards: " .. searches)
     check(NG:WalkPrices(ctx, dest, { top, foot }, true) == nil, "the walks away from it are another question")
     NG:Drain()
-    check(NG:WalkPrices(ctx, dest, { top, foot }, true)[1] == 600, "with its own answer")
+    check(NG:WalkPrices(ctx, dest, { top, foot }, true)[1] == 600 * NG.LINE_SHARE, "with its own answer")
     NG.OneToMany = straight
 end
 
@@ -119,9 +119,11 @@ do
     NG:WalkPrices(ctx, spot("YOU_9", 0), { spot("NODE", 400) })
     NG:Drain()
     local got = NG:WalkPrices(ctx, spot("YOU_9", 0), { spot("NODE", 400) })
-    check(searches == 2 and got and got[1] == 400 + 400 * NG.TIME_SHARE, "priced 800, 400 at the quickest: "
+    check(searches == 2 and got and got[1] == (400 + 400 * NG.TIME_SHARE) * NG.LINE_SHARE, "priced 800, 400 at the quickest: "
         .. tostring(got and got[1]))
-    check(NG.TimeYards(300, 400) == 300 and NG.TimeYards(300, nil) == 300, "never over the price")
+    check(NG.TimeYards(300, 400) == 300 * NG.LINE_SHARE and NG.TimeYards(300, nil) == 300 * NG.LINE_SHARE,
+        "never over the price, less what straightening the line saves")
+    check(NG.TimeYards(300, nil, 290) == 290 and NG.TimeYards(300, nil, 310) == 300, "but not under the straight line")
     NG.OneToMany = straight
     addon.Options:Set("groundRough", "any")
 end
@@ -132,6 +134,16 @@ check(NG:WalkPrices(ctx, spot("YOU_1", 0), { spot("FAR", 3000) }) == nil and NG:
 NG:WalkPrices(ctx, spot("YOU_1", 0), { spot("FAR", 3000), far = true })
 NG:Drain()
 check((NG:WalkPrices(ctx, spot("YOU_1", 0), { spot("FAR", 3000), far = true }) or {})[1] == 3000, "but straight there it is")
+-- Over a zone border too, though not past FAR; and a flight master or a dock is asked for past the reach.
+local function asked(places)
+    fresh()
+    NG:WalkPrices(ctx, spot("YOU_1", 0), places)
+    NG:Drain()
+    return (NG:WalkPrices(ctx, spot("YOU_1", 0), places) or {})[1]
+end
+check(asked({ spot("FAR", 3000), far = "border" }) == 3000, "over a border, 3,000 yd")
+check(asked({ spot("FAR", NG.FAR + 100), far = "border" }) == nil, "not past FAR")
+check(asked({ spot("TAXI_9", 3000) }) == 3000, "a flight master 3,000 yd off")
 
 -- Riding on an epic mount (14 yd a second): each re-plan asks for prices from where the player is. They come in and are
 -- used at the next one, so it ends there.
