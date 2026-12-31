@@ -2867,6 +2867,30 @@ function NavGround:Covers(place)
     return inst ~= nil and CONTINENTS[inst] ~= nil and self:DataAddon(inst) ~= nil
 end
 
+-- Why a walk step has no line, for the notices on the panel and the navigator: "missing" (its continent's data addon
+-- isn't there or is turned off) and that addon's title, "noline" (no way found between its ends), or nil (it has one,
+-- it's still coming, or it's short enough that straight there will do).
+NavGround.SHORT_WALK = 40        -- yards
+function NavGround:LineProblem(step)
+    local path = step and step.method == "walk" and step.path
+    if not (path and #path >= 2 and self:Covers(path[1])) then return nil end
+    local x, y, inst = worldOf(path[1])
+    local tx, ty = worldOf(path[#path])
+    if x and tx and (x - tx) ^ 2 + (y - ty) ^ 2 < self.SHORT_WALK ^ 2 then return nil end
+    if loadFailed[inst] then
+        local name = self:DataAddon(inst)
+        local title = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Title")
+        return "missing", title or name
+    end
+    local g = step.ground
+    return g and g.failed and not g.interim and "noline" or nil
+end
+
+-- A line, or a continent's data, came to nothing: the panel's route says so (the navigator looks each update).
+local function lineFailed()
+    if addon.Panel and addon.Panel.LinesFailed then addon.Panel:LinesFailed() end
+end
+
 -- A planner call that got nil because a job had to be queued: when one finishes, the trip is planned again with it.
 local missed = false
 local lastReady = -huge
@@ -2955,6 +2979,7 @@ function NavGround:Ensure(instance, quiet, rough)
         if not continents[instance] then
             loadFailed[instance] = true
             NavGround.Trace("failed", "load " .. tostring(CONTINENTS[instance]) .. ": no data")
+            lineFailed()
             return
         end
         NavGround.Trace(quiet and "preload" or "loaded", ("%s %.0f ms"):format(CONTINENTS[instance],
@@ -3424,6 +3449,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
         if not pts then
             g.failed = true
             NavGround.Trace("failed", tostring(step.text) .. ": no route")
+            lineFailed()
             return
         end
         NavGround.Trace("landed", ("%s: %d points, %.0f yd"):format(tostring(step.text), #pts, cost))
@@ -3451,6 +3477,7 @@ function NavGround:StepLine(step, ctx, onDrawn)
     end, function(err)
         g.failed = true
         NavGround.Trace("failed", tostring(step.text) .. ": " .. tostring(err))
+        lineFailed()
     end, "line", function()
         local alive = step.ground == g
         if not alive then NavGround.Trace("dropped", step.text) end

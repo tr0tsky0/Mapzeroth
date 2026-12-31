@@ -198,6 +198,32 @@ addon.Panel:Choose(flightMaster)
 check(state.view == "route" and state.plan, "choosing it plans the trip")
 check(#state.plan.steps >= 2 and state.plan.steps[#state.plan.steps].method == "taxi", "walk to the flight master, then fly")
 check(state.plan.cost > 0, "with a time")
+-- A walk that can't be drawn: the route says why, and the navigator that its arrow points straight there.
+do
+    local NG, walk = addon.NavGround, nil
+    for _, step in ipairs(state.plan.steps) do walk = walk or step.method == "walk" and step end
+    local real, why = NG.LineProblem, nil
+    NG.LineProblem = function(_, step) if step.method == "walk" then return why, "Ground data" end end
+    local hint = addon.Panel.widgets.routeHint
+    why = "missing"
+    addon.Panel:LinesFailed()
+    check(walk and hint:GetText():find(addon.L["ROUTE_GROUND_MISSING"]:format("Ground data"), 1, true), "missing data is named under the total: " .. hint:GetText())
+    why = "noline"
+    addon.Panel:LinesFailed()
+    check(hint:GetText():find(addon.L["ROUTE_NO_LINE"], 1, true) and not hint:GetText():find("Ground data", 1, true), "or that no way was found")
+    addon.Navigation:Start(state.entry, state.plan)
+    addon.Navigator:Show()
+    local model = { kind = "walk", step = walk, index = 1, total = 1, remaining = 60, distance = 300, heading = 0 }
+    addon.Navigator:Render(model)
+    check(addon.Navigator.widgets.note:GetText() == addon.L["NAV_NO_LINE"], "the navigator says so beside the arrow")
+    why = nil
+    addon.Navigator:Render(model)
+    check(addon.Navigator.widgets.note:GetText() == "", "and nothing once there's a line")
+    addon.Navigator:Stop()
+    NG.LineProblem = real
+    addon.Panel:Query("ironforge flight")
+    for i, r in ipairs(state.results) do if r.group == "flight" then addon.Panel:Choose(i) end end
+end
 -- Enter in the search box after a click picks what was clicked, not the first result.
 if #state.results < 2 then addon.Panel:Query("iron") end
 do

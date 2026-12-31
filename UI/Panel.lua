@@ -1109,14 +1109,45 @@ function Panel:DisplayPlan(entry, plan)
             end
         end
     end
+    ui.split:SetParts(Panel.SplitShares(plan))
+    self:RenderHints()
+    ui.start:SetShown(#plan.steps > 0 and not state.pinned and not plan.unaffordable)
+    self:RenderSteps()
+end
+
+-- Why a walk on the plan has no line (NavGround:LineProblem), in words, or nil. Missing data is said before a way not found.
+local function lineNote(plan)
+    local NG, noline = addon.NavGround, nil
+    if not NG then return nil end
+    for _, way in ipairs({ plan, plan.back }) do
+        for _, step in ipairs(way.steps or {}) do
+            local why, title = NG:LineProblem(step)
+            if why == "missing" then return L["ROUTE_GROUND_MISSING"]:format(title) end
+            noline = noline or why
+        end
+    end
+    return noline and L["ROUTE_NO_LINE"] or nil
+end
+
+-- A walk's line, or the data for it, came to nothing since the route was put up (NavGround).
+function Panel:LinesFailed()
+    if state.view ~= "route" or not state.plan or not ui then return end
+    self:RenderHints()
+    self:RenderSteps()
+end
+
+-- The notes under the total, and the steps below them.
+function Panel:RenderHints()
+    local entry, plan = state.entry, state.plan
+    local legs = Journey:Legs(plan)
     local fare = (plan.fare or 0) + (plan.back and plan.back.fare or 0)
     local fareNote = fare > 0 and L["ROUTE_FARES"]:format(Journey:FormatMoney(fare)) or nil
-    ui.split:SetParts(Panel.SplitShares(plan))
     -- Each may be nil, so not ipairs over one table (it would stop at the first nil: a route with no fare note lost
     -- its flight hint that way).
     local hints = {}
     local function add(text) if text then hints[#hints + 1] = text end end
     if legs then add(fareNote) end
+    add(lineNote(plan))
     if plan.dropped and #plan.dropped > 0 then add(L["ROUTE_TOUR_DROPPED"]:format(table.concat(plan.dropped, ", "))) end
     if entry.unread and entry.unread > 0 then add(L["ROUTE_TOUR_UNREAD"]:format(entry.unread)) end
     add(Journey:FareText(plan))
@@ -1124,8 +1155,6 @@ function Panel:DisplayPlan(entry, plan)
     add(Journey:AssumedText(plan))
     ui.routeHint:SetText(table.concat(hints, "\n"))
     layoutSteps()
-    ui.start:SetShown(#plan.steps > 0 and not state.pinned and not plan.unaffordable)
-    self:RenderSteps()
 end
 
 -- Draw the STEPS-tall window of the route's steps starting at state.stepOffset (mouse wheel

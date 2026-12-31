@@ -27,6 +27,7 @@
 - **Enter picks what you clicked.** Pressing Enter in the search box after clicking a result went to the first one in the list.
 - **Planning settings apply to the route on show.** Changing the loading screen, cooldown or flight point settings works the route out again, as the other planning settings did.
 - **Saving a route keeps every line.** A line that couldn't be read used to be deleted when you saved. Now it stays, marked with ?, and the editor says how many there are, so you can put them right.
+- **It says when a walk can't be drawn.** If a ground data addon is missing or turned off, the route names it. If no way on foot is found, the route says so, and the navigator notes that its arrow points straight there.
 
 ## 2.1.0
 
