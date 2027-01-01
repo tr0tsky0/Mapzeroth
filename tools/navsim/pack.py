@@ -179,7 +179,7 @@ class Blocks:
 
 
 # The strings kept compressed, and the bytes a block holds (a power of two over what a read usually spans).
-COMPRESSED = {"fine": 16384}
+COMPRESSED = {"fine": 16384, "cpool": 16384, "zpool": 16384}
 
 
 def lua_value(v):

@@ -9,7 +9,7 @@
 - **Just the arrow.** The trip window has a minimize button that swaps it for the arrow on its own, near the middle of the screen, while you're on foot. Clicks go straight through the arrow. Point at it for a small button: click to bring the window back, drag to move the arrow. The window comes back by itself for steps with nothing to point at, such as a flight or a hearthstone to use.
 
 ### Changed
-- **Less memory for walking routes.** With Offroading on Some or Little, about 22 MB less. Each continent has one more ground data addon, loaded only with Offroading on Any.
+- **Less memory for walking routes.** With Offroading on Some or Little, about 50 MB less once you've crossed continents. The walking data stays compressed, and is unpacked a piece at a time as routes need it. Each continent has one more ground data addon, loaded only with Offroading on Any.
 - **Your map waypoint goes with its route.** Stopping a route to the waypoint you set on the map now clears the waypoint too, as arriving already did. One you've since set somewhere else stays. With the map open, it goes when you close the map.
 
 ### Fixed

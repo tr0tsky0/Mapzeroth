@@ -44,6 +44,8 @@ local function walks(c, mode, tier, rough)
     return table.concat(out, ",")
 end
 
+local function size(s) return type(s) == "string" and #s or s.bytes end       -- kept compressed or not
+
 local want = {}
 local full = load(0)
 for _, mode in ipairs({ "fastest", "safest" }) do
@@ -57,7 +59,7 @@ check(not some.rough[0], "the rest of the plain prices aren't loaded")
 for tier = 0, 2 do
     check(walks(some, "fastest", tier, 0) == want["fastest" .. tier], "the quickest way's prices are all there, drop tier " .. tier)
 end
-check(#some.fac.A.cpool < #full.rough[0].fac.A.cpool, "and there's less of them")
+check(size(some.fac.A.cpool) < size(full.rough[0].fac.A.cpool), "and there's less of them")
 
 -- The setting changed to Any: its prices load, and every mode is as from the whole data.
 MapzerothNav = nil

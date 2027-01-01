@@ -1476,7 +1476,7 @@ end
 
 NavGround.NewQuery, NavGround.PriceOf = newQuery, priceOf     -- for tests
 
--- An overlay row: (entries offset, count) of boundary vertex index bi in group g's block at level l ("c" / "z"), in
+-- An overlay row: (string, entries offset in it, count) of boundary vertex index bi in group g's block at level l ("c" / "z"), in
 -- configuration cfg (band + 4 x drop tier).
 local function overlayRow(q, l, g, cfg, bi)
     local F, N = q.F, q.c.N
@@ -1485,8 +1485,11 @@ local function overlayRow(q, l, g, cfg, bi)
     local bs = N[l .. "bs"]
     local k = U16(bs, g * 2 + 2) - U16(bs, g * 2)
     local pool = F[l .. "pool"]
-    local r0, r1 = U24(pool, po + bi * 3), U24(pool, po + bi * 3 + 3)
-    return pool, po + (k + 1) * 3 + r0 * 5, r1 - r0, k
+    local s, o = piece(pool, po + bi * 3, po + bi * 3 + 6)
+    local r0, r1 = U24(s, o), U24(s, o + 3)
+    if r0 == r1 then return s, o, 0, k end
+    s, o = piece(pool, po + (k + 1) * 3 + r0 * 5, po + (k + 1) * 3 + r1 * 5)
+    return s, o, r1 - r0, k
 end
 
 local function boundary(c, l, g, i) return U24(c.N[l .. "bv"], (U16(c.N[l .. "bs"], g * 2) + i) * 3) end

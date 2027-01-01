@@ -45,8 +45,28 @@ def runtime(instances, faction="Alliance", keep_both=True):
     lua = LuaRuntime(unpack_returned_tuples=True)
     lua.globals().NAV_FACTION = faction
     perf = time.perf_counter
-    lua.globals().debugprofilestop = lambda: perf() * 1000.0    # the game's ms clock (os.clock ticks in whole ms)
+    # The game's ms clock (os.clock ticks in whole ms), stopped while a block is unpacked: Python takes 0.6 ms where the
+    # game takes 0.08, which WOW_FACTOR would make 4
+    spent = [0.0, 0.0]
+    lua.globals().debugprofilestop = lambda: (perf() - spent[0]) * 1000.0
+
+    def unpacking(on):
+        if on:
+            spent[1] = perf()
+        else:
+            spent[0] += perf() - spent[1]
     lua.execute(STUBS)
+    import harness
+    lua.eval("loadstring")(harness.UNPACK_LUA)(harness.unpack_block)
+    lua.eval("""function(unpacking)
+        local decompress = C_EncodingUtil.DecompressString
+        function C_EncodingUtil.DecompressString(s)
+            unpacking(true)
+            local out = decompress(s)
+            unpacking(false)
+            return out
+        end
+    end""")(unpacking)
     addon = lua.eval("{}")
     loadstring = lua.eval("loadstring")
 
