@@ -202,16 +202,23 @@ local function loadAddon(name)
     return clock() - t
 end
 
+-- Whether a continent's prices for an offroading level are as loaded as they'll be (not there counts: c.rough false).
+local function roughReady(c, rough)
+    return c.rough[rough] ~= nil or (rough == 0 and not c.N.quickest)
+end
+
 -- Offroading (the groundRough option): how much climbing of steep ground a walk may take. Going down it or along it
 -- counts for nothing: a way down is just walked or jumped (Shaun, 2026-12-21). Each level but "any" has its own
 -- LoadOnDemand addon per continent (<data addon>Rough<level>, tools/navsim/roughpack.py): the edge prices, overlays and
 -- hub tables with uphill yards priced up, so a search costs what it does without. c.rough[level] is its data:
 -- { mult = a straight uphill yard's price multiplied by, fac = as c.fac }, or false when there's none to load.
+-- "any" has one too, Rough0, with all the plain prices: the continent's own addon holds only the quickest way's (N.quickest,
+-- band 0), which the other levels time walks against (quickestOpts). Packs from before 2027 have them all in the one.
 -- c.up: a byte per polygon, 0 or 1 + the way uphill in 255ths of a turn (rough.py).
 NavGround.ROUGH_SETTING = { any = 0, some = 1, little = 2 }
 
 function NavGround:LoadRough(c, level)
-    if level == 0 or c.rough[level] ~= nil then return c.rough[level] end
+    if roughReady(c, level) then return c.rough[level] end
     c.rough[level] = false
     local key = c.instance .. "r" .. level
     if not (MapzerothNav and MapzerothNav[key]) and not self.noLoad then
@@ -223,20 +230,24 @@ function NavGround:LoadRough(c, level)
     if N.base ~= c.N.hash then return false end         -- made for other ground data: its edges aren't these
     local fac = {}
     for f in pairs(c.fac) do
-        fac[f] = { ep = N["ep_" .. f], cix = N["cix_" .. f], cpool = N["cpool_" .. f], zix = N["zix_" .. f],
+        fac[f] = { ep = N["ep_" .. f] or c.fac[f].ep, cix = N["cix_" .. f], cpool = N["cpool_" .. f], zix = N["zix_" .. f],
                    zpool = N["zpool_" .. f], hp = N["hp_" .. f] }
     end
     c.up = c.up or N.up
     c.rough[level] = { mult = N.rough, fac = fac }
+    if level == 0 then c.fac = fac end          -- the quickest way's are in there too: the copies go
     return c.rough[level]
 end
 
--- The prices a query reads: its offroading level's when they're loaded, else the plain ones. Returns the strings and
--- the level they are.
-local function pricesOf(c, f, rough)
-    local r = rough and c.rough[rough]
-    if r and r.fac[f] then return r.fac[f], rough, r.mult end
-    return c.fac[f], 0, 1
+-- The prices a query reads: its offroading level's when they're loaded, else the plain ones. Returns the strings, the
+-- level they are, a straight uphill yard's price, and the mode to ask in: with neither loaded, only the quickest way's are
+-- there.
+local function pricesOf(c, f, rough, mode)
+    local r = c.rough[rough or 0]
+    if r and r.fac[f] then return r.fac[f], rough or 0, r.mult, mode end
+    r = c.rough[0]
+    if r and r.fac[f] then return r.fac[f], 0, 1, mode end
+    return c.fac[f], 0, 1, c.N.quickest and "fastest" or mode
 end
 
 -- The continent's data, loading its addon on first use. nil when it isn't there (not installed, another client).
@@ -312,6 +323,7 @@ function NavGround:Continent(instance)
         Tick()
     end
     continents[instance] = c
+    if MapzerothNav[instance .. "r0"] then self:LoadRough(c, 0) end       -- handed in with it (tests, tools)
     return c
 end
 
@@ -1401,9 +1413,9 @@ end
 local function newQuery(c, opts)
     useTick = useTick + 1
     local f = opts.faction and factionLetter(opts.faction) or c.faction
-    local F, rough, mult = pricesOf(c, f, opts.rough)
+    local F, rough, mult, mode = pricesOf(c, f, opts.rough, opts.mode)
     if not F then error("NavGround: no " .. f .. " prices loaded") end
-    local bands, key, cfgs, tiers = NavGround:Bands(c, opts.level, opts.mode, opts.drops)
+    local bands, key, cfgs, tiers = NavGround:Bands(c, opts.level, mode, opts.drops)
     local off = c.off or OFF_DEFAULT
     local offOf = {}
     for z, b in pairs(bands) do offOf[z] = off[b + 1] end
@@ -2583,9 +2595,9 @@ end
 -- The hub-to-hub walk prices for a band configuration: hub index -> { [target index] = cost }, decoded once per key.
 function NavGround:HubPrices(c, level, mode, faction, drops, rough)
     local f = faction and factionLetter(faction) or c.faction
-    local _, key = self:Bands(c, level, mode, drops)
+    local F, r, _, asked = pricesOf(c, f, rough, mode)
+    local _, key = self:Bands(c, level, asked, drops)
     c.hubCache = c.hubCache or {}
-    local F, r = pricesOf(c, f, rough)
     local ck = f .. key .. "r" .. r
     if c.hubCache.key == ck then return c.hubCache.prices end
     local s = F and F.hp and F.hp[key]
@@ -3053,7 +3065,7 @@ end
 function NavGround:Ensure(instance, quiet, rough)
     rough = rough or 0
     local have = continents[instance]
-    if have and (rough == 0 or have.rough[rough] ~= nil) then return have end
+    if have and roughReady(have, rough) then return have end
     if loadFailed[instance] or not CONTINENTS[instance] then return nil end
     -- Asked for while it loads (by a preload or for an earlier plan): this plan waits on it too. Not noted, a route
     -- planned again for other answers meanwhile was never planned with this continent's walks (Shaun, 2026-12-31).
@@ -3067,7 +3079,8 @@ function NavGround:Ensure(instance, quiet, rough)
         local c = self:Continent(instance)
         if c then
             Tick()                          -- another file read: not in the same frame if this one's spent
-            self:LoadRough(c, rough)
+            -- a level that isn't there (its addon turned off): the plain prices instead
+            if not self:LoadRough(c, rough) and rough > 0 then self:LoadRough(c, 0) end
         end
         return c
     end, function()
@@ -3090,7 +3103,7 @@ function NavGround:Ensure(instance, quiet, rough)
         if held then self:Ready() else settled() end
     end, "load")
     have = continents[instance]              -- worked out at once only where nothing drives frames
-    return have and (rough == 0 or have.rough[rough] ~= nil) and have or nil
+    return have and roughReady(have, rough) and have or nil
 end
 
 -- The continent's data for a place's world position, with the player's faction's prices: c, x, y. Not loaded yet:

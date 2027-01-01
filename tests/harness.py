@@ -60,6 +60,7 @@ end
 -- Loads a ground data addon's files (navdata/, or the committed sample of Zephras Isle), as "Kalimdor" or
 -- "ZephrasIsleRough1". Returns false, loading nothing, when they aren't there.
 function loadNavData(name)
+    if not name:find("Rough") then loadNavData(name .. "Rough0") end      -- its plain prices: in the same pack before 2027
     local full = "Mapzeroth-Dev_Nav" .. name
     local folder = navDataFolder(full)
     if not folder then return false end

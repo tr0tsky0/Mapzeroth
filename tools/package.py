@@ -28,7 +28,7 @@ Mapzeroth-<modern>-forever-<forever>.zip for both.
 
 Ground routing data (Forever only, Stage 3 of the navmesh routing spec): with --nav, the zip also holds one
 LoadOnDemand addon per continent, Mapzeroth_Nav<Continent>/ (NAV_ADDONS), and one more for each Offroading level
-(Mapzeroth_Nav<Continent>Rough1 and Rough2, tools/navsim/roughpack.py), made from the generated
+(Mapzeroth_Nav<Continent>Rough0, Rough1 and Rough2, tools/navsim/pack.py and roughpack.py), made from the generated
 navdata/Mapzeroth-Dev_Nav<Continent>/ (python tools/navsim/pack.py): its data files as they are, its .toc renamed
 with `## Title: Mapzeroth ground data: <Continent>` and `## Dependencies: Mapzeroth`. NavGround.lua finds them by
 its own folder's name plus `_Nav<Continent>`, so the dev and release copies each load their own. They aren't in git
@@ -72,7 +72,7 @@ LEGACY_TAGS = {"forever": "0.8.2", "modern": "2.0.5"}                           
 ROAD_DATA = {"Data\\Forever\\Blocked.lua", "Data\\Forever\\Drops.lua", "Data\\Forever\\Roads.lua",
              "Data\\Forever\\CityPaths.lua"}
 NAV_ADDONS = {"EasternKingdoms": "Eastern Kingdoms", "Kalimdor": "Kalimdor", "ZephrasIsle": "Zephras Isle"}   # --nav: folder suffix -> title
-ROUGH_LEVELS = {"Rough1": "less climbing", "Rough2": "least climbing"}      # the Offroading setting's Some and Little, an addon each per continent
+ROUGH_LEVELS = {"Rough0": "any climbing", "Rough1": "less climbing", "Rough2": "least climbing"}      # the Offroading setting's Any, Some and Little, an addon each per continent
 NAV_SOURCE = ROOT / "navdata"
 
 

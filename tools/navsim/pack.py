@@ -4,7 +4,7 @@
     python tools/navsim/pack.py sizes              # print the sizes of the last build
 
 Writes navdata/Mapzeroth-Dev_Nav<Name>/ (git-ignored: rebuilt from tools/navsim/cache) with a dev TOC and the data
-files, Data/Forever/ZoneLevels.lua (the zone level ranges, from tools/corpus/ZoneLevels.lua) and
+files, its plain prices in <Name>Rough0/ beside it (Pack.split), Data/Forever/ZoneLevels.lua (the zone level ranges, from tools/corpus/ZoneLevels.lua) and
 cache/pack_sizes.json. tools/package.py renames the folders and TOCs for a release (Mapzeroth_Nav<Name>).
 
 Everything ships as packed strings, little-endian fixed-width integers, read in place by NavGround.lua with
@@ -181,6 +181,25 @@ def lua_value(v):
                                   not re.match(r"^[A-Za-z_]\w*$", k) else k.encode() + b" = " + lua_value(x)
                                   for k, x in v.items()) + b" }"
     raise TypeError(type(v))
+
+
+def quickest(ix, pool):
+    """An overlay index and pool with only band 0's blocks left (each drop tier's), in the same layout."""
+    at = np.frombuffer(ix, "<u4")
+    starts = np.unique(at[at != NONE32])
+    ends = dict(zip(starts.tolist(), starts[1:].tolist() + [len(pool)]))
+    out, moved, size = [], {}, 0
+    new = np.full(len(at), NONE32, np.int64)
+    for i in range(len(at)):
+        o = int(at[i])
+        if i % RG.NCFG % 4 or o == NONE32:
+            continue
+        if o not in moved:
+            moved[o] = size
+            out.append(pool[o:ends[o]])
+            size += ends[o] - o
+        new[i] = moved[o]
+    return u32(new).tobytes(), b"".join(out)
 
 
 # ------------------------------------------------------------------------------------------------ the pack
@@ -654,15 +673,38 @@ class Pack:
         for k in sorted(self.out):
             h.update(k.encode() + lua_value(self.out[k]))
         self.out["hash"] = h.hexdigest()[:12]
-        self.write()
+        self.split()
         self.log("  written (%.0fs total)" % (time.time() - t))
+
+    def split(self):
+        """Writes the data in two: the overlays and hub tables of the quickest way alone (band 0, every drop tier) with
+        everything else, and all of them in an addon of their own, <name>Rough0, for the Offroading setting's Any. With
+        Some or Little on, the plain prices only time a walk against the quickest way (NavGround's quickestOpts), and
+        the rest of them was 22 MB of Lua memory for nothing. The hash is the whole data's, so roughpack.py's levels
+        go with it either way."""
+        full = {"base": self.out["hash"], "rough": 1.0, "hash": self.out["hash"]}
+        for fac in FACS:
+            for letter in "cz":
+                ixk, poolk = "%six_%s" % (letter, fac), "%spool_%s" % (letter, fac)
+                full[ixk], full[poolk] = self.out[ixk], self.out[poolk]
+                self.out[ixk], self.out[poolk] = quickest(full[ixk], full[poolk])
+            hp = "hp_" + fac
+            full[hp] = self.out[hp]
+            self.out[hp] = {k: v for k, v in full[hp].items() if all(RG.CFG_DIGITS.index(ch) % 4 == 0 for ch in k)}
+        self.out["quickest"] = True
+        self.write()
+        whole, sizes = self.out, self.sizes
+        self.out, self.sizes, self.SUFFIX, self.TITLE = full, {}, "Rough0", " (any offroading)"
+        self.write()
+        sizes["disk0"] = self.sizes["disk"]
+        self.out, self.sizes, self.SUFFIX, self.TITLE = whole, sizes, "", ""
 
     SUFFIX = ""                   # after the continent's name in the folder's
     TITLE = ""                    # after its title
 
     def key(self):
         """The Lua key of this data in MapzerothNav."""
-        return b"%d" % self.instance
+        return b'"%dr0"' % self.instance if self.SUFFIX else b"%d" % self.instance
 
     def write(self):
         name = NAMES[self.instance] + self.SUFFIX

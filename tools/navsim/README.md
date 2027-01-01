@@ -114,7 +114,8 @@ python tools/navsim/stage2c.py report             # the STAGE 2C section of stag
 The Offroading setting's Some and Little, as LoadOnDemand addons beside `pack.py`'s: the same regions and edges, with
 steep climbing priced up (edge prices, overlays and hub tables of their own). Only going up counts: a yard over ground
 that climbs over 25 degrees across 12.5 yd, off roads and out of water, by the cosine between the walk and the way
-uphill (`rough.py` holds the angle and each level's prices). It needs a navbridge.dll with `nb_set_up` (2026-12-21). Any reads `pack.py`'s data alone. Rerun after every `pack.py` run: NavGround.lua takes only levels made for
+uphill (`rough.py` holds the angle and each level's prices). It needs a navbridge.dll with `nb_set_up` (2026-12-21). Any reads `pack.py`'s own prices: the
+continent's addon holds only the quickest way's (Some and Little time walks against it), and its Rough0 addon all of them. Rerun after every `pack.py` run: NavGround.lua takes only levels made for
 the ground data it has.
 
 ```
