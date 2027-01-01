@@ -31,7 +31,7 @@ bytes; i24 is two's complement; coordinates and yards in eighths unless said oth
     rvs    (R + 1) x u24 into rv;  rv  [vertex u24][polygon u24] the region's vertices and their polygons
     ras    (R + 1) x u24 into ra;  ra  u24 neighbouring regions (gates and cuts)
     ro     (R + 1) x u32 into fine
-    fine   per region: [nc u16][np u16][x0 i24][y0 i24][z0 i16], nc x [dx u16][dy u16][dz u16] corners, then per
+    fine   (kept compressed, COMPRESSED: Blocks) per region: [nc u16][np u16][x0 i24][y0 i24][z0 i16], nc x [dx u16][dy u16][dz u16] corners, then per
            polygon [nv u8 | class << 3][nv corner indexes, u8 (nc < 256) or u16][nl u8], nl links x
            [edge u8 | owner 8 | tile 16 | partial 32][neighbour u24] (+ [bmin u8][bmax u8] when partial).
            owner: the link whose portal point prices the pair (graph.py: the lower Detour polygon's first link);
@@ -64,6 +64,7 @@ import re
 import struct
 import sys
 import time
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -163,7 +164,27 @@ def lua_bytes(b):
     return b'"' + _SPECIAL.sub(esc, b) + b'"'
 
 
+class Blocks:
+    """A string the addon keeps compressed (NavGround.lua's piece), each `size` bytes of it on their own: raw Deflate,
+    which C_EncodingUtil.DecompressString reads."""
+
+    def __init__(self, b, size):
+        self.size, self.bytes, self.blocks = size, len(b), []
+        for at in range(0, len(b), size):
+            z = zlib.compressobj(9, zlib.DEFLATED, -15)
+            self.blocks.append(z.compress(b[at:at + size]) + z.flush())
+
+    def __len__(self):
+        return sum(len(x) for x in self.blocks)
+
+
+# The strings kept compressed, and the bytes a block holds (a power of two over what a read usually spans).
+COMPRESSED = {"fine": 16384}
+
+
 def lua_value(v):
+    if isinstance(v, Blocks):
+        return b"{ size = %d, bytes = %d, " % (v.size, v.bytes) + b", ".join(lua_bytes(x) for x in v.blocks) + b" }"
     if isinstance(v, bytes):
         return lua_bytes(v)
     if isinstance(v, bool):
@@ -715,12 +736,14 @@ class Pack:
                 os.remove(os.path.join(folder, old))
         # Big strings in files of about 16 MB each, small values in the first.
         files, cur, cur_n = [], [], 0
-        small = {k: v for k, v in self.out.items() if not isinstance(v, (bytes, dict)) or
+        out = {k: Blocks(v, COMPRESSED[re.sub("_[AH]$", "", k)]) if re.sub("_[AH]$", "", k) in COMPRESSED else v
+               for k, v in self.out.items()}
+        small = {k: v for k, v in out.items() if not isinstance(v, (bytes, dict, Blocks)) or
                  (isinstance(v, dict) and not any(isinstance(x, bytes) for x in v.values()))}
-        big = [(k, v) for k, v in self.out.items() if k not in small]
+        big = [(k, v) for k, v in out.items() if k not in small]
         big.sort(key=lambda kv: kv[0])
         for k, v in big:
-            n = len(v) if isinstance(v, bytes) else sum(len(x) for x in v.values())
+            n = sum(len(x) for x in v.values()) if isinstance(v, dict) else len(v)
             if cur and cur_n + n > 16_000_000:
                 files.append(cur)
                 cur, cur_n = [], 0

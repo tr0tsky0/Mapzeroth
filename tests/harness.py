@@ -19,6 +19,7 @@ runtime (lupa) with just enough WoW API stubbed, then runs Lua test files.
 """
 import pathlib
 import sys
+import zlib
 
 from lupa.lua51 import LuaRuntime
 
@@ -222,9 +223,24 @@ def retail_map_bounds(lua):
     return bounds
 
 
+def unpack_block(text):
+    """C_EncodingUtil.DecompressString (raw Deflate): the block's bytes, each a character of `text`."""
+    return zlib.decompress(text.encode("latin-1"), -15)
+
+
+# Lua strings reach Python as UTF-8 text, so a block's high bytes are written as the characters of the same number first.
+UNPACK_LUA = r'''
+local unpackBlock = ...
+local utf8 = {}
+for i = 128, 255 do utf8[string.char(i)] = string.char(192 + math.floor(i / 64), 128 + i % 64) end
+C_EncodingUtil = { DecompressString = function(s) return unpackBlock((s:gsub("[\128-\255]", utf8))) end }
+'''
+
+
 def new_runtime(toc=None, modern=False):
     lua = LuaRuntime(unpack_returned_tuples=True)
     lua.execute(STUBS)
+    lua.eval("loadstring")(UNPACK_LUA)(unpack_block)
     if modern:
         lua.execute(MODERN_STUBS)
     addon = lua.eval("{}")

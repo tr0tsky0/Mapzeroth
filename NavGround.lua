@@ -39,6 +39,7 @@ NavGround.STRIDE = 0              -- corners between far shortcuts tried after g
 NavGround.REGION_BYTES = 10 * 1024 * 1024   -- decoded regions kept up to about this much memory (least recently used
                                             -- go first), and none once no job is left (Trim)
 NavGround.QUERY_BYTES = 20 * 1024 * 1024    -- ... but a query keeps what it decoded (Evict) only up to this much
+NavGround.BLOCK_BYTES = 3 * 1024 * 1024     -- unpacked blocks of the strings kept compressed, at most (none once idle)
 NavGround.REGION_BYTE_SCALE = 2.05 -- the estimate against collectgarbage: 3,001 Eastern Kingdoms regions held 35.9 MB
                                    -- where 1.64 said 28.8 (flat arrays, 2026-12-15)
 
@@ -169,6 +170,54 @@ function Heap:pop()
     end
     return r1, r2, rv
 end
+
+-- ------------------------------------------------------------------------------------------------ compressed strings
+
+-- The biggest strings stay compressed in memory (tools/navsim/pack.py Blocks): { size = bytes a block holds, bytes = of
+-- them all, and each block }, unpacked one at a time by the client. Measured in game: 0.09 ms for 16 KB, 0.2 for 64
+-- (Shaun's /mzr ground unpack, 2027-01-01). The blocks last used are kept: two generations of half BLOCK_BYTES each, a
+-- block used again moving to the younger and the older going when that's full.
+local young, old, youngBytes, lastId = {}, {}, 0, 0
+NavGround.blockStats = { unpacked = 0, ms = 0 }
+
+local function block(z, b)
+    if not z.id then
+        lastId = lastId + 1
+        z.id = lastId * 65536
+    end
+    local key = z.id + b
+    local s = young[key]
+    if s then return s end
+    s = old[key]
+    if not s then
+        local t = clock()
+        s = C_EncodingUtil.DecompressString(z[b + 1])
+        if not s then error("NavGround: a block of the ground data doesn't unpack") end
+        local st = NavGround.blockStats
+        st.unpacked, st.ms = st.unpacked + 1, st.ms + clock() - t
+    end
+    if youngBytes + #s > NavGround.BLOCK_BYTES / 2 then old, young, youngBytes = young, {}, 0 end
+    young[key], youngBytes = s, youngBytes + #s
+    return s
+end
+
+local function dropBlocks() young, old, youngBytes = {}, {}, 0 end
+
+-- Bytes from .. to - 1 (0-based) of a string, compressed or plain: a string holding them, and where they start in it.
+local function piece(z, from, to)
+    if type(z) == "string" then return z, from end
+    local size = z.size
+    local b = floor(from / size)
+    local o = from - b * size
+    if o + to - from <= size then return block(z, b), o end
+    local parts = { block(z, b):sub(o + 1) }
+    local last = floor((to - 1) / size)
+    for i = b + 1, last do
+        parts[#parts + 1] = i < last and block(z, i) or block(z, i):sub(1, to - i * size)
+    end
+    return table.concat(parts), 0
+end
+NavGround.Piece = piece           -- tests
 
 -- ------------------------------------------------------------------------------------------------ data
 
@@ -431,6 +480,7 @@ function NavGround:Trim()
     for _, c in pairs(continents) do
         c.rcache, c.p2r, c.rcount, c.rbytes = {}, {}, 0, 0
     end
+    dropBlocks()
 end
 
 -- A region's polygons, decoded: { p0, np, x, y, z (corner coordinates), pc[i] = class, cv (every polygon's corners,
@@ -441,13 +491,14 @@ local function region(c, r)
     local R = c.rcache[r]
     if R then return R end
     local tdec = clock()
-    local fine = c.N.fine
     local o = U32(c.N.ro, r * 4)
     local o1 = U32(c.N.ro, r * 4 + 4)
     R = { r = r, p0 = regionFirst(c, r), np = 0, x = {}, y = {}, z = {}, cv = {}, co = { 0 }, pc = {}, ls = {},
         lo = { 0 }, cen = {}, px = {}, py = {}, pz = {} }
     if o1 > o then
         local sc = c.scale
+        local fine
+        fine, o = piece(c.N.fine, o, o1)
         local nc, np = U16(fine, o), U16(fine, o + 2)
         local x0, y0, z0 = I24(fine, o + 4), I24(fine, o + 7), I16(fine, o + 10)
         o = o + 12
